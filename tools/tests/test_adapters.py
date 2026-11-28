@@ -634,6 +634,24 @@ class TestCodexAdapter:
         out2 = _rewrite_body_for_codex("Configure the bash tool in your Makefile.")
         assert "the bash tool" in out2
 
+    def test_toml_kv_escapes_control_chars_and_lone_cr(self):
+        """Basic and multiline TOML strings must remain parseable across control chars and lone CR."""
+        import tomllib
+
+        from tools.adapters.codex import _toml_kv
+
+        for value in [
+            "a\rb",
+            "a\bb\fc",
+            "a\x00b\x1fc\x7fd",
+            'line1\nline2\rlone\r\ncrlf\x00\x08\x0c\x7f """quoted"""',
+        ]:
+            parsed = tomllib.loads(_toml_kv("k", value))
+            if "\n" in value:
+                assert parsed["k"] == value.replace("\r\n", "\n") + "\n"
+            else:
+                assert parsed["k"] == value
+
 
 # ── Cursor ───────────────────────────────────────────────────────────────────
 
@@ -1332,6 +1350,37 @@ class TestAntigravityAdapter:
         parsed = tomllib.loads(toml_path.read_text())
         assert parsed["prompt"].count("{{args}}") == 1
         assert parsed["prompt"].rstrip().endswith("{{args}}")
+
+    def test_command_toml_escapes_newlines_and_control_chars(
+        self, tmp_path: Path, output_root: Path
+    ):
+        """Command TOML descriptions and prompts with newlines/control chars/lone CR remain valid TOML."""
+        import tomllib
+
+        from tools.tests.conftest import _make_command
+
+        plugin_dir = tmp_path / "demo"
+        plugin_dir.mkdir()
+        (plugin_dir / ".claude-plugin").mkdir()
+        (plugin_dir / ".claude-plugin" / "plugin.json").write_text('{"name": "demo"}')
+        cmd = _make_command(
+            plugin_dir,
+            "tricky",
+            'description: "Static"',
+            'Run with """quotes"""\rlone\x00\x08\x0c\x7f',
+        )
+        cmd.frontmatter["description"] = 'Line 1\nLine 2\r\b\f\x00\x1f\x7f "quoted"'
+        plugin = PluginSource(
+            name="demo", dir=plugin_dir, plugin_json={"name": "demo"}, commands=[cmd]
+        )
+        AntigravityAdapter(output_root=output_root).emit_plugin(plugin)
+
+        toml_path = (
+            output_root / ".antigravity" / "plugins" / "demo" / "commands" / "demo" / "tricky.toml"
+        )
+        parsed = tomllib.loads(toml_path.read_text())
+        assert parsed["description"] == cmd.frontmatter["description"]
+        assert 'Run with """quotes"""\rlone\x00\x08\x0c\x7f' in parsed["prompt"]
 
 
 # ── Copilot ──────────────────────────────────────────────────────────────────

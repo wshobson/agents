@@ -27,6 +27,8 @@ from tools.adapters.base import (
     HarnessAdapter,
     PluginSource,
     SkillSource,
+    escape_toml_basic,
+    escape_toml_multiline,
     yaml_scalar,
 )
 from tools.adapters.capabilities import TOOL_NAME_MAPS, resolve_model
@@ -56,12 +58,12 @@ _CLAUDE_ONLY_AGENT_FIELDS = {
 
 
 def _escape_toml_basic(s: str) -> str:
-    return s.replace("\\", "\\\\").replace('"', '\\"')
+    return escape_toml_basic(s)
 
 
 def _escape_toml_multiline(s: str) -> str:
-    # Triple-quoted multi-line basic strings. Escape only triple-double-quote sequences.
-    return s.replace("\\", "\\\\").replace('"""', '\\"\\"\\"')
+    # Triple-quoted multi-line basic strings.
+    return escape_toml_multiline(s)
 
 
 def _toml_kv(key: str, value) -> str:

@@ -333,6 +333,38 @@ def yaml_scalar(value: object) -> str:
     return s
 
 
+# TOML 1.0 forbids bare control chars U+0000..U+0008, U+000B, U+000C,
+# U+000E..U+001F, and U+007F inside basic/multiline basic strings (only U+0009
+# tab is allowed unescaped, plus LF / CRLF in multiline strings).
+_TOML_EXTRA_CTRL_RE = re.compile(r"[\x00-\x07\x0b\x0e-\x1f\x7f]")
+_TOML_LONE_CR_RE = re.compile(r"\r(?!\n)")
+
+
+def escape_toml_basic(s: str) -> str:
+    """Escape a string for a TOML 1.0 single-line basic string (`\"...\"`)."""
+    escaped = (
+        s.replace("\\", "\\\\")
+        .replace('"', '\\"')
+        .replace("\b", "\\b")
+        .replace("\f", "\\f")
+        .replace("\n", "\\n")
+        .replace("\r", "\\r")
+    )
+    return _TOML_EXTRA_CTRL_RE.sub(lambda m: f"\\u{ord(m.group(0)):04x}", escaped)
+
+
+def escape_toml_multiline(s: str) -> str:
+    """Escape a string for a TOML 1.0 multi-line basic string (`\"\"\"...\"\"\"`)."""
+    escaped = (
+        s.replace("\\", "\\\\")
+        .replace('"""', '\\"\\"\\"')
+        .replace("\b", "\\b")
+        .replace("\f", "\\f")
+    )
+    escaped = _TOML_LONE_CR_RE.sub(r"\\r", escaped)
+    return _TOML_EXTRA_CTRL_RE.sub(lambda m: f"\\u{ord(m.group(0)):04x}", escaped)
+
+
 # ── Source-of-truth dataclasses ───────────────────────────────────────────────
 
 
