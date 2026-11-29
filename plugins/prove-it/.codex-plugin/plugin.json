@@ -1,0 +1,21 @@
+{
+  "name": "prove-it",
+  "version": "1.0.0",
+  "description": "Verify before claiming done: run the smallest real check that could prove the claim wrong, show the evidence, and state what was checked and what was not.",
+  "skills": "./skills/",
+  "author": {
+    "name": "DeadInternetStudios",
+    "url": "https://github.com/DeadInternetStudios"
+  },
+  "homepage": "https://github.com/DeadInternetStudios/100x-engineer-skill",
+  "repository": "https://github.com/wshobson/agents",
+  "license": "MIT",
+  "keywords": [
+    "prove-it"
+  ],
+  "interface": {
+    "displayName": "Prove It",
+    "shortDescription": "Verify before claiming done: run the smallest real check that could prove the claim wrong, show the evidence, and\u2026",
+    "category": "quality"
+  }
+}

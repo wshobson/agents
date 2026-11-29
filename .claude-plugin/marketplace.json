@@ -1281,6 +1281,20 @@
         "deck-generation",
         "slide-design"
       ]
+    },
+    {
+      "name": "prove-it",
+      "source": "./plugins/prove-it",
+      "description": "Verify before claiming done: run the smallest real check that could prove the claim wrong, show the evidence, and state what was checked and what was not.",
+      "version": "1.0.0",
+      "author": {
+        "name": "DeadInternetStudios",
+        "url": "https://github.com/DeadInternetStudios"
+      },
+      "homepage": "https://github.com/DeadInternetStudios/100x-engineer-skill",
+      "license": "MIT",
+      "category": "quality"
     }
+
   ]
 }

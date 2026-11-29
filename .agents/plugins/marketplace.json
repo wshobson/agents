@@ -496,6 +496,19 @@
       "category": "Coding"
     },
     {
+      "name": "prove-it",
+      "description": "Verify before claiming done: run the smallest real check that could prove the claim wrong, show the evidence, and state what was checked and what was not.",
+      "source": {
+        "source": "local",
+        "path": "./plugins/prove-it"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_USE"
+      },
+      "category": "quality"
+    },
+    {
       "name": "python-development",
       "description": "Modern Python development with Python 3.12+, Django, FastAPI, async patterns, and production best practices",
       "source": {

@@ -773,6 +773,19 @@
       "license": "MIT"
     },
     {
+      "name": "prove-it",
+      "source": "./plugins/prove-it",
+      "version": "1.0.0",
+      "description": "Verify before claiming done: run the smallest real check that could prove the claim wrong, show the evidence, and state what was checked and what was not.",
+      "author": {
+        "name": "DeadInternetStudios",
+        "email": ""
+      },
+      "homepage": "https://github.com/DeadInternetStudios/100x-engineer-skill",
+      "license": "MIT",
+      "category": "quality"
+    },
+    {
       "name": "python-development",
       "source": "./plugins/python-development",
       "version": "1.2.4",
