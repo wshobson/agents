@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -563,11 +564,14 @@ class HarnessAdapter(ABC):
         return target
 
     def mirror_file(self, src: Path, rel_path: str | Path) -> Path:
-        """Copy `src` to `self.output_root / rel_path`, preserving binary content.
+        """Copy `src` to `self.output_root / rel_path`, preserving binary content and permissions.
 
-        Use this for `references/` assets (PDFs, images, etc.) that may not be UTF-8 text.
+        Use this for skill support files and `references/` assets (scripts, PDFs,
+        images, etc.) that may be executable or non-UTF-8 text.
         """
-        return self.write_bytes(rel_path, src.read_bytes())
+        target = self.write_bytes(rel_path, src.read_bytes())
+        shutil.copymode(src, target)
+        return target
 
     def strip_claude_tool_refs(self, body: str, tool_case: str = "lower") -> str:
         """Rewrite Claude Code tool names embedded in prose into harness-neutral verbs.

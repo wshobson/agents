@@ -8,7 +8,11 @@ specific transforms each adapter is responsible for.
 from __future__ import annotations
 
 import json
+import os
 import re
+import stat
+import subprocess
+import sys
 from dataclasses import replace
 from pathlib import Path
 
@@ -198,6 +202,40 @@ class TestCodexAdapter:
         # The source SKILL.md is not copied over the Codex rewrite.
         fm, _ = parse_frontmatter((skill_root / "SKILL.md").read_text())
         assert fm["name"] == "demo__toolkit"
+
+    @pytest.mark.skipif(sys.platform == "win32", reason="POSIX executable bits")
+    def test_preserves_executable_bit_and_generated_script_runs_directly(
+        self, synthetic_plugin: PluginSource, output_root: Path
+    ):
+        """Mirrored skill scripts keep their executable bit and can run directly."""
+        skill = synthetic_plugin.skills[0]
+        script = skill.dir / "scripts" / "preflight.sh"
+        script.parent.mkdir(parents=True, exist_ok=True)
+        script.write_text("#!/bin/sh\necho script-ran-directly\n", encoding="utf-8")
+        script.chmod(0o755)
+
+        notes = skill.dir / "references" / "notes.md"
+        notes.parent.mkdir(parents=True, exist_ok=True)
+        notes.write_text("notes\n", encoding="utf-8")
+        notes.chmod(0o644)
+
+        CodexAdapter(output_root=output_root).emit_plugin(synthetic_plugin)
+
+        skill_root = output_root / ".codex" / "skills" / "demo__hello"
+        generated_script = skill_root / "scripts" / "preflight.sh"
+        generated_notes = skill_root / "references" / "notes.md"
+
+        assert stat.S_IMODE(generated_script.stat().st_mode) & stat.S_IXUSR
+        assert os.access(generated_script, os.X_OK)
+        assert not (stat.S_IMODE(generated_notes.stat().st_mode) & 0o111)
+
+        proc = subprocess.run(
+            [str(generated_script)],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        assert proc.stdout.strip() == "script-ran-directly"
 
     @pytest.mark.parametrize("directory", [False, True])
     def test_rejects_support_symlinks(

@@ -357,6 +357,7 @@ class CodexAdapter(HarnessAdapter):
     # ── Internals ──────────────────────────────────────────────────────────
 
     def _emit_skill(self, plugin: PluginSource, skill: SkillSource, result: EmitResult) -> None:
+        """Emit one SKILL.md and mirror its visible support files into `.codex/skills/`."""
         skill_id = f"{plugin.name}__{skill.name}"
         skill_dir = Path(".codex") / "skills" / skill_id
 
