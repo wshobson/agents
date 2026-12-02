@@ -67,9 +67,10 @@ The cause is confirmed, so the output states it without "not yet confirmed" and 
 ✅ RESOLVED: Checkout Incident
 Duration: 18 minutes (14:33-14:51)
 Root Cause: Redis cart cache was undersized, and allkeys-lru evicted live cart entries (reproduced in staging by Omar)
-Resolution:
+Recovery actions:
 - 14:44 Rolled back v412 to v411
 - 14:45 Failed Redis over to the replica
+The cause was confirmed by the staging repro. The notes don't show which action restored service, so neither is credited.
 Follow-up:
 - Resize the cart cache and switch to volatile-lru (Omar, due Dec 4)
 ```
