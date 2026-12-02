@@ -291,6 +291,7 @@ Recovery actions:
 
 What will confirm it:
 - Replay v2.3.4 under production load in staging
+- Compare error onset on node pool B with other pools, and run v2.3.3 on memory-limited nodes in staging
 - Postmortem scheduled for [DATE]
 ```
 
