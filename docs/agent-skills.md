@@ -204,6 +204,12 @@ Skills provide domain guidance that coding agents can load when relevant. Each s
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | **superself** | Drive the Superself `self` CLI: read `self context` at session start, attach work to a unit, report with evidence, close with proof |
 
+### Motion Design (1 skill)
+
+| Skill             | Description                                                                                                                          |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| **shot-sheet-qc** | Plan video shots on a locked shot sheet (ingredients, plates, timed shots, negative locks), then verify the finished render against the sheet with a contact-sheet check |
+
 ### Data Engineering (4 skills)
 
 | Skill                           | Description                                                                 |

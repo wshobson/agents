@@ -1281,6 +1281,28 @@
         "deck-generation",
         "slide-design"
       ]
+    },
+    {
+      "name": "motion-design",
+      "source": "./plugins/motion-design",
+      "description": "Plan video shots on a locked shot sheet and verify the finished render against it with a contact-sheet check before delivery.",
+      "version": "0.1.0",
+      "author": {
+        "name": "Oluwatoba Daniel",
+        "url": "https://github.com/tobadaniel"
+      },
+      "homepage": "https://github.com/wshobson/agents/tree/main/plugins/motion-design",
+      "license": "MIT",
+      "category": "creative",
+      "repository": "https://github.com/wshobson/agents",
+      "keywords": [
+        "video",
+        "remotion",
+        "motion-design",
+        "shot-sheet",
+        "storyboard",
+        "quality-control"
+      ]
     }
   ]
 }
