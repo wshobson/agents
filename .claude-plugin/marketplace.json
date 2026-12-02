@@ -273,7 +273,7 @@
     {
       "name": "incident-response",
       "description": "Production incident management, triage workflows, and automated incident resolution",
-      "version": "1.4.1",
+      "version": "1.4.2",
       "author": {
         "name": "Seth Hobson",
         "email": "seth@major7apps.com"
