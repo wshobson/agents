@@ -251,7 +251,9 @@ Next Steps:
 ETA to Resolution: ~15 minutes
 ```
 
-### Resolution Notification
+### Resolution Notification (confirmed cause)
+
+Use this form only when the cause was reproduced or a single change isolated it.
 
 ```
 ✅ RESOLVED: Payment Service Incident
@@ -267,6 +269,29 @@ Resolution:
 Follow-up:
 - Postmortem scheduled for [DATE]
 - Bug fix in progress
+```
+
+### Resolution Notification (cause not yet confirmed)
+
+```
+✅ RESOLVED: Payment Service Incident
+
+Duration: 45 minutes
+Impact: ~5,000 affected transactions
+Root Cause: not yet confirmed
+
+Open theories:
+- Memory leak in v2.3.4 (heap grew after deploy; not reproduced)
+- Node memory pressure (two nodes hit limits before the deploy)
+
+Recovery actions:
+- 14:58 Rolled back to v2.3.3
+- 15:00 Drained node pool B
+- 15:10 Errors cleared. Neither action is credited yet.
+
+What will confirm it:
+- Replay v2.3.4 under production load in staging
+- Postmortem scheduled for [DATE]
 ```
 
 ````
