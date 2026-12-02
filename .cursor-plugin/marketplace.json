@@ -700,7 +700,7 @@
     {
       "name": "observability-monitoring",
       "source": "./plugins/observability-monitoring",
-      "version": "1.2.4",
+      "version": "1.2.5",
       "description": "Metrics collection, logging infrastructure, distributed tracing, SLO implementation, and monitoring dashboards",
       "author": {
         "name": "Seth Hobson",
