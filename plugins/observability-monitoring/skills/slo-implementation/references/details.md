@@ -53,7 +53,7 @@ rules:
 4. **Implement multi-window alerts** to reduce noise
 5. **Track error budget** consistently
 6. **Review SLOs regularly**
-7. **Document SLO decisions**
+7. **Document SLO decisions**: record a proposed target as proposed until a review approves it
 8. **Align with business goals**
 9. **Automate SLO reporting**
 10. **Use SLOs for prioritization**
