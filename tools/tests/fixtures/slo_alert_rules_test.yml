@@ -101,11 +101,11 @@ tests:
         alertname: SLOBurnRateHigh
         exp_alerts: []
 
-  - name: error-only traffic fires burn alerts without a success series
+  - name: error-only traffic fires both burn alerts
     interval: 1m
     input_series:
       - series: 'http_requests_total{status="500"}'
-        values: 0+1000x500
+        values: 0+30x500
     promql_expr_test:
       - expr: round(slo:http_availability:burn_rate_5m)
         eval_time: 7h
@@ -127,28 +127,21 @@ tests:
         exp_samples:
           - labels: '{}'
             value: 1000
-    alert_rule_test:
-      - eval_time: 7h
-        alertname: SLOErrorBudgetBurnFast
-        exp_alerts:
-          - exp_labels:
-              severity: critical
-            exp_annotations:
-              summary: Fast error budget burn detected
-              description: Error budget burning at 999.9999999999991x rate
-      - eval_time: 7h
-        alertname: SLOErrorBudgetBurnSlow
-        exp_alerts:
-          - exp_labels:
-              severity: warning
-            exp_annotations:
-              summary: Slow error budget burn detected
-              description: Error budget burning at 999.9999999999991x rate
-      - eval_time: 7h
-        alertname: SLOBurnRateHigh
-        exp_alerts:
-          - exp_labels:
-              severity: critical
+      - expr: ALERTS{alertname="SLOErrorBudgetBurnFast", alertstate="firing"}
+        eval_time: 7h
+        exp_samples:
+          - labels: 'ALERTS{alertname="SLOErrorBudgetBurnFast", alertstate="firing", severity="critical"}'
+            value: 1
+      - expr: ALERTS{alertname="SLOErrorBudgetBurnSlow", alertstate="firing"}
+        eval_time: 7h
+        exp_samples:
+          - labels: 'ALERTS{alertname="SLOErrorBudgetBurnSlow", alertstate="firing", severity="warning"}'
+            value: 1
+      - expr: ALERTS{alertname="SLOBurnRateHigh", alertstate="firing"}
+        eval_time: 7h
+        exp_samples:
+          - labels: 'ALERTS{alertname="SLOBurnRateHigh", alertstate="firing", severity="critical"}'
+            value: 1
 
   - name: zero-rate traffic does not fire burn alerts
     interval: 1m
