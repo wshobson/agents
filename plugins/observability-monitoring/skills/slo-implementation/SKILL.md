@@ -175,7 +175,7 @@ groups:
       - record: slo:http_availability:burn_rate_5m
         expr: |
           (1 - (
-            sum(rate(http_requests_total{status!~"5.."}[5m]))
+            (sum(rate(http_requests_total{status!~"5.."}[5m])) or vector(0))
             /
             sum(rate(http_requests_total[5m]))
           )) / (1 - 0.999)
@@ -183,7 +183,7 @@ groups:
       - record: slo:http_availability:burn_rate_30m
         expr: |
           (1 - (
-            sum(rate(http_requests_total{status!~"5.."}[30m]))
+            (sum(rate(http_requests_total{status!~"5.."}[30m])) or vector(0))
             /
             sum(rate(http_requests_total[30m]))
           )) / (1 - 0.999)
@@ -191,7 +191,7 @@ groups:
       - record: slo:http_availability:burn_rate_1h
         expr: |
           (1 - (
-            sum(rate(http_requests_total{status!~"5.."}[1h]))
+            (sum(rate(http_requests_total{status!~"5.."}[1h])) or vector(0))
             /
             sum(rate(http_requests_total[1h]))
           )) / (1 - 0.999)
@@ -199,7 +199,7 @@ groups:
       - record: slo:http_availability:burn_rate_6h
         expr: |
           (1 - (
-            sum(rate(http_requests_total{status!~"5.."}[6h]))
+            (sum(rate(http_requests_total{status!~"5.."}[6h])) or vector(0))
             /
             sum(rate(http_requests_total[6h]))
           )) / (1 - 0.999)
