@@ -297,52 +297,105 @@ def read_category(category: str):
 
 ### Template 4: DynamoDB Event Store
 
+Versions start at 1: `expected_version=0` requires a new stream, while `None`
+uses the current version. Each append is one transaction, limited to 100 events
+and 4 MB total (400 KB per item); do not split it into unconditional batch writes.
+A concurrent append must be handled by reloading the stream before retrying.
+
 ```python
 import boto3
 from boto3.dynamodb.conditions import Key
+from boto3.dynamodb.types import TypeSerializer
 from datetime import datetime
 import json
 import uuid
+
+class ConcurrencyError(Exception):
+    """The stream changed or did not have the expected version."""
+    pass
 
 class DynamoEventStore:
     def __init__(self, table_name: str):
         self.dynamodb = boto3.resource('dynamodb')
         self.table = self.dynamodb.Table(table_name)
+        self.client = boto3.client('dynamodb')
 
-    def append_events(self, stream_id: str, events: list, expected_version: int = None):
-        """Append events with conditional write for concurrency."""
-        with self.table.batch_writer() as batch:
-            for i, event in enumerate(events):
-                version = (expected_version or 0) + i + 1
-                item = {
-                    'PK': f"STREAM#{stream_id}",
-                    'SK': f"VERSION#{version:020d}",
-                    'GSI1PK': 'EVENTS',
-                    'GSI1SK': datetime.utcnow().isoformat(),
-                    'event_id': str(uuid.uuid4()),
-                    'stream_id': stream_id,
-                    'event_type': event['type'],
-                    'event_data': json.dumps(event['data']),
-                    'version': version,
-                    'created_at': datetime.utcnow().isoformat()
-                }
-                batch.put_item(Item=item)
+    def append_events(self, stream_id: str, events: list, expected_version: int | None = None):
+        """Append an atomic batch without replacing existing events."""
+        if not events:
+            return events
+        if len(events) > 100:
+            raise ValueError("An append cannot exceed 100 events")
+
+        head = self.table.query(
+            KeyConditionExpression=Key('PK').eq(f"STREAM#{stream_id}"),
+            ScanIndexForward=False,
+            Limit=1,
+            ConsistentRead=True
+        )
+        current_version = int(head['Items'][0]['version']) if head['Items'] else 0
+        if expected_version is not None and current_version != expected_version:
+            raise ConcurrencyError(
+                f"Expected version {expected_version}, got {current_version}"
+            )
+
+        serializer = TypeSerializer()
+        writes = []
+        for i, event in enumerate(events):
+            version = current_version + i + 1
+            item = {
+                'PK': f"STREAM#{stream_id}",
+                'SK': f"VERSION#{version:020d}",
+                'GSI1PK': 'EVENTS',
+                'GSI1SK': datetime.utcnow().isoformat(),
+                'event_id': str(uuid.uuid4()),
+                'stream_id': stream_id,
+                'event_type': event['type'],
+                'event_data': json.dumps(event['data']),
+                'version': version,
+                'created_at': datetime.utcnow().isoformat()
+            }
+            writes.append({'Put': {
+                'TableName': self.table.name,
+                'Item': {key: serializer.serialize(value) for key, value in item.items()},
+                'ConditionExpression': 'attribute_not_exists(PK) AND attribute_not_exists(SK)'
+            }})
+        try:
+            self.client.transact_write_items(TransactItems=writes)
+        except self.client.exceptions.TransactionCanceledException as error:
+            reasons = error.response.get('CancellationReasons', [])
+            failure_codes = [
+                reason.get('Code') for reason in reasons if reason.get('Code') != 'None'
+            ]
+            if failure_codes and all(
+                code in ('ConditionalCheckFailed', 'TransactionConflict') for code in failure_codes
+            ):
+                raise ConcurrencyError("Stream changed during append") from error
+            raise  # Capacity, validation, and other errors are not version conflicts.
         return events
 
     def read_stream(self, stream_id: str, from_version: int = 0):
-        """Read events from a stream."""
-        response = self.table.query(
-            KeyConditionExpression=Key('PK').eq(f"STREAM#{stream_id}") &
-                                  Key('SK').gte(f"VERSION#{from_version:020d}")
-        )
-        return [
-            {
-                'event_type': item['event_type'],
-                'data': json.loads(item['event_data']),
-                'version': item['version']
-            }
-            for item in response['Items']
-        ]
+        """Read every query page in ascending version order."""
+        query = {
+            'KeyConditionExpression': Key('PK').eq(f"STREAM#{stream_id}") &
+                                      Key('SK').gte(f"VERSION#{from_version:020d}"),
+            'ConsistentRead': True
+        }
+        events = []
+        while True:
+            response = self.table.query(**query)
+            events.extend(
+                {
+                    'event_type': item['event_type'],
+                    'data': json.loads(item['event_data']),
+                    'version': item['version']
+                }
+                for item in response['Items']
+            )
+            last_key = response.get('LastEvaluatedKey')
+            if not last_key:
+                return events
+            query['ExclusiveStartKey'] = last_key
 
 # Table definition (CloudFormation/Terraform)
 """
@@ -353,4 +406,17 @@ DynamoDB Table:
 
 Capacity: On-demand or provisioned based on throughput needs
 """
+```
+
+The optional `references/check_dynamodb.py` check extracts this Python block and
+uses a loopback DynamoDB Local server, never AWS. Six checks exercise Local;
+one additional table-driven check replays 11 modeled SDK cancellation responses
+with botocore `Stubber`, not errors generated by Local. Tested with Python
+3.12.13, boto3/botocore 1.44.18, and DynamoDB Local 3.3.2. With Local running on
+port 8472, run from the repository root:
+
+```bash
+uv run --no-project --python 3.12 --with boto3==1.44.18 python \
+  plugins/backend-development/skills/event-store-design/references/check_dynamodb.py \
+  plugins/backend-development/skills/event-store-design/references/details.md
 ```
