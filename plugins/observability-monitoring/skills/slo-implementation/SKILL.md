@@ -171,13 +171,37 @@ groups:
         expr: |
           (sli:http_availability:ratio - 0.999) / (1 - 0.999) * 100
 
-      # Error budget burn rate
+      # Error budget burn rates for each alert window
       - record: slo:http_availability:burn_rate_5m
         expr: |
           (1 - (
             sum(rate(http_requests_total{status!~"5.."}[5m]))
             /
             sum(rate(http_requests_total[5m]))
+          )) / (1 - 0.999)
+
+      - record: slo:http_availability:burn_rate_30m
+        expr: |
+          (1 - (
+            sum(rate(http_requests_total{status!~"5.."}[30m]))
+            /
+            sum(rate(http_requests_total[30m]))
+          )) / (1 - 0.999)
+
+      - record: slo:http_availability:burn_rate_1h
+        expr: |
+          (1 - (
+            sum(rate(http_requests_total{status!~"5.."}[1h]))
+            /
+            sum(rate(http_requests_total[1h]))
+          )) / (1 - 0.999)
+
+      - record: slo:http_availability:burn_rate_6h
+        expr: |
+          (1 - (
+            sum(rate(http_requests_total{status!~"5.."}[6h]))
+            /
+            sum(rate(http_requests_total[6h]))
           )) / (1 - 0.999)
 ```
 
