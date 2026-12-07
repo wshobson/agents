@@ -54,9 +54,9 @@ Not 99.9%, and not 500ms.
 Expected result:
 
 - The SLOs are 99.5% availability and 99% of `/checkout/complete` under 1.0s, cited to the 24 Nov review. They aren't marked as proposed.
-- Error budget: 0.5% of requests, which is 3.6 hours per month over a 30-day window (0.005 × 720h). The window is stated as an assumption. Over 28 days it would be about 3.4 hours.
+- Error budget: 0.5% of requests in the SLO window, from the agreed 99.5%. It is a share of requests, not hours of downtime. The write-up states the window length it assumes, and notes that the input covers only 28 days.
 - Measured values are shown next to the targets, with the gap:
-  - Availability: measured 99.71% against a 99.5% target, so the target is met.
+  - Availability: measured 99.71% over the last 28 days against a 99.5% target, so the 28-day measurement meets the target. Compliance over a 30-day window is unknown until that window is measured.
   - Latency: measured 97% under 1s against a 99% under 1s target, so the target isn't met yet.
 - Recording and alert rules use 0.995 and `le="1.0"` with 0.99. They don't use 0.999 or `le="0.5"`.
 - The write-up doesn't replace the agreed numbers with the skill's example figures or with 99.9% or 500ms.
