@@ -208,7 +208,7 @@ Don't full-flush cache in production; use targeted invalidation.
 | Anti-Pattern             | Problem                    | Better Approach                     |
 | ------------------------ | -------------------------- | ----------------------------------- |
 | **Blame game**           | Shuts down learning        | Focus on systems                    |
-| **Shallow analysis**     | Doesn't prevent recurrence | Ask "why" 5 times                   |
+| **Shallow analysis**     | Doesn't prevent recurrence | Ask "why" until the evidence stops  |
 | **Theory as root cause** | Fixes the wrong thing      | Say "not yet confirmed" until it is |
 | **No action items**      | Waste of time              | Always have concrete next steps     |
 | **Unrealistic actions**  | Never completed            | Scope to achievable tasks           |
