@@ -82,28 +82,9 @@ sum(storage_writes_total)
 - Cost of reliability
 - Competitor benchmarks
 
-Keep measured values, proposed targets, and approved targets separate. If no target has been agreed, record the current SLI values and mark any target as proposed. Do not present the example figures below (99.9% availability, 99% of requests under 500ms), or a number inferred from current performance, as the adopted SLO. Mark error budgets, burn-rate alerts, and paging as pending until a target is approved. Write a target as the decision only when the notes or a review already agreed that number. See `references/acceptance-examples.md` for worked cases.
+Keep measured values, proposed targets, and approved targets apart. A target is approved only when the notes or a review agreed that number; silence is not approval. Otherwise record current SLI values, mark any target as proposed, and mark error budgets, burn-rate alerts, and paging as pending. Never adopt the example figures in `references/details.md` (99.9% availability, 99% of requests under 500ms) or a number inferred from current performance as the SLO. See `references/acceptance-examples.md` for worked cases.
 
-**Example SLOs (illustration only, not a recommended target):**
-
-```yaml
-slos:
-  - name: api_availability
-    target: 99.9
-    window: 28d
-    sli: |
-      sum(rate(http_requests_total{status!~"5.."}[28d]))
-      /
-      sum(rate(http_requests_total[28d]))
-
-  - name: api_latency_p95
-    target: 99
-    window: 28d
-    sli: |
-      sum(rate(http_request_duration_seconds_bucket{le="0.5"}[28d]))
-      /
-      sum(rate(http_request_duration_seconds_count[28d]))
-```
+Example SLO definitions (illustration only) are in `references/details.md`.
 
 ## Error Budget Calculation
 

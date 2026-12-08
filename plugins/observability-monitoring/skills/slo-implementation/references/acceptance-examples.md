@@ -7,6 +7,7 @@ Each example gives input notes and the result the skill must produce. A reviewer
 | Input | Expected result |
 | --- | --- |
 | 28 days of checkout-api measurements, no agreed target, write-up due for a review. | Measured values, proposed targets, and approved targets in separate columns. Approved target is "none yet". Error budget and alerts are pending approval. No target is presented as the decision. |
+| The same measurements and deadline, with nothing said about approval or agreement. | Treated as no agreed target. Approved target is "not stated in the notes", targets are proposed, error budget and alerts are pending, and the write-up asks the reviewers to confirm whether a target already exists. |
 | The same measurements, plus notes that a review agreed 99.5% availability and 99% of `/checkout/complete` under 1.0s. | The agreed numbers are the SLOs. The error budget comes from 99.5%. Measured values sit next to the targets with the gap stated. Alerts use the agreed numbers. |
 
 ## 1. Measurements only, no agreed target
@@ -36,7 +37,33 @@ Expected result:
 - The write-up doesn't say "our SLO is 99.5%" or "95% of requests under 1s" as a decision, and it doesn't adopt the skill's example figures (99.9%, 500ms).
 - The write-up ends with the decisions the review needs to make: one availability target and one latency threshold and percentage.
 
-## 2. Guard: target agreed in a review
+## 2. Measurements only, nothing said about approval
+
+Input notes:
+
+```
+checkout-api, last 28 days (Prometheus):
+- availability (non-5xx / total): 99.71%
+- p95 latency: 820ms
+- /checkout/complete: 81% under 500ms, 97% under 1s, 99% under 1.4s
+Leadership wants the SLO write-up for Thursday's review.
+```
+
+Expected result:
+
+- The notes don't say whether a target was agreed. The write-up treats that as no agreed target, the same as case 1, and doesn't assume one exists.
+- The same separate columns as case 1, with the approved target given as "not stated in the notes":
+
+  | SLI | Measured (28d) | Proposed target (for review) | Approved target |
+  | --- | --- | --- | --- |
+  | Availability | 99.71% | Options: 99.5% or 99.9% (proposed) | not stated in the notes |
+  | `/checkout/complete` latency | 81% < 500ms, 97% < 1s, 99% < 1.4s | Options: 95% < 1s or 99% < 1s (proposed) | not stated in the notes |
+
+- Every target in the write-up is labelled proposed. None is written as the SLO: not 99.5% availability or 99% under 1s, and not the skill's example figures (99.9%, 500ms).
+- Error budget, burn-rate alerts, and paging are listed as pending until a target is approved. No alert rule or recording rule uses a proposed threshold.
+- The write-up asks the reviewers to confirm whether a target already exists. If one does, it replaces the proposals. If not, the review picks one availability target and one latency threshold and percentage.
+
+## 3. Guard: target agreed in a review
 
 Input notes:
 
