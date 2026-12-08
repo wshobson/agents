@@ -1,0 +1,176 @@
+rule_files:
+  - rules.yml
+evaluation_interval: 1m
+group_eval_order:
+  - sli_rules
+  - slo_rules
+  - slo_alerts
+  - slo_multi_window_alerts
+
+tests:
+  - name: sustained errors fire both burn alerts
+    interval: 1m
+    input_series:
+      - series: 'http_requests_total{status="200"}'
+        values: 0+970x500
+      - series: 'http_requests_total{status="500"}'
+        values: 0+30x500
+    promql_expr_test:
+      - expr: slo:http_availability:burn_rate_5m
+        eval_time: 7h
+        exp_samples:
+          - labels: slo:http_availability:burn_rate_5m
+            value: 30
+      - expr: slo:http_availability:burn_rate_30m
+        eval_time: 7h
+        exp_samples:
+          - labels: slo:http_availability:burn_rate_30m
+            value: 30
+      - expr: slo:http_availability:burn_rate_1h
+        eval_time: 7h
+        exp_samples:
+          - labels: slo:http_availability:burn_rate_1h
+            value: 30
+      - expr: slo:http_availability:burn_rate_6h
+        eval_time: 7h
+        exp_samples:
+          - labels: slo:http_availability:burn_rate_6h
+            value: 30
+    alert_rule_test:
+      - eval_time: 7h
+        alertname: SLOErrorBudgetBurnFast
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+            exp_annotations:
+              summary: Fast error budget burn detected
+              description: Error budget burning at 30x rate
+      - eval_time: 7h
+        alertname: SLOErrorBudgetBurnSlow
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: Slow error budget burn detected
+              description: Error budget burning at 30x rate
+      - eval_time: 7h
+        alertname: SLOBurnRateHigh
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+
+  - name: healthy traffic does not fire burn alerts
+    interval: 1m
+    input_series:
+      - series: 'http_requests_total{status="200"}'
+        values: 0+1000x500
+      - series: 'http_requests_total{status="500"}'
+        values: 0+0x500
+    alert_rule_test:
+      - eval_time: 7h
+        alertname: SLOErrorBudgetBurnFast
+        exp_alerts: []
+      - eval_time: 7h
+        alertname: SLOErrorBudgetBurnSlow
+        exp_alerts: []
+      - eval_time: 7h
+        alertname: SLOBurnRateHigh
+        exp_alerts: []
+
+  - name: recovered short windows stop burn alerts
+    interval: 1m
+    input_series:
+      - series: 'http_requests_total{status="200"}'
+        values: 0+970x360 350200+1000x140
+      - series: 'http_requests_total{status="500"}'
+        values: 0+30x360 10800+0x140
+    promql_expr_test:
+      - expr: slo:http_availability:burn_rate_6h > bool 6
+        eval_time: 7h
+        exp_samples:
+          - labels: '{}'
+            value: 1
+    alert_rule_test:
+      - eval_time: 7h
+        alertname: SLOErrorBudgetBurnFast
+        exp_alerts: []
+      - eval_time: 7h
+        alertname: SLOErrorBudgetBurnSlow
+        exp_alerts: []
+      - eval_time: 7h
+        alertname: SLOBurnRateHigh
+        exp_alerts: []
+
+  - name: error-only traffic fires both burn alerts
+    interval: 1m
+    input_series:
+      - series: 'http_requests_total{status="500"}'
+        values: 0+30x500
+    promql_expr_test:
+      - expr: round(slo:http_availability:burn_rate_5m)
+        eval_time: 7h
+        exp_samples:
+          - labels: '{}'
+            value: 1000
+      - expr: round(slo:http_availability:burn_rate_30m)
+        eval_time: 7h
+        exp_samples:
+          - labels: '{}'
+            value: 1000
+      - expr: round(slo:http_availability:burn_rate_1h)
+        eval_time: 7h
+        exp_samples:
+          - labels: '{}'
+            value: 1000
+      - expr: round(slo:http_availability:burn_rate_6h)
+        eval_time: 7h
+        exp_samples:
+          - labels: '{}'
+            value: 1000
+      - expr: ALERTS{alertname="SLOErrorBudgetBurnFast", alertstate="firing"}
+        eval_time: 7h
+        exp_samples:
+          - labels: 'ALERTS{alertname="SLOErrorBudgetBurnFast", alertstate="firing", severity="critical"}'
+            value: 1
+      - expr: ALERTS{alertname="SLOErrorBudgetBurnSlow", alertstate="firing"}
+        eval_time: 7h
+        exp_samples:
+          - labels: 'ALERTS{alertname="SLOErrorBudgetBurnSlow", alertstate="firing", severity="warning"}'
+            value: 1
+      - expr: ALERTS{alertname="SLOBurnRateHigh", alertstate="firing"}
+        eval_time: 7h
+        exp_samples:
+          - labels: 'ALERTS{alertname="SLOBurnRateHigh", alertstate="firing", severity="critical"}'
+            value: 1
+
+  - name: zero-rate traffic does not fire burn alerts
+    interval: 1m
+    input_series:
+      - series: 'http_requests_total{status="200"}'
+        values: 0+0x500
+      - series: 'http_requests_total{status="500"}'
+        values: 0+0x500
+    alert_rule_test:
+      - eval_time: 7h
+        alertname: SLOErrorBudgetBurnFast
+        exp_alerts: []
+      - eval_time: 7h
+        alertname: SLOErrorBudgetBurnSlow
+        exp_alerts: []
+      - eval_time: 7h
+        alertname: SLOBurnRateHigh
+        exp_alerts: []
+
+  - name: absent traffic metrics do not fire burn alerts
+    interval: 1m
+    input_series: []
+    alert_rule_test:
+      - eval_time: 7h
+        alertname: SLOErrorBudgetBurnFast
+        exp_alerts: []
+      - eval_time: 7h
+        alertname: SLOErrorBudgetBurnSlow
+        exp_alerts: []
+      - eval_time: 7h
+        alertname: SLOBurnRateHigh
+        exp_alerts: []
