@@ -1,6 +1,6 @@
 # Agent Skills
 
-Agent Skills provide specialized guidance for AI coding agents using the shared [Agent Skills Specification](https://agentskills.io/specification). The repository includes 185 local skills across 52 plugins, with support for seven coding tools. See the [capability matrix](./harnesses.md) for discovery and installation differences.
+Agent Skills provide specialized guidance for AI coding agents using the shared [Agent Skills Specification](https://agentskills.io/specification). The repository includes 186 local skills across 52 plugins, with support for seven coding tools. See the [capability matrix](./harnesses.md) for discovery and installation differences.
 
 Install a skill on its own into a tool supported by the Agent Skills installers:
 
@@ -258,10 +258,11 @@ Skills provide domain guidance that coding agents can load when relevant. Each s
 | **gdpr-data-handling**            | Implement GDPR-compliant data processing with consent management |
 | **employment-contract-templates** | Generate employment contracts with jurisdiction-specific clauses |
 
-### Incident Response (4 skills)
+### Incident Response (5 skills)
 
 | Skill                          | Description                                                           |
 | ------------------------------ | --------------------------------------------------------------------- |
+| **distributed-agents-retro**   | Collect redacted evidence from each incident investigation chat |
 | **postmortem-writing**         | Write blameless postmortems with root cause analysis and action items |
 | **incident-runbook-templates** | Create runbooks for common incident scenarios with escalation paths   |
 | **connectivity-triage**        | Diagnose active macOS connectivity failures and localize the likely fault domain |
@@ -454,7 +455,7 @@ fastapi-templates skill → Supplies production-ready templates
 
 ## Specification Compliance
 
-All 185 skills follow the [Agent Skills Specification](https://agentskills.io/specification):
+All 186 skills follow the [Agent Skills Specification](https://agentskills.io/specification):
 
 - ✓ Required `name` field (hyphen-case)
 - ✓ Required `description` field with "Use when" clause
