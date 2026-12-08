@@ -83,9 +83,10 @@ against the API, or a Bash redirect into `.github/workflows/`) can still get
 through. They can also over-match, for example `echo gh pr merge`; open an
 approval window for those. Other limits:
 
-- If `REVIEW_GOVERNANCE_POLICY` names a file that does not exist, every tool
-  call is denied. With the variable unset and no `./review-governance.cedar`,
-  every tool call is allowed and the hook prints a warning.
+- When no approval window is open, a `REVIEW_GOVERNANCE_POLICY` that names a
+  file that does not exist denies every tool call. With the variable unset
+  and no `./review-governance.cedar`, every tool call is allowed and the hook
+  prints a warning.
 - A bare `git push` is allowed. The evaluator sees only the command string,
   not the upstream branch it pushes to.
 - Force and delete flags are matched alone, when a bundle starts with `-f`,
