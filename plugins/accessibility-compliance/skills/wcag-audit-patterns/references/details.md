@@ -520,9 +520,14 @@ each maps to a WAI-ARIA Authoring Practices Guide (APG) pattern:
   Tab sequence: the popup indicator button (if present), the popup, and every
   element inside it must be excluded. Options should be non-focusable elements
   (e.g. `li`), which are out of the Tab order without any `tabindex`.
-  `role="option"` does not remove native focusability, so flag focusable options
-  (e.g. `<button role="option">`) and a focusable popup-indicator `<button>` as
-  extra Tab stops: fix them with non-focusable elements or `tabindex="-1"`.
+  `role="option"` does not remove native focusability, so flag options or a
+  popup-indicator button that are in the Tab sequence (e.g. a
+  `<button role="option">` without `tabindex="-1"`). For the popup-indicator
+  button, `tabindex="-1"` is enough (APG's own example does this). For options,
+  prefer non-focusable elements: `tabindex="-1"` removes the Tab stop, but a
+  click can still move focus onto the option, so focusable options also need
+  pointer handling that keeps DOM focus on the input (e.g. `preventDefault()` on
+  `mousedown`).
   Other popup types (grid, tree, dialog)
   follow different rules — e.g. a date-picker combobox with a dialog popup moves
   DOM focus into the dialog.
