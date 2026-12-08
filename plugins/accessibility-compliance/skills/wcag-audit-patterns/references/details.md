@@ -579,11 +579,12 @@ Reference: https://www.w3.org/WAI/ARIA/apg/patterns/
 ### Structure & Focus Violations
 
 - **Visual heading not marked up as a real heading** (WCAG 1.3.1) — text that
-  looks like a section heading must use a real `h1`–`h6` element matching its
-  place in the hierarchy. A heading inside a list item is valid HTML; flag
-  missing heading markup, or a heading placed where it misrepresents the
-  structure (e.g. a section title marked up as just another item of the
-  navigation list it introduces).
+  looks like a section heading must be exposed as a heading at the right level
+  for its place in the hierarchy: preferably a native `h1`–`h6`, though
+  `role="heading"` with the correct `aria-level` also passes (W3C technique
+  ARIA12). A heading inside a list item is valid HTML and not itself a failure;
+  the actual issue is a heading that's missing entirely, or placed where it
+  misrepresents the content's structure.
 - **Invisible elements still reachable by keyboard** (WCAG 2.4.3) — `aria-hidden` only hides
   content from assistive tech; it never removes focusable descendants from the
   Tab order (e.g. closed dialogs/drawers rendered off-screen). Keyboard users
