@@ -57,6 +57,16 @@ Moderate:
 └── Improper heading hierarchy
 ```
 
+### 4. Commonly Missed Widget & Dynamic-Content Violations
+
+```
+├── ARIA widget state (aria-current, popup triggers, tabs, combobox, listbox groups)
+├── Live regions & dynamic content (toasts, appearing suggestions, badge counts)
+└── Structure & focus (heading markup, hidden-but-focusable, focus clipping, names)
+```
+
+Full checklist: `references/details.md` → "Widget, Live Region & Structure Checklist".
+
 ## Detailed patterns and worked examples
 
 Detailed pattern documentation lives in `references/details.md`. Read that file when the navigation tier above is insufficient.

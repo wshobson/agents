@@ -471,3 +471,95 @@ class AccessibleDropdown extends HTMLElement {
   }
 }
 ```
+
+## Widget, Live Region & Structure Checklist
+
+### Common ARIA State & Widget Pattern Violations
+
+Concrete, frequently-missed instances of "inaccessible custom widgets" above —
+each maps to a WAI-ARIA Authoring Practices Guide (APG) pattern:
+
+- **Current page/step not announced** — an active nav link, breadcrumb, or step
+  indicator that's only styled differently (color, bold, underline) is invisible
+  to screen readers. Add `aria-current="page"` (or `="step"`/`="true"` depending
+  on context) to the active element.
+- **Dialog/popup triggers missing state** — any button that opens a dialog, menu,
+  or other popup needs `aria-haspopup` (matching the popup type) and
+  `aria-expanded` reflecting whether it's open.
+- **Dialogs/overlays with no accessible name** — `role="dialog"` alone isn't
+  enough. Add `aria-label` or `aria-labelledby` so assistive tech announces what
+  the dialog is for (e.g. a search overlay announcing "Search"), not just an
+  unnamed region.
+- **`aria-expanded` misapplied to plain navigation links** — the opposite
+  failure: a link that only navigates to another page (no submenu, nothing it
+  expands or collapses) should NOT carry `aria-expanded` at all. Only apply it to
+  elements that genuinely manage expandable content.
+- **Tabs missing panel association and correct focus order** — a tab
+  (`role="tab"`) needs `aria-controls` pointing at its panel's id; the panel
+  (`role="tabpanel"`) needs `aria-labelledby` pointing back at the tab. Only the
+  active tab gets `tabIndex={0}`; inactive tabs get `tabIndex={-1}` (roving
+  tabindex), and the tablist container itself must not be in the page's Tab
+  order. Arrow keys must move both focus and the active tab together.
+- **Combobox pattern needs more than Tab handling** — the input itself needs
+  `role="combobox"`, `aria-expanded` (is the suggestion list open), and
+  `aria-controls` pointing at the suggestion list's id. The suggestion list needs
+  `role="listbox"` and its own accessible name (e.g. `aria-label="Search
+  suggestions"`). Each suggestion needs `role="option"`. Arrow keys move
+  `aria-activedescendant` on the input, not real DOM focus — so give every option
+  `tabIndex={-1}` to keep the list out of the page's Tab order.
+- **Grouped options inside a listbox can't use headings** — a heading element is
+  not a valid descendant of `role="listbox"`. Group suggestion categories (e.g.
+  "Popular searches") with `role="group"` and `aria-label` instead of an
+  `h2`/`h3`.
+- **Keyboard/DOM order must match the visual order** — CSS-based visual
+  reordering (flex/grid `order`, absolute positioning) can leave arrow-key or Tab
+  order diverging from what's seen on screen. This is often invisible until ARIA
+  roles make the widget readable by a screen reader — then the mismatch becomes a
+  real, audible bug. Fix the underlying DOM/data order; don't patch it with extra
+  `tabindex`.
+
+Reference: https://www.w3.org/WAI/ARIA/apg/patterns/
+
+### Live Region & Dynamic Content Violations
+
+- **Transient status messages (toasts) not announced** — a toast/snackbar that
+  appears without moving focus needs a live region (`role="status"` +
+  `aria-live="polite"` for info/success, `role="alert"` for errors) on the element
+  containing the message. Watch for the inverse anti-pattern too: wrapping a toast
+  in `role="alertdialog"` + a focus trap only announces it if focus is moved into
+  it — the wrong pattern for something that auto-dismisses without user action.
+- **Dynamically appearing suggestions/results need a status announcement** —
+  when a list of results or suggestions appears as the user types (not just after
+  an explicit action), announce it via a status live region (e.g. "5 suggestions
+  found") separately from the list itself — don't rely on the user discovering
+  the new content by navigating into it.
+- **Dynamic badge/count not reflected in the accessible name** — when a button
+  shows a visual badge or counter (unread count, item count) that changes at
+  runtime, its accessible name (`aria-label`) must include that same count, not
+  just a static label.
+
+### Structure & Focus Violations
+
+- **Visual heading not marked up as a real heading** — text that looks like a
+  section heading must use a real `h1`–`h6` element matching its place in the
+  hierarchy, and should never be nested as a list item inside a navigation `<ul>`
+  just because it sits above a list of links.
+- **Invisible elements still reachable by keyboard** — `aria-hidden` on an
+  ancestor does not, by itself, remove its descendants from the Tab order in
+  every case (e.g. closed dialogs/drawers rendered off-screen). Use `inert` (or
+  ensure `visibility:hidden`/`display:none` is genuinely applied). Never use
+  positive `tabindex` values to work around this.
+- **Focus indicator removed, or invisible due to clipping** — `outline: none`
+  with no replacement leaves keyboard users with no visible focus cue. Even a
+  correctly-defined custom focus style can be invisible if an ancestor clips it
+  with `overflow: hidden` — verify the indicator is actually visible when
+  focused, not just declared in CSS.
+- **Decorative elements inside a widget need `aria-hidden`** — dividers, arrow
+  icons, and other purely visual elements inside an interactive widget (e.g. a
+  listbox) must be `aria-hidden="true"`, or assistive tech may announce or
+  miscount them as actual options/content.
+- **Duplicate accessible names across repeated controls** — when the same
+  control repeats once per item in a list or grid (e.g. an "Edit" button per row,
+  or an "Add to wishlist" button per product card), give each instance a unique
+  `aria-label` that includes the item's own identifying text (e.g. "Edit {item
+  title}", "{Product name} add to wishlist"), not just the shared visible label.
