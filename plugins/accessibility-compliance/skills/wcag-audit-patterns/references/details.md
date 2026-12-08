@@ -565,7 +565,7 @@ Reference: https://www.w3.org/WAI/ARIA/apg/patterns/
   results or suggestions appear as the user types, provide such a count message
   so screen-reader users learn the new content exists without navigating into
   it.
-- **Dynamic badge/count not reflected in the accessible name** (WCAG 2.4.6) — when a button
+- **Dynamic badge/count not reflected in the accessible name** (WCAG 4.1.2) — when a button
   shows a visual badge or counter (unread count, item count) that changes at
   runtime, its accessible name must include that same count, not just a static
   label — via `aria-label` (kept in sync with the visible count) or visually
@@ -597,11 +597,14 @@ Reference: https://www.w3.org/WAI/ARIA/apg/patterns/
   icons, and other purely visual elements inside an interactive widget (e.g. a
   listbox) must be `aria-hidden="true"`, or assistive tech may announce or
   miscount them as actual options/content.
-- **Duplicate accessible names across repeated controls** (WCAG 2.5.3, 4.1.2) — when the same
-  control repeats once per item in a list or grid (e.g. an "Edit" button per row,
-  or an "Add to wishlist" button per product card), give each instance a unique
-  `aria-label` that includes the item's own identifying text (e.g. "Edit {item
-  title}", "{Product name} add to wishlist"), not just the shared visible label.
-  WCAG 2.5.3 requires the name to contain the visible label, not to start with
-  it, so both orders are valid; starting with the visible label (e.g. "Add
-  {Product name} to wishlist") is an optional best practice.
+- **Duplicate accessible names across repeated controls** (best practice) —
+  when the same control repeats once per item in a list or grid (e.g. an "Edit"
+  button per row, or an "Add to wishlist" button per product card), identical
+  names are not by themselves a WCAG failure, but screen-reader users browsing a
+  list of controls can't tell them apart. Recommend giving each instance a
+  unique accessible name that includes the item's own identifying text (e.g.
+  "Edit {item title}", "{Product name} add to wishlist"). When doing so, follow
+  WCAG 2.5.3 (Label in Name): the name must contain the full visible label. Both
+  "{Product name} add to wishlist" and "Add to wishlist: {Product name}" do;
+  starting with the visible label is optional. Avoid splitting the label, as in
+  "Add {Product name} to wishlist".
