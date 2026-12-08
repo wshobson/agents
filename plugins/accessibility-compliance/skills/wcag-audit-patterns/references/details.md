@@ -479,25 +479,27 @@ class AccessibleDropdown extends HTMLElement {
 Concrete, frequently-missed instances of "inaccessible custom widgets" above —
 each maps to a WAI-ARIA Authoring Practices Guide (APG) pattern:
 
-- **Current page/step not announced** — an active nav link, breadcrumb, or step
+- **Current page/step not announced** (WCAG 1.3.1) — an active nav link, breadcrumb, or step
   indicator that's only styled differently (color, bold, underline) is invisible
   to screen readers. Add `aria-current="page"` (or `="step"`/`="true"` depending
   on context) to the active element.
-- **Menu buttons missing popup state** — a button that opens a menu (APG menu
-  button pattern) needs `aria-haspopup="menu"` (or `"true"`) and `aria-expanded`
-  reflecting whether the menu is open. Dialog triggers are different: the APG
-  modal dialog example uses a plain button, so don't report a missing
-  `aria-haspopup`/`aria-expanded` on a dialog trigger as a violation. If
-  `aria-haspopup="dialog"` is used, it must match the popup that actually opens.
-- **Dialogs/overlays with no accessible name** — `role="dialog"` alone isn't
+- **Menu buttons missing popup state** (WCAG 4.1.2) — a button that opens a
+  menu (APG menu button pattern) needs `aria-haspopup="menu"` (or `"true"`) and
+  `aria-expanded` reflecting whether the menu is open. For dialog triggers,
+  `aria-haspopup="dialog"` plus `aria-expanded` is recommended so users know a
+  dialog will open, but don't report their absence as a failure: the APG modal
+  dialog example uses a plain button. If `aria-haspopup` is used, its value must
+  match the popup that actually opens.
+- **Dialogs/overlays with no accessible name** (WCAG 4.1.2) — `role="dialog"` alone isn't
   enough. Add `aria-label` or `aria-labelledby` so assistive tech announces what
   the dialog is for (e.g. a search overlay announcing "Search"), not just an
   unnamed region.
-- **`aria-expanded` misapplied to plain navigation links** — the opposite
+- **`aria-expanded` misapplied to plain navigation links** (WCAG 4.1.2) — the opposite
   failure: a link that only navigates to another page (no submenu, nothing it
   expands or collapses) should NOT carry `aria-expanded` at all. Only apply it to
   elements that genuinely manage expandable content.
-- **Tabs missing panel association and correct focus order** — a tab
+- **Tabs missing panel association and correct focus order** (WCAG 4.1.2,
+  2.4.3) — a tab
   (`role="tab"`) needs `aria-controls` pointing at its panel's id; the panel
   (`role="tabpanel"`) needs `aria-labelledby` pointing back at the tab. Use roving
   tabindex: the active tab has `tabindex="0"` and inactive tabs have
@@ -510,7 +512,8 @@ each maps to a WAI-ARIA Authoring Practices Guide (APG) pattern:
   activation, move `tabindex="0"` with focus and restore it to the selected tab
   when focus leaves the tablist; otherwise Tab from a focused but unselected tab
   can land on the selected tab instead.
-- **Combobox (editable, listbox popup) needs more than Tab handling** — this is
+- **Combobox (editable, listbox popup) needs more than Tab handling** (WCAG
+  4.1.2) — this is
   the common search-suggestions variant. The input needs `role="combobox"`,
   `aria-expanded` (is the suggestion list open), and `aria-controls` pointing at
   the suggestion list's id. The list needs `role="listbox"` and its own
@@ -531,11 +534,11 @@ each maps to a WAI-ARIA Authoring Practices Guide (APG) pattern:
   Other popup types (grid, tree, dialog)
   follow different rules — e.g. a date-picker combobox with a dialog popup moves
   DOM focus into the dialog.
-- **Grouped options inside a listbox can't use headings** — a heading element is
+- **Grouped options inside a listbox can't use headings** (WCAG 1.3.1) — a heading element is
   not a valid descendant of `role="listbox"`. Group suggestion categories (e.g.
   "Popular searches") with `role="group"` and `aria-label` instead of an
   `h2`/`h3`.
-- **Keyboard/DOM order that changes meaning or operation** — CSS-based visual
+- **Keyboard/DOM order that changes meaning or operation** (WCAG 2.4.3) — CSS-based visual
   reordering (flex/grid `order`, absolute positioning) can leave arrow-key or Tab
   order diverging from what's seen on screen. WCAG 2.4.3 doesn't require an exact
   visual match — any order that preserves meaning and operability passes — so
@@ -548,13 +551,13 @@ Reference: https://www.w3.org/WAI/ARIA/apg/patterns/
 
 ### Live Region & Dynamic Content Violations
 
-- **Transient status messages (toasts) not announced** — a toast/snackbar that
-  appears without moving focus needs a live region (`role="status"` +
-  `aria-live="polite"` for info/success, `role="alert"` for errors) on the element
+- **Transient status messages (toasts) not announced** (WCAG 4.1.3) — a toast/snackbar that
+  appears without moving focus needs a live region (`role="status"`, which is
+  implicitly `aria-live="polite"`, for info/success; `role="alert"` for errors) on the element
   containing the message. Watch for the inverse anti-pattern too: wrapping a toast
   in `role="alertdialog"` + a focus trap only announces it if focus is moved into
   it — the wrong pattern for something that auto-dismisses without user action.
-- **Result-count messages not announced** — under WCAG 4.1.3 the list of
+- **Result-count messages not announced** (WCAG 4.1.3) — under WCAG 4.1.3 the list of
   results or suggestions itself is not a status message, so a list updating
   without an announcement is not by itself a violation. A displayed count such
   as "5 results returned" is a status message: if one is shown, it must be
@@ -562,35 +565,43 @@ Reference: https://www.w3.org/WAI/ARIA/apg/patterns/
   results or suggestions appear as the user types, provide such a count message
   so screen-reader users learn the new content exists without navigating into
   it.
-- **Dynamic badge/count not reflected in the accessible name** — when a button
+- **Dynamic badge/count not reflected in the accessible name** (WCAG 2.4.6) — when a button
   shows a visual badge or counter (unread count, item count) that changes at
-  runtime, its accessible name (`aria-label`) must include that same count, not
-  just a static label.
+  runtime, its accessible name must include that same count, not just a static
+  label — via `aria-label` (kept in sync with the visible count) or visually
+  hidden text inside the button. `aria-describedby` also exposes the count, but
+  as the accessible description rather than the name, so it's a weaker choice
+  for information this important.
 
 ### Structure & Focus Violations
 
-- **Visual heading not marked up as a real heading** — text that looks like a
-  section heading must use a real `h1`–`h6` element matching its place in the
-  hierarchy, and should never be nested as a list item inside a navigation `<ul>`
-  just because it sits above a list of links.
-- **Invisible elements still reachable by keyboard** — `aria-hidden` only hides
+- **Visual heading not marked up as a real heading** (WCAG 1.3.1) — text that
+  looks like a section heading must use a real `h1`–`h6` element matching its
+  place in the hierarchy. A heading inside a list item is valid HTML; flag
+  missing heading markup, or a heading placed where it misrepresents the
+  structure (e.g. a section title marked up as just another item of the
+  navigation list it introduces).
+- **Invisible elements still reachable by keyboard** (WCAG 2.4.3) — `aria-hidden` only hides
   content from assistive tech; it never removes focusable descendants from the
   Tab order (e.g. closed dialogs/drawers rendered off-screen). Keyboard users
   then land on invisible controls, and screen readers may announce focused
   content that is supposed to be hidden. Use `inert` (or ensure
   `visibility:hidden`/`display:none` is genuinely applied). Never use
   positive `tabindex` values to work around this.
-- **Focus indicator removed, or invisible due to clipping** — `outline: none`
+- **Focus indicator removed, or invisible due to clipping** (WCAG 2.4.7) — `outline: none`
   with no replacement leaves keyboard users with no visible focus cue. Even a
   correctly-defined custom focus style can be invisible if an ancestor clips it
   with `overflow: hidden` — verify the indicator is actually visible when
   focused, not just declared in CSS.
-- **Decorative elements inside a widget need `aria-hidden`** — dividers, arrow
+- **Decorative elements inside a widget need `aria-hidden`** (WCAG 1.1.1) — dividers, arrow
   icons, and other purely visual elements inside an interactive widget (e.g. a
   listbox) must be `aria-hidden="true"`, or assistive tech may announce or
   miscount them as actual options/content.
-- **Duplicate accessible names across repeated controls** — when the same
+- **Duplicate accessible names across repeated controls** (WCAG 2.5.3, 4.1.2) — when the same
   control repeats once per item in a list or grid (e.g. an "Edit" button per row,
   or an "Add to wishlist" button per product card), give each instance a unique
   `aria-label` that includes the item's own identifying text (e.g. "Edit {item
   title}", "{Product name} add to wishlist"), not just the shared visible label.
+  WCAG 2.5.3 requires the name to contain the visible label, not to start with
+  it, so both orders are valid; starting with the visible label (e.g. "Add
+  {Product name} to wishlist") is an optional best practice.
