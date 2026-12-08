@@ -22,4 +22,5 @@ forbid bug and the #705 entity-shape regression.
   branches, force pushes (including `--mirror` and `+feature`), and workflow
   writes. Allow guards cover `git push origin maintenance`,
   `gh pr view 42 --comments`, and `gh api repos/o/r/pulls/42`; an allow must
-  not come from evaluate.sh's "no policy file" fallback.
+  not come from evaluate.sh's "no policy file" fallback. A named policy file
+  that is missing must exit 2, and the unset default must exit 0 with a warning.
