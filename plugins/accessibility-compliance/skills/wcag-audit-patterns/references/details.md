@@ -554,12 +554,15 @@ Reference: https://www.w3.org/WAI/ARIA/apg/patterns/
 - **Transient status messages (toasts) not announced** (WCAG 4.1.3) — a toast/snackbar that
   appears without moving focus needs a live region (`role="status"`, which is
   implicitly `aria-live="polite"`, for info/success; `role="alert"` for errors) on the element
-  containing the message. The live region must already be in the page, empty,
-  before the message is inserted; a region added with its message already inside
-  is often not announced (W3C technique ARIA22). Verify the announcement with a
-  screen reader. Watch for the inverse anti-pattern too: wrapping a toast
-  in `role="alertdialog"` + a focus trap only announces it if focus is moved into
-  it — the wrong pattern for something that auto-dismisses without user action.
+  containing the message. A `role="status"` region must already be in the page, empty,
+  before the message is inserted; a status region added with its message
+  already inside is often not announced (W3C technique ARIA22). `role="alert"`
+  is the exception: most screen readers announce an alert inserted with its
+  message (APG alert pattern), though a container present from page load is the
+  most reliable (technique ARIA19). Either way, verify the announcement with a
+  screen reader. Watch for the inverse anti-pattern too: wrapping a toast in
+  `role="alertdialog"` + a focus trap only announces it if focus is moved into
+  it.
 - **Result-count messages not announced** (WCAG 4.1.3) — under WCAG 4.1.3 the list of
   results or suggestions itself is not a status message, so a list updating
   without an announcement is not by itself a violation. A displayed count such
