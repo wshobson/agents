@@ -512,9 +512,14 @@ each maps to a WAI-ARIA Authoring Practices Guide (APG) pattern:
   the suggestion list's id. The list needs `role="listbox"` and its own
   accessible name (e.g. `aria-label="Search suggestions"`); each suggestion needs
   `role="option"`. Arrow keys update `aria-activedescendant` on the input while
-  DOM focus stays on the input. Options need no `tabindex`: they are not
-  focusable, so they are already out of the Tab order, and making them focusable
-  can pull focus off the input on click. Other popup types (grid, tree, dialog)
+  DOM focus stays on the input. Per APG, only the combobox itself is in the page
+  Tab sequence: the popup indicator button (if present), the popup, and every
+  element inside it must be excluded. Options should be non-focusable elements
+  (e.g. `li`), which are out of the Tab order without any `tabindex`.
+  `role="option"` does not remove native focusability, so flag focusable options
+  (e.g. `<button role="option">`) and a focusable popup-indicator `<button>` as
+  extra Tab stops: fix them with non-focusable elements or `tabindex="-1"`.
+  Other popup types (grid, tree, dialog)
   follow different rules — e.g. a date-picker combobox with a dialog popup moves
   DOM focus into the dialog.
 - **Grouped options inside a listbox can't use headings** — a heading element is
