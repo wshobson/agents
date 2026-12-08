@@ -505,7 +505,11 @@ each maps to a WAI-ARIA Authoring Practices Guide (APG) pattern:
   element itself takes no `tabindex`). Arrow keys move focus between tabs. With
   automatic activation, moving focus also selects the tab; with manual
   activation, Enter or Space selects it. APG recommends automatic activation
-  only when panels display without noticeable delay.
+  only when panels display without noticeable delay. In either mode, Tab from
+  any focused tab must leave the tablist (normally to the tabpanel). With manual
+  activation, move `tabindex="0"` with focus and restore it to the selected tab
+  when focus leaves the tablist; otherwise Tab from a focused but unselected tab
+  can land on the selected tab instead.
 - **Combobox (editable, listbox popup) needs more than Tab handling** — this is
   the common search-suggestions variant. The input needs `role="combobox"`,
   `aria-expanded` (is the suggestion list open), and `aria-controls` pointing at
