@@ -597,10 +597,14 @@ Reference: https://www.w3.org/WAI/ARIA/apg/patterns/
   correctly-defined custom focus style can be invisible if an ancestor clips it
   with `overflow: hidden` — verify the indicator is actually visible when
   focused, not just declared in CSS.
-- **Decorative elements inside a widget need `aria-hidden`** (WCAG 1.1.1) — dividers, arrow
-  icons, and other purely visual elements inside an interactive widget (e.g. a
-  listbox) must be `aria-hidden="true"`, or assistive tech may announce or
-  miscount them as actual options/content.
+- **Decorative elements inside a widget exposed to assistive tech** (WCAG
+  1.1.1) — dividers, arrow icons, and other purely visual elements inside an
+  interactive widget (e.g. a listbox) must be hidden from assistive tech, or it
+  may announce or miscount them as actual options/content. Flag decoration that
+  is actually exposed, not the absence of a particular attribute: `alt=""` with
+  no `title` attribute on a decorative `<img>` (WCAG technique H67), CSS
+  backgrounds, and `aria-hidden="true"` on inline SVG icons or divider elements
+  are all valid.
 - **Duplicate accessible names across repeated controls** (best practice) —
   when the same control repeats once per item in a list or grid (e.g. an "Edit"
   button per row, or an "Add to wishlist" button per product card), identical
