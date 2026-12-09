@@ -1,0 +1,12 @@
+{
+  "name": "floo",
+  "version": "1.0.0",
+  "description": "Deploy and run production web apps on Floo through its remote MCP server: hosting, Postgres, auth, scheduled jobs, file storage, secrets, and logs",
+  "author": {
+    "name": "Floo",
+    "url": "https://github.com/getfloo"
+  },
+  "homepage": "https://getfloo.com/docs/guides/mcp",
+  "license": "MIT",
+  "category": "infrastructure"
+}
