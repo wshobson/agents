@@ -689,7 +689,7 @@
     {
       "name": "motion-design",
       "source": "./plugins/motion-design",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "description": "Plan video shots on a locked shot sheet and verify the finished render against it with a contact-sheet check before delivery.",
       "author": {
         "name": "Oluwatoba Daniel",

@@ -13,7 +13,7 @@
     {
       "name": "documentation-standards",
       "source": "./plugins/documentation-standards",
-      "description": "HADS (Human-AI Document Standard) — semantic tagging convention for docs that work for both humans and AI models — plus the grounded-vault pattern for provenance-linked, drift-checked knowledge stores.",
+      "description": "HADS (Human-AI Document Standard) \u2014 semantic tagging convention for docs that work for both humans and AI models \u2014 plus the grounded-vault pattern for provenance-linked, drift-checked knowledge stores.",
       "version": "1.1.0",
       "author": {
         "name": "Niksa Barlovic",
@@ -1286,7 +1286,7 @@
       "name": "motion-design",
       "source": "./plugins/motion-design",
       "description": "Plan video shots on a locked shot sheet and verify the finished render against it with a contact-sheet check before delivery.",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "author": {
         "name": "Oluwatoba Daniel",
         "url": "https://github.com/tobadaniel"

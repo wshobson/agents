@@ -40,7 +40,7 @@ real production fills it — including the two shots the check failed.
 |------|-----------|-------------|--------------------|---------|------------|----------------|
 | 02-01 | 00:30–00:40 | P1, D1 | P1 opens the logbook on the net-loft table | Close on hands and book | "The entry for the fourteenth of March, 1911, is four words long." | Book opens toward camera; oilskin cuffs visible at the wrists |
 | 02-02 | 00:40–00:50 | D1 | The 14 March entry fills the frame as the camera drifts down the page | Macro, slow drift down | "'Wind north. Sea moderate. All home.'" | Page is the archive scan; handwriting is copperplate, not print |
-| 02-03 | 00:50–01:00 | PLATE-L1 | The locked plate again, the harbour now fully lit | Locked-off wide (same plate) | "All home. It was not, that night, true." | Framing identical to 01-01; no new elements |
+| 02-03 | 00:50–01:00 | PLATE-L1 | The locked plate again, dawn light unchanged, exactly as 01-01 | Locked-off wide (same plate) | "All home. It was not, that night, true." | Framing and light identical to 01-01; no new elements |
 
 ## Contact-sheet check — pass 1 verdicts
 
@@ -64,8 +64,11 @@ shot, tiled per sequence). Four shots passed outright. Two did not:
   actual `refs/logbook-1911.png` scan composited as the page, drift kept.
   Sequence 02 re-rendered only.
 
-Pass 2 re-checked sequences 01 and 02 only: both failed shots now PASS on
-every criterion. Delivery gate: `ffprobe` shows one audio stream; the
-00:30–01:00 window measures `mean_volume` −23.4 dB (not silence), and the
-three narration lines land inside their shots' windows in sheet order.
-Segment cleared for delivery.
+Pass 2 re-checked sequences 01 and 02 only, on the reassembled delivery
+file: both failed shots now PASS on every criterion, and the repeated
+`ffprobe` probe of the assembled file shows the promised 01:00 duration
+and one audio stream. Delivery gate, both windows measured: 00:00–00:30
+measures `mean_volume` −21.8 dB (not silence) and its two narration lines
+land inside their shots' windows in sheet order; 00:30–01:00 measures
+`mean_volume` −23.4 dB (not silence), and its three narration lines land
+inside their shots' windows in sheet order. Segment cleared for delivery.

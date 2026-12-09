@@ -6,7 +6,7 @@ description: Use when producing a rendered video that has to match a plan — a 
 # Shot sheet planning and render QC
 
 A render is not done when it exports. It is done when the exported file passes a
-frame-by-frame check against the shot sheet it was planned on. This skill runs
+check of sampled frames against the shot sheet it was planned on. This skill runs
 both halves: plan on paper first, then check the file, never the preview.
 
 ## Step 1: Lock the ingredients
@@ -62,8 +62,12 @@ because the file is what ships.
 ## Step 5: Run the contact-sheet check
 
 Extract one still at the midpoint of every shot, plus one at each shot's
-first frame, and tile them into one contact sheet per sequence. The exact
-extraction and tiling commands, and the verdict table format, are in
+first frame, and tile them into one contact sheet per sequence. For shots
+whose action unfolds over time (walks, opens, crosses), also extract one
+still per second between the first frame and the midpoint and scan them in
+order: the check's guarantee covers every sampled frame, and any sampled
+frame that breaks a lock fails the shot. The exact extraction and tiling
+commands, and the verdict table format, are in
 `references/contact-sheet-qc.md`. Score every shot on four criteria:
 
 - **Subject** — the frame shows the ingredient named in the row, matching its
@@ -71,9 +75,12 @@ extraction and tiling commands, and the verdict table format, are in
   scanned logbook) fails.
 - **Action** — at the midpoint still, the row's action is visibly underway.
   A static frame where the sheet says "walks" or "opens" fails.
-- **Timing** — bracket the stated start: the still at start − 0.6 s must show
-  the previous shot, and the still at the stated start must show this shot.
-  A cut more than 0.5 s early or late fails.
+- **Timing** — locate the actual cut (this shot's first frame) and compare
+  its timestamp with the stated start: the shot passes only when the two
+  are within 0.5 s. Bracket the stated start to find the cut: the still at
+  start − 0.6 s must show the previous shot, and the still at the stated
+  start must show this shot. The first shot of the video has no previous
+  shot; its start is 00:00 by definition and only its content is checked.
 - **Locks** — every negative lock in the row holds. Any violated lock fails
   the shot even when the other three criteria pass.
 
@@ -81,11 +88,15 @@ Record one verdict per shot — PASS, or FAIL with the mismatch named
 ("02-02: page is printed text, not the archive scan"). A sequence passes only
 when every shot in it passes.
 
-## Step 6: Fix, re-render, re-check
+## Step 6: Fix, re-render, reassemble, re-check
 
-Fix only what failed, re-render only the affected sequences, and re-run
-Step 5 on those sequences. Never re-check from memory and never waive a FAIL
-because the shot "looks good" — a failed lock is a wrong fact on screen.
+Fix only what failed and re-render only the affected sequences. Then
+assemble the corrected delivery file from the replacement sequences and
+the untouched ones, and re-run Step 5 on the affected sequences against
+that assembled file — never against the stale pre-fix render. Repeat the
+file-level probe (duration and streams) on the assembled file before
+clearing it. Never re-check from memory and never waive a FAIL because the
+shot "looks good" — a failed lock is a wrong fact on screen.
 
 ## Delivery gate
 
@@ -94,9 +105,12 @@ pictures; it is not an audio-engineering workflow):
 
 - Probe the file and confirm an audio stream exists whenever any row's audio
   line is narration or SFX.
-- For each sequence, confirm the sheet's narration lines are audible inside
-  their shots' windows, in sheet order. A sequence whose window measures as
-  silence fails, even if every frame passed.
+- Measure every sequence's window, whatever its audio lines say. FFmpeg
+  reports digital silence as a `mean_volume` of −91.0 dB (or `-inf`): a
+  window at or below −90 dB counts as silent, and every row of that
+  sequence fails, even if every frame passed. For sequences that carry
+  narration, also confirm the sheet's lines are audible inside their
+  shots' windows, in sheet order.
 
 ## Tools
 
