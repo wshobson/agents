@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# Opens or closes the review approval window. Both entry points are human:
+#
+#   - UserPromptExpansion hook: Claude Code runs this, with the event JSON on
+#     stdin, when the user types /approve-review. The event does not fire when
+#     the model calls a tool, so the agent cannot open a window this way.
+#   - Terminal: the user runs `approve.sh open [reason]` or `approve.sh close`
+#     from the project root, outside Claude Code.
+#
+# The flag is written outside the project (see approval-lib.sh), and
+# evaluate.sh denies tool calls that name this script or the flag directory.
+set -uo pipefail
+# shellcheck source=approval-lib.sh
+. "$(dirname "${BASH_SOURCE[0]}")/approval-lib.sh"
+
+if [ $# -gt 0 ]; then
+  action="$1"; shift
+  reason="$*"
+else
+  # First line: command_name. Second line: command_args on one line.
+  fields=$(node -e '
+let s = "";
+process.stdin.on("data", d => { s += d; }).on("end", () => {
+  let j = {};
+  try { j = JSON.parse(s); } catch {}
+  const name = typeof j.command_name === "string" ? j.command_name : "";
+  const args = typeof j.command_args === "string" ? j.command_args : "";
+  process.stdout.write(name + "\n" + args.replace(/[\r\n]+/g, " ").trim() + "\n");
+});
+')
+  name=$(printf '%s\n' "$fields" | sed -n '1p')
+  args=$(printf '%s\n' "$fields" | sed -n '2p')
+  case "$name" in
+    approve-review|*:approve-review) ;;
+    *) exit 0 ;;  # Some other command expanded; nothing to do.
+  esac
+  case "$args" in
+    close|--close) action=close; reason="" ;;
+    *) action=open; reason="$args" ;;
+  esac
+fi
+
+PROJECT_DIR=$(review_project_dir)
+if [ -z "$PROJECT_DIR" ]; then
+  echo "review-agent-governance: cannot resolve the project directory; no approval window opened." >&2
+  exit 2
+fi
+FLAG=$(review_approval_flag "$PROJECT_DIR") || {
+  echo "review-agent-governance: cannot compute the approval flag path; no approval window opened." >&2
+  exit 2
+}
+
+case "$action" in
+  open)
+    mkdir -p -m 700 "$(dirname "$FLAG")" || exit 2
+    if review_path_inside_project "$FLAG" "$PROJECT_DIR"; then
+      echo "review-agent-governance: the approval flag $FLAG is inside the project, where the agent can write it. Set REVIEW_APPROVAL_DIR or REVIEW_APPROVAL_FLAG to a path outside $PROJECT_DIR." >&2
+      exit 2
+    fi
+    TS="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    {
+      echo "approved_at=$TS"
+      echo "project=$PROJECT_DIR"
+      [ -n "$reason" ] && echo "reason=$reason"
+    } > "$FLAG" || exit 2
+    # Unsigned log in the project, for the operator. evaluate.sh never reads it.
+    mkdir -p "$PROJECT_DIR/review-receipts/approvals" &&
+      TS="$TS" REASON="$reason" node -e '
+process.stdout.write(JSON.stringify({ approved_at: process.env.TS, reason: process.env.REASON }, null, 2) + "\n");
+' > "$PROJECT_DIR/review-receipts/approvals/$TS.json"
+    echo "Review approval window opened at $TS for $PROJECT_DIR."
+    [ -n "$reason" ] && echo "Reason: $reason"
+    echo "Tool calls skip the review policy until the user types /approve-review close."
+    ;;
+  close)
+    rm -f "$FLAG"
+    echo "Review approval window closed for $PROJECT_DIR."
+    ;;
+  *)
+    echo "usage: approve.sh open [reason] | approve.sh close" >&2
+    exit 1
+    ;;
+esac

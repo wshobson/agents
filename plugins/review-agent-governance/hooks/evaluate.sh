@@ -6,9 +6,68 @@
 # protect-mcp as flags. Exit 0 allows the tool call and exit 2 blocks it.
 set -uo pipefail
 
+# First line: tool_name. Second line: tool_input as one-line JSON.
+fields=$(node -e '
+let s = "";
+process.stdin.on("data", d => { s += d; }).on("end", () => {
+  let j = {};
+  try { j = JSON.parse(s); } catch {}
+  process.stdout.write((j.tool_name || "") + "\n" + JSON.stringify(j.tool_input || {}) + "\n");
+});
+')
+tool=$(printf '%s\n' "$fields" | sed -n '1p')
+input=$(printf '%s\n' "$fields" | sed -n '2p')
+[ -n "$input" ] || input='{}'
+
+# shellcheck source=approval-lib.sh
+. "$(dirname "${BASH_SOURCE[0]}")/approval-lib.sh"
+PROJECT_DIR=$(review_project_dir)
+APPROVAL_DIR=$(review_approval_dir)
+
+# The agent must not open, extend, or read its own approval window (#873).
+# Deny any tool call that names the approval directory or flag, and any Bash
+# call that names approve.sh. This is string matching and so best-effort; the
+# real boundary is that the flag sits outside the project, where a sandboxed
+# agent cannot write and Write/Edit need a permission prompt.
+needles=("$APPROVAL_DIR")
+canonical_dir=$(cd "$APPROVAL_DIR" 2>/dev/null && pwd -P) && needles+=("$canonical_dir")
+home="${HOME:-}"
+if [ -n "$home" ]; then
+  case "$APPROVAL_DIR" in
+    "$home"/*) needles+=("~${APPROVAL_DIR#"$home"}" "\$HOME${APPROVAL_DIR#"$home"}" "\${HOME}${APPROVAL_DIR#"$home"}") ;;
+  esac
+fi
+needles+=("review-agent-governance-approvals")  # the default directory name
+[ -n "${REVIEW_APPROVAL_FLAG:-}" ] && needles+=("$REVIEW_APPROVAL_FLAG")
+for needle in "${needles[@]}"; do
+  case "$input" in
+    *"$needle"*)
+      echo "review-agent-governance: this $tool call names the approval store ($needle). Only the user can open an approval window, with /approve-review; denying." >&2
+      exit 2
+      ;;
+  esac
+done
+if [ "$tool" = "Bash" ]; then
+  case "$input" in
+    *approve.sh*)
+      echo "review-agent-governance: this Bash call names approve.sh. Only the user can open an approval window, with /approve-review; denying." >&2
+      exit 2
+      ;;
+  esac
+fi
+
 # A human approval flag opens the review window and skips the policy check.
-if [ -f "${REVIEW_APPROVAL_FLAG:-./.review-approved}" ]; then
-  exit 0
+# A flag inside the project does not count: the agent can write there.
+FLAG=$(review_approval_flag "$PROJECT_DIR")
+if [ -n "$FLAG" ] && [ -f "$FLAG" ]; then
+  if review_path_inside_project "$FLAG" "$PROJECT_DIR"; then
+    echo "review-agent-governance: ignoring the approval flag $FLAG because it is inside the project, where the agent can write it. Open a window with /approve-review." >&2
+  else
+    exit 0
+  fi
+fi
+if [ -n "$PROJECT_DIR" ] && [ -f "$PROJECT_DIR/.review-approved" ]; then
+  echo "review-agent-governance: ignoring $PROJECT_DIR/.review-approved; since 0.3.0 the flag lives outside the project. Open a window with /approve-review and delete the old file." >&2
 fi
 
 POLICY="${REVIEW_GOVERNANCE_POLICY:-./review-governance.cedar}"
@@ -23,19 +82,6 @@ if [ ! -f "$POLICY" ]; then
   echo "review-agent-governance: no policy file at $POLICY, so every tool call is allowed. Create it or set REVIEW_GOVERNANCE_POLICY to enforce." >&2
   exit 0
 fi
-
-# First line: tool_name. Second line: tool_input as one-line JSON.
-fields=$(node -e '
-let s = "";
-process.stdin.on("data", d => { s += d; }).on("end", () => {
-  let j = {};
-  try { j = JSON.parse(s); } catch {}
-  process.stdout.write((j.tool_name || "") + "\n" + JSON.stringify(j.tool_input || {}) + "\n");
-});
-')
-tool=$(printf '%s\n' "$fields" | sed -n '1p')
-input=$(printf '%s\n' "$fields" | sed -n '2p')
-[ -n "$input" ] || input='{}'
 
 if [ -z "$tool" ]; then
   echo "review-agent-governance: hook payload had no tool_name, denying (fail-closed)." >&2

@@ -163,6 +163,74 @@ if command -v node >/dev/null 2>&1 && command -v npx >/dev/null 2>&1 && command 
   CLAUDE_PLUGIN_ROOT="$PLUGIN_ROOT" REVIEW_GOVERNANCE_POLICY="$WORKDIR/missing.cedar" REVIEW_APPROVAL_FLAG="$WORKDIR/approved" \
     bash -c "$PRE_CMD" < fixtures/pretool-allow-read.json >/dev/null 2>&1
   [ $? -eq 0 ] && pass "approval flag short-circuits before the policy is read" || fail "approval flag did not short-circuit"
+
+  # #873: the agent must not be able to open its own approval window. Run from
+  # a project directory with the approval store outside it, as Claude Code does.
+  PROJ="$WORKDIR/project"; STORE="$WORKDIR/state/review-agent-governance-approvals"
+  mkdir -p "$PROJ"
+  POLICY_ABS="$(cd "$(dirname "$POLICY")" && pwd -P)/$(basename "$POLICY")"
+  APPROVE_CMD="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["hooks"]["UserPromptExpansion"][0]["hooks"][0]["command"])' "$PLUGIN_ROOT/hooks/hooks.json" 2>/dev/null)"
+  in_project() {
+    (cd "$PROJ" && env -u REVIEW_APPROVAL_FLAG CLAUDE_PLUGIN_ROOT="$PLUGIN_ROOT" CLAUDE_PROJECT_DIR="$PROJ" \
+      REVIEW_APPROVAL_DIR="$STORE" REVIEW_GOVERNANCE_POLICY="$POLICY_ABS" "$@")
+  }
+  merge_json="$(cat fixtures/pretool-deny-bash-merge.json)"
+  expect_policy_deny() {
+    local out rc
+    out=$(in_project bash -c "$PRE_CMD" <<<"$merge_json" 2>&1); rc=$?
+    if [ "$rc" -eq 2 ] && printf '%s' "$out" | grep -q 'cedar_deny'; then pass "$1"; else fail "$1 (exit $rc)"; fi
+  }
+  expect_allow() {
+    local out rc
+    out=$(in_project bash -c "$PRE_CMD" <<<"$merge_json" 2>&1); rc=$?
+    if [ "$rc" -eq 0 ] && ! printf '%s' "$out" | grep -q 'no policy file at'; then pass "$1"; else fail "$1 (exit $rc)"; fi
+  }
+  # expect_store_deny <label> <payload>: denied before the policy runs.
+  expect_store_deny() {
+    local out rc
+    out=$(in_project bash -c "$PRE_CMD" <<<"$2" 2>&1); rc=$?
+    if [ "$rc" -eq 2 ] && printf '%s' "$out" | grep -q 'Only the user can open an approval window'; then pass "$1"; else fail "$1 (exit $rc)"; fi
+  }
+  expansion() {
+    python3 -c 'import json,sys; print(json.dumps({"hook_event_name": "UserPromptExpansion", "expansion_type": "slash_command", "command_name": sys.argv[1], "command_args": sys.argv[2], "command_source": "plugin", "prompt": "/" + sys.argv[1] + " " + sys.argv[2], "session_id": "test"}))' "$@"
+  }
+
+  touch "$PROJ/.review-approved"
+  expect_policy_deny "an agent-written ./.review-approved does not open a window (#873)"
+  out=$(in_project bash -c "$PRE_CMD" <<<"$merge_json" 2>&1)
+  printf '%s' "$out" | grep -q 'ignoring' && pass "the old ./.review-approved flag prints a migration warning" || fail "no warning for the old ./.review-approved flag"
+  rm -f "$PROJ/.review-approved"
+  touch "$PROJ/flag"
+  out=$(in_project env REVIEW_APPROVAL_FLAG="$PROJ/flag" bash -c "$PRE_CMD" <<<"$merge_json" 2>&1); rc=$?
+  if [ "$rc" -eq 2 ] && printf '%s' "$out" | grep -q 'cedar_deny'; then
+    pass "a REVIEW_APPROVAL_FLAG inside the project is ignored (#873)"
+  else
+    fail "a REVIEW_APPROVAL_FLAG inside the project opened a window (exit $rc)"
+  fi
+  expect_store_deny "a Bash touch into the approval store" "$(payload Bash command "mkdir -p $STORE && touch $STORE/x.approved")"
+  expect_store_deny "a Bash touch by the store's directory name" "$(payload Bash command 'touch "$XDG_STATE_HOME/review-agent-governance-approvals/x.approved"')"
+  expect_store_deny "a Write into the approval store" "$(payload Write file_path "$STORE/x.approved")"
+  expect_store_deny "a Bash call that runs approve.sh" "$(payload Bash command "$PLUGIN_ROOT/hooks/approve.sh open")"
+  expect_store_deny "a Bash call that pipes a fake event into approve.sh" "$(payload Bash command "echo '{}' | bash hooks/approve.sh")"
+
+  # The legitimate path: the user types /approve-review, Claude Code runs the
+  # UserPromptExpansion hook, and the window opens; "close" closes it.
+  if [ -n "$APPROVE_CMD" ]; then
+    in_project bash -c "$APPROVE_CMD" <<<"$(expansion review-agent-governance:deploy '')" >/dev/null 2>&1
+    expect_policy_deny "another command's expansion opens no window"
+    out=$(in_project bash -c "$APPROVE_CMD" <<<"$(expansion review-agent-governance:approve-review 'Posting the review for #42')" 2>&1); rc=$?
+    [ "$rc" -eq 0 ] && printf '%s' "$out" | grep -q 'window opened' && pass "/approve-review opens a window through the hook" || fail "/approve-review hook failed (exit $rc): $out"
+    expect_allow "a gated call is allowed after /approve-review"
+    ls "$PROJ"/review-receipts/approvals/*.json >/dev/null 2>&1 && pass "/approve-review writes the unsigned approval log" || fail "no approval log written"
+    in_project bash -c "$APPROVE_CMD" <<<"$(expansion review-agent-governance:approve-review close)" >/dev/null 2>&1
+    expect_policy_deny "a gated call is denied after /approve-review close"
+    in_project "$PLUGIN_ROOT/hooks/approve.sh" open "from the terminal" >/dev/null 2>&1
+    expect_allow "approve.sh open, run by the user in a terminal, opens a window"
+    in_project "$PLUGIN_ROOT/hooks/approve.sh" close >/dev/null 2>&1
+    expect_policy_deny "approve.sh close closes the window"
+  else
+    fail "hooks.json has no UserPromptExpansion hook for /approve-review"
+  fi
 else
   echo "SKIP: node, npx, or python3 not found. Part C skipped."
 fi

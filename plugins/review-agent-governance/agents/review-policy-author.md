@@ -114,7 +114,8 @@ endpoints at the network or proxy layer instead.
 and passes only the tool name and input, so a rule cannot tell a bot account
 from a developer, and there is no `context.human_approved` attribute. The
 approval flag file is the approval mechanism: the hook skips the policy while
-`./.review-approved` exists.
+the flag that `/approve-review` writes outside the project exists. A flag
+inside the project is ignored, because the agent can write there.
 
 ## Auditing an existing policy
 

@@ -74,8 +74,8 @@ attempt.
 
 - The command reads the session only. It does not read or change
   `./review-receipts/`.
-- A call made while `./.review-approved` exists skips the policy, so it is
-  never blocked and never appears here.
+- A call made while an approval window is open (`/approve-review`) skips
+  the policy, so it is never blocked and never appears here.
 
 ## References
 
