@@ -54,14 +54,14 @@ case "$action" in
   open)
     mkdir -p -m 700 "$(dirname "$FLAG")" || exit 2
     if review_path_inside_project "$FLAG" "$PROJECT_DIR"; then
-      echo "review-agent-governance: the approval flag $FLAG is inside the project, where the agent can write it. Set REVIEW_APPROVAL_DIR or REVIEW_APPROVAL_FLAG to a path outside $PROJECT_DIR." >&2
+      echo "review-agent-governance: the approval flag $FLAG is inside the project or is a symlink, so the agent may be able to write it. Set REVIEW_APPROVAL_DIR or REVIEW_APPROVAL_FLAG to a path outside $PROJECT_DIR." >&2
       exit 2
     fi
     TS="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     {
       echo "approved_at=$TS"
       echo "project=$PROJECT_DIR"
-      [ -n "$reason" ] && echo "reason=$reason"
+      if [ -n "$reason" ]; then echo "reason=$reason"; fi
     } > "$FLAG" || exit 2
     # Unsigned log in the project, for the operator. evaluate.sh never reads it.
     mkdir -p "$PROJECT_DIR/review-receipts/approvals" &&
@@ -69,11 +69,16 @@ case "$action" in
 process.stdout.write(JSON.stringify({ approved_at: process.env.TS, reason: process.env.REASON }, null, 2) + "\n");
 ' > "$PROJECT_DIR/review-receipts/approvals/$TS.json"
     echo "Review approval window opened at $TS for $PROJECT_DIR."
-    [ -n "$reason" ] && echo "Reason: $reason"
+    if [ -n "$reason" ]; then echo "Reason: $reason"; fi
     echo "Tool calls skip the review policy until the user types /approve-review close."
     ;;
   close)
-    rm -f "$FLAG"
+    # Report closure only once the flag is gone; a flag that is already
+    # absent counts as closed.
+    if ! rm -f "$FLAG" || [ -e "$FLAG" ] || [ -L "$FLAG" ]; then
+      echo "review-agent-governance: could not remove the approval flag $FLAG; the window is still open. Remove it by hand." >&2
+      exit 2
+    fi
     echo "Review approval window closed for $PROJECT_DIR."
     ;;
   *)

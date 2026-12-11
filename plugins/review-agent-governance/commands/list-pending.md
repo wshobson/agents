@@ -75,7 +75,9 @@ attempt.
 - The command reads the session only. It does not read or change
   `./review-receipts/`.
 - A call made while an approval window is open (`/approve-review`) skips
-  the policy, so it is never blocked and never appears here.
+  the Cedar policy, so the policy does not block it. The hook still denies
+  calls that name the approval store or `approve.sh` while a window is open;
+  list those denials here too.
 
 ## References
 

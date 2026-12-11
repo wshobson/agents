@@ -29,4 +29,7 @@ forbid bug and the #705 entity-shape regression.
   `REVIEW_APPROVAL_FLAG` must not open a window, Bash and Write calls that name
   the store or `approve.sh` must be denied, and the `UserPromptExpansion` hook
   for `/approve-review` (and `approve.sh open` from a terminal) must open a
-  window that `close` shuts again.
+  window that `close` shuts again. `/approve-review` with no reason must open
+  a window and exit 0, `close` must fail without a "closed" message when the
+  flag cannot be removed, and a `REVIEW_APPROVAL_FLAG` symlink that points
+  into the project must not open a window.

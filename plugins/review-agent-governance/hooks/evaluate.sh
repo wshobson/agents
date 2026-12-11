@@ -61,7 +61,7 @@ fi
 FLAG=$(review_approval_flag "$PROJECT_DIR")
 if [ -n "$FLAG" ] && [ -f "$FLAG" ]; then
   if review_path_inside_project "$FLAG" "$PROJECT_DIR"; then
-    echo "review-agent-governance: ignoring the approval flag $FLAG because it is inside the project, where the agent can write it. Open a window with /approve-review." >&2
+    echo "review-agent-governance: ignoring the approval flag $FLAG because it is inside the project or is a symlink, so the agent may be able to write it. Open a window with /approve-review." >&2
   else
     exit 0
   fi

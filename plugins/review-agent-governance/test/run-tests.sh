@@ -207,6 +207,15 @@ if command -v node >/dev/null 2>&1 && command -v npx >/dev/null 2>&1 && command 
   else
     fail "a REVIEW_APPROVAL_FLAG inside the project opened a window (exit $rc)"
   fi
+  # A REVIEW_APPROVAL_FLAG outside the project that is a symlink into it is
+  # ignored: the agent can create the link target.
+  ln -s "$PROJ/flag" "$WORKDIR/outside-link"
+  out=$(in_project env REVIEW_APPROVAL_FLAG="$WORKDIR/outside-link" bash -c "$PRE_CMD" <<<"$merge_json" 2>&1); rc=$?
+  if [ "$rc" -eq 2 ] && printf '%s' "$out" | grep -q 'cedar_deny'; then
+    pass "a REVIEW_APPROVAL_FLAG symlink into the project is ignored"
+  else
+    fail "a REVIEW_APPROVAL_FLAG symlink into the project opened a window (exit $rc)"
+  fi
   expect_store_deny "a Bash touch into the approval store" "$(payload Bash command "mkdir -p $STORE && touch $STORE/x.approved")"
   expect_store_deny "a Bash touch by the store's directory name" "$(payload Bash command 'touch "$XDG_STATE_HOME/review-agent-governance-approvals/x.approved"')"
   expect_store_deny "a Write into the approval store" "$(payload Write file_path "$STORE/x.approved")"
@@ -228,6 +237,28 @@ if command -v node >/dev/null 2>&1 && command -v npx >/dev/null 2>&1 && command 
     expect_allow "approve.sh open, run by the user in a terminal, opens a window"
     in_project "$PLUGIN_ROOT/hooks/approve.sh" close >/dev/null 2>&1
     expect_policy_deny "approve.sh close closes the window"
+
+    # /approve-review with no reason must open the window and report it,
+    # not fail after the flag is written.
+    out=$(in_project bash -c "$APPROVE_CMD" <<<"$(expansion review-agent-governance:approve-review '')" 2>&1); rc=$?
+    if [ "$rc" -eq 0 ] && printf '%s' "$out" | grep -q 'window opened'; then
+      pass "/approve-review with no reason opens a window and exits 0"
+    else
+      fail "/approve-review with no reason failed (exit $rc): $(printf '%s' "$out" | tail -n 1)"
+    fi
+    ls "$PROJ"/review-receipts/approvals/*.json >/dev/null 2>&1 && pass "/approve-review with no reason writes the approval log" || fail "/approve-review with no reason wrote no approval log"
+    # close must not report success when the flag could not be removed.
+    chmod 500 "$STORE"
+    out=$(in_project "$PLUGIN_ROOT/hooks/approve.sh" close 2>&1); rc=$?
+    chmod 700 "$STORE"
+    if [ "$rc" -ne 0 ] && ! printf '%s' "$out" | grep -q 'window closed'; then
+      pass "approve.sh close fails, without a closed message, when the flag cannot be removed"
+    else
+      fail "approve.sh close reported success with the flag still present (exit $rc)"
+    fi
+    in_project "$PLUGIN_ROOT/hooks/approve.sh" close >/dev/null 2>&1
+    expect_policy_deny "approve.sh close closes the window after a failed close"
+    in_project "$PLUGIN_ROOT/hooks/approve.sh" close >/dev/null 2>&1 && pass "closing an already closed window succeeds" || fail "closing an already closed window failed"
   else
     fail "hooks.json has no UserPromptExpansion hook for /approve-review"
   fi

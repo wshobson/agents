@@ -32,8 +32,11 @@ process.stdin.on("data", d => { s += d; }).on("end", () => {
 
 # True when the directory holding path $1 resolves inside directory $2, or
 # when either cannot be resolved (so an unknown location never counts as safe).
+# A symlink at $1 also counts as inside: its target may be in the project,
+# where the agent can create it.
 review_path_inside_project() {
   local dir
+  [ -L "$1" ] && return 0
   dir=$(cd "$(dirname "$1")" 2>/dev/null && pwd -P) || return 0
   [ -n "$2" ] || return 0
   case "$dir/" in
