@@ -571,13 +571,11 @@ Reference: https://www.w3.org/WAI/ARIA/apg/patterns/
   results or suggestions appear as the user types, provide such a count message
   so screen-reader users learn the new content exists without navigating into
   it.
-- **Dynamic badge/count not reflected in the accessible name** (WCAG 4.1.2) — when a button
-  shows a visual badge or counter (unread count, item count) that changes at
-  runtime, its accessible name must include that same count, not just a static
-  label — via `aria-label` (kept in sync with the visible count) or visually
-  hidden text inside the button. `aria-describedby` also exposes the count, but
-  as the accessible description rather than the name, so it's a weaker choice
-  for information this important.
+- **Changing badge counts** — Check that people using assistive technology
+  can find the current count. For an inbox button, one option is to update
+  its accessible name to "Inbox, 3 unread". Another is to associate the count
+  with the button using `aria-describedby`. Including the count in the name
+  is a recommendation, not a requirement of WCAG 4.1.2.
 
 ### Structure & Focus Violations
 
