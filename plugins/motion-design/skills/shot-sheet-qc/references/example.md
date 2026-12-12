@@ -51,7 +51,7 @@ shot, tiled per sequence). Four shots passed outright. Two did not:
 |------|---------|--------|--------|-------|---------|
 | 01-01 | PASS | PASS | PASS | PASS | PASS |
 | 01-02 | PASS | PASS | PASS | PASS | PASS |
-| 01-03 | PASS | PASS | FAIL | PASS | FAIL — bracket test: the still at 00:19.4 already shows the gulls airborne, so the cut lands about 1.1 s before the sheet's 00:20 start |
+| 01-03 | PASS | PASS | FAIL | PASS | FAIL — the first frame of the gulls appears at 00:18.9, 1.1 s before the planned start at 00:20 |
 | 02-01 | PASS | PASS | PASS | PASS | PASS |
 | 02-02 | FAIL | PASS | PASS | FAIL | FAIL — midpoint still shows a tidy notebook page in printed type, not the archive scan; D1's lock ("page content is the scan itself") is violated |
 | 02-03 | PASS | PASS | PASS | PASS | PASS |

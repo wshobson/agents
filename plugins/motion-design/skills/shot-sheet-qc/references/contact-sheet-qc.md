@@ -21,13 +21,13 @@ any row's audio line is narration or SFX.
 
 ## 2. Extract the stills
 
-For every shot, extract two stills: the first frame at the stated start,
-and the midpoint frame. Seek after the input (`-ss` placed after `-i`) so
+Find the first frame of each shot in the exported video and record its
+timestamp. Extract that frame and the shot's midpoint. Seek after the input (`-ss` placed after `-i`) so
 the seek is frame-accurate rather than keyframe-approximate:
 
 ```bash
-mkdir -p qc/stills qc/brackets
-# shot 02-02, sheet window 00:40–00:50: first frame at 40.0s, midpoint at 45.0s
+mkdir -p qc/stills
+# Shot 02-02 starts at 40.0s and ends at 50.0s in this export.
 ffmpeg -y -v error -i render.mp4 -ss 40.0 -frames:v 1 qc/stills/02-02_1_start.png
 ffmpeg -y -v error -i render.mp4 -ss 45.0 -frames:v 1 qc/stills/02-02_2_mid.png
 ```
@@ -38,11 +38,7 @@ stills in place, so the recheck silently scores old frames.
 
 Name every still `<shot>_<position>_<start|mid>.png`, with position `1` for
 the first frame and `2` for the midpoint, so filename sort order is time
-order within the shot (`_mid` alone would sort before `_start`). For the
-timing bracket test (Step 5 of the skill), also extract the frame at
-start − 0.6 s for any shot whose cut looks early or late, and keep bracket
-stills OUT of `qc/stills/` so they can never enter the contact-sheet glob:
-`qc/brackets/02-02_pre.png`.
+order within the shot.
 
 ## 3. Tile the contact sheets
 
@@ -78,13 +74,9 @@ moving to the next shot:
 2. **Action** — the midpoint still shows the row's action underway: a
    walking figure mid-stride, a book visibly opening. A held or static
    frame against an action verb fails.
-3. **Timing** — locate the actual cut (the first frame of this shot) and
-   compare its timestamp with the stated start: the shot passes only when
-   the two are within 0.5 s. The `_1_start` still shows this shot, not the
-   previous one; where the cut is disputed, the bracket still in
-   `qc/brackets/` (start − 0.6 s) must still show the previous shot. The
-   first shot of the video has no previous shot: its start is 00:00 by
-   definition, so only its content is checked, never its timing.
+3. **Timing** — Compare the measured first-frame timestamp with the planned
+   start. Pass if the absolute difference is at most 0.5 s. Skip the timing
+   check for the first shot.
 4. **Locks** — read the row's negative locks one at a time and check each
    against both stills. One violated lock fails the shot outright.
 

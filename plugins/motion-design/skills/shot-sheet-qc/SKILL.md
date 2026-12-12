@@ -75,12 +75,11 @@ commands, and the verdict table format, are in
   scanned logbook) fails.
 - **Action** — at the midpoint still, the row's action is visibly underway.
   A static frame where the sheet says "walks" or "opens" fails.
-- **Timing** — locate the actual cut (this shot's first frame) and compare
-  its timestamp with the stated start: the shot passes only when the two
-  are within 0.5 s. Bracket the stated start to find the cut: the still at
-  start − 0.6 s must show the previous shot, and the still at the stated
-  start must show this shot. The first shot of the video has no previous
-  shot; its start is 00:00 by definition and only its content is checked.
+- **Timing** — Step through the exported video frame by frame to find the
+  first frame of each shot. Pass if the cut is at most 0.5 s early or late.
+  For a planned start at 10.0 s, a cut at 10.3 s passes even though the
+  previous shot is still visible at 10.0 s. Check only content for the
+  first shot, which starts at 00:00.
 - **Locks** — every negative lock in the row holds. Any violated lock fails
   the shot even when the other three criteria pass.
 
