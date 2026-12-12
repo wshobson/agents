@@ -83,6 +83,10 @@ against the API, or a Bash redirect into `.github/workflows/`) can still get
 through. They can also over-match, for example `echo gh pr merge`; open an
 approval window for those. Other limits:
 
+- When no approval window is open, a `REVIEW_GOVERNANCE_POLICY` that names a
+  file that does not exist denies every tool call. With the variable unset
+  and no `./review-governance.cedar`, every tool call is allowed and the hook
+  prints a warning.
 - A bare `git push` is allowed. The evaluator sees only the command string,
   not the upstream branch it pushes to.
 - Force and delete flags are matched alone, when a bundle starts with `-f`,
@@ -153,10 +157,10 @@ npx @veritasacta/verify@0.11.1 --replay-chain ./review-receipts/receipts.jsonl -
 ```
 
 To add a signed record of an approval, emit a separate receipt. protect-mcp
-0.32.4 receives only the name `approve-review` here, not the approval reason:
+0.32.5 receives only the name `approve-review` here, not the approval reason:
 
 ```bash
-npx protect-mcp@0.32.4 sign --tool approve-review --receipts ./review-receipts/ --key ./review-governance.key
+npx protect-mcp@0.32.5 sign --tool approve-review --receipts ./review-receipts/ --key ./review-governance.key
 ```
 
 ### Listing pending or denied actions
@@ -264,7 +268,7 @@ chmod 600 ./review-governance.key
 ```
 
 Keep the existing key and receipts; the setup command does not replace the key.
-New keys use `protect-mcp@0.32.4 init`, which no longer sends the older
+New keys use `protect-mcp@0.32.5 init`, which no longer sends the older
 initializer's opt-out installation ping.
 
 ## Disclosure

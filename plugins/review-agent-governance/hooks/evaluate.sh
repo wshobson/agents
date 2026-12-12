@@ -13,6 +13,13 @@ fi
 
 POLICY="${REVIEW_GOVERNANCE_POLICY:-./review-governance.cedar}"
 if [ ! -f "$POLICY" ]; then
+  # A policy that was named and is missing denies: a typo in
+  # REVIEW_GOVERNANCE_POLICY must not turn the gate off. Only the unset default
+  # allows, with a warning.
+  if [ -n "${REVIEW_GOVERNANCE_POLICY:-}" ]; then
+    echo "review-agent-governance: REVIEW_GOVERNANCE_POLICY is $POLICY, which does not exist; denying (fail-closed)." >&2
+    exit 2
+  fi
   echo "review-agent-governance: no policy file at $POLICY, so every tool call is allowed. Create it or set REVIEW_GOVERNANCE_POLICY to enforce." >&2
   exit 0
 fi
@@ -35,7 +42,7 @@ if [ -z "$tool" ]; then
   exit 2
 fi
 
-npx protect-mcp@0.32.4 evaluate --policy "$POLICY" --tool "$tool" --input "$input"
+npx protect-mcp@0.32.5 evaluate --policy "$POLICY" --tool "$tool" --input "$input"
 rc=$?
 case "$rc" in
   0|2) exit "$rc" ;;
