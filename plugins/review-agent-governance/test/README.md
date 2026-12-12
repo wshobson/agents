@@ -24,3 +24,12 @@ forbid bug and the #705 entity-shape regression.
   `gh pr view 42 --comments`, and `gh api repos/o/r/pulls/42`; an allow must
   not come from evaluate.sh's "no policy file" fallback. A named policy file
   that is missing must exit 2, and the unset default must exit 0 with a warning.
+  The #873 cases run from a project directory with the approval store outside
+  it: an agent-written `./.review-approved` or an in-project
+  `REVIEW_APPROVAL_FLAG` must not open a window, Bash and Write calls that name
+  the store or `approve.sh` must be denied, and the `UserPromptExpansion` hook
+  for `/approve-review` (and `approve.sh open` from a terminal) must open a
+  window that `close` shuts again. `/approve-review` with no reason must open
+  a window and exit 0, `close` must fail without a "closed" message when the
+  flag cannot be removed, and a `REVIEW_APPROVAL_FLAG` symlink that points
+  into the project must not open a window.

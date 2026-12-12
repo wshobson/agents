@@ -27,18 +27,20 @@ action is what turns a localized bug into a public incident.
 
 Two hooks run around every Claude Code tool call:
 
-1. **`PreToolUse`** checks for a human approval flag. If absent, evaluates
-   a Cedar policy (`./review-governance.cedar`) that forbids review-surface
-   actions unconditionally. Cedar deny means the tool call exits with code
-   2 and Claude Code blocks it.
+1. **`PreToolUse`** checks for a human approval flag outside the project. If
+   absent, evaluates a Cedar policy (`./review-governance.cedar`) that forbids
+   review-surface actions unconditionally. Cedar deny means the tool call
+   exits with code 2 and Claude Code blocks it.
 
 2. **`PostToolUse`** signs an Ed25519 receipt for each tool call that ran
    and appends it to `./review-receipts/receipts.jsonl`. A denied call
    never runs, so it gets no receipt.
 
-Approved windows are opened by creating a `./.review-approved` flag file,
-or by running the `/approve-review` slash command shipped with this plugin.
-The window stays open until the flag is removed.
+A third hook, **`UserPromptExpansion`**, opens and closes approval windows.
+It runs only when the user types `/approve-review`, not when the agent calls
+a tool, and it writes the flag outside the project. The window stays open
+until the user types `/approve-review close`. See
+[Opening an approval window](#opening-an-approval-window).
 
 ## What gets gated
 
@@ -83,8 +85,9 @@ against the API, or a Bash redirect into `.github/workflows/`) can still get
 through. They can also over-match, for example `echo gh pr merge`; open an
 approval window for those. Other limits:
 
-- When no approval window is open, a `REVIEW_GOVERNANCE_POLICY` that names a
-  file that does not exist denies every tool call. With the variable unset
+- A `REVIEW_GOVERNANCE_POLICY` that names a file that does not exist denies
+  every tool call, even while an approval window is open: the window waives
+  the review rules, not this check. With the variable unset
   and no `./review-governance.cedar`, every tool call is allowed and the hook
   prints a warning.
 - A bare `git push` is allowed. The evaluator sees only the command string,
@@ -99,6 +102,17 @@ approval window for those. Other limits:
   requests, so it cannot post a review, comment, or webhook message.
 - Path patterns are case-sensitive, so on a case-insensitive file system a
   write to `.GITHUB/workflows/` is not matched.
+- The approval flag is out of the agent's reach only as far as the agent's
+  writes are confined to the project: Claude Code's sandbox (opt-in), or
+  permission prompts for Write and Edit outside it. The hook also denies tool calls that
+  name the approval directory, the flag, or `approve.sh`, but that is string
+  matching. Unsandboxed Bash that spells the path another way (a glob, a
+  variable built in pieces) can still write the flag. The match also
+  over-matches: any Bash command containing `approve.sh` is denied, even an
+  unrelated script, and even inside an open window.
+- The policy file itself sits in the project, so the agent can rewrite or
+  delete `./review-governance.cedar`. With `REVIEW_GOVERNANCE_POLICY` unset
+  and no policy file, every call is allowed.
 
 ## Installation
 
@@ -117,28 +131,49 @@ Then either:
 
 - **(Recommended)** keep hooks active for every session and open approval
   windows explicitly before review actions, or
-- Set `REVIEW_APPROVAL_FLAG=./never-approve` to effectively disable the
-  approval bypass (forces every review action through Cedar).
+- Set `REVIEW_APPROVAL_FLAG=./never-approve` to disable the approval bypass
+  (forces every review action through Cedar). A flag inside the project is
+  never honoured, so no window can open.
 
 ## Opening an approval window
-
-### Flag file
-
-```bash
-touch ./.review-approved
-# Let the agent perform the approved action
-rm ./.review-approved
-```
 
 ### Slash command (from inside Claude Code)
 
 ```
 /approve-review "Posting the code review for #123"
+# Let the agent perform the approved action
+/approve-review close
 ```
 
-The command creates `./.review-approved` with a note describing the
-approval reason and appends a JSON entry under
-`./review-receipts/approvals/`.
+When you type the command, Claude Code runs the plugin's
+`UserPromptExpansion` hook (`hooks/approve.sh`). It writes a flag for this
+project under
+`${XDG_STATE_HOME:-~/.local/state}/review-agent-governance-approvals/`,
+named after a hash of the project path, records the reason, and appends a
+JSON entry under `./review-receipts/approvals/`. The event fires only for a
+command the user types, so the agent cannot open a window by calling a tool.
+
+The PreToolUse hook:
+
+- honours the flag only if it is outside the project directory, so a
+  `./.review-approved` that the agent writes does nothing;
+- denies any tool call that names the approval directory or the flag, and
+  any Bash call that names `approve.sh`.
+
+Set `REVIEW_APPROVAL_DIR` to keep flags somewhere else; give it a
+distinctive name, because the hook matches it in tool input.
+`REVIEW_APPROVAL_FLAG` still names one exact flag file, and is ignored when
+it points inside the project.
+
+### From a terminal
+
+If your Claude Code has no `UserPromptExpansion` event, open and close the
+window from your own terminal, in the project root:
+
+```bash
+"<plugin root>/hooks/approve.sh" open "Posting the code review for #123"
+"<plugin root>/hooks/approve.sh" close
+```
 
 **Important note on the approval log:** entries under
 `./review-receipts/approvals/*.json` are **plain JSON records, not signed
@@ -186,7 +221,7 @@ An agent working on a PR wants to post a review comment. Without approval:
 ```
 $ agent: gh pr review 42 --comment --body "LGTM"
   → PreToolUse hook runs
-  → No ./.review-approved file, policy evaluates
+  → No approval flag, policy evaluates
   → Cedar: forbid on context.input.command like "*gh *pr review*"
   → Exit 2: Claude Code blocks the tool call
   → PostToolUse does not run, so no receipt is written
@@ -195,13 +230,14 @@ $ agent: gh pr review 42 --comment --body "LGTM"
 With approval:
 
 ```
-$ touch ./.review-approved
+> /approve-review "LGTM on #42 after reading the diff"
+  → UserPromptExpansion hook writes the flag outside the project
 $ agent: gh pr review 42 --comment --body "LGTM"
   → PreToolUse hook runs
-  → ./.review-approved present, exit 0
+  → Approval flag present, exit 0
   → Tool call proceeds
   → PostToolUse appends a signed receipt (decision=allow)
-$ rm ./.review-approved
+> /approve-review close
 ```
 
 The receipts file records only the allowed call. The denied attempt is
@@ -259,6 +295,16 @@ check completeness.
 - [Cedar for AI agents](https://github.com/cedar-policy/cedar-for-agents)
 
 ## Upgrading an existing installation
+
+### From 0.2.x to 0.3.0
+
+`./.review-approved` no longer opens a window, because the agent could create
+it itself (#873). The hook ignores it and prints a warning while it exists.
+Delete it, and open windows with `/approve-review` or `approve.sh open`. If you
+set `REVIEW_APPROVAL_FLAG` to a path inside the project, move it outside or
+unset it. `REVIEW_APPROVAL_FLAG=./never-approve` still disables approvals.
+
+### Signing key
 
 Update the installed plugin, then restrict the existing signing key to its
 owner before the next session (use your configured key path if overridden):

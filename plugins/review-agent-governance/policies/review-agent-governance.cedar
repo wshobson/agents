@@ -2,10 +2,10 @@
 //
 // Forbids an AI agent from taking consequential review actions without an
 // explicit human approval signal. A human opens a short approval window by
-// creating a ./.review-approved flag file (or using the /approve-review
-// slash command shipped with this plugin). When the flag is present, the
-// PreToolUse hook short-circuits to permit; when it is absent, this policy
-// evaluates.
+// typing the /approve-review slash command shipped with this plugin, whose
+// hook writes a flag outside the project (#873). When the flag is present,
+// the PreToolUse hook skips these rules; when it is absent, this
+// policy evaluates.
 //
 // Every tool call that runs, approved or not, gets an Ed25519 receipt from
 // the PostToolUse hook. A denied call never runs, so it gets no receipt.
