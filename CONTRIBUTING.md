@@ -134,21 +134,12 @@ read [`docs/authoring.md`](docs/authoring.md) for the full guide.
 
 ## Workflow
 
-For a focused bug fix or documentation correction, open a PR directly.
-Describe the problem and how you checked the fix. Link an issue if one exists.
-
-For a new plugin, agent, skill, command, external dependency or broader change,
-open a proposal issue and wait for a maintainer to reply before starting.
-The commercial content and disclosure rules above still apply.
-
-1. Fork the repository and branch from `main`.
-2. Make the change and run the quality gates.
-3. Open a PR and link the proposal when required.
-
-If you allow maintainer edits, we may fix wording, formatting, version bumps
-or generated files on your branch to save a round of review. We'll ask you
-to address open questions about behavior, security or data loss. Each PR
-still needs passing CI and reviewer approval before a squash merge.
+1. For focused fixes or docs corrections, open a PR directly. For new plugins,
+   agents, skills, commands, external dependencies or broader changes, open an
+   issue and wait for a maintainer to reply. The disclosure rules still apply.
+2. Fork from `main`, run the quality gates and link any related issue in the PR.
+3. If you allow edits, maintainers may fix wording, formatting, versions or
+   generated files on your branch. We squash merge after CI and review pass.
 
 ## Reporting
 
