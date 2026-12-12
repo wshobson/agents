@@ -134,12 +134,13 @@ read [`docs/authoring.md`](docs/authoring.md) for the full guide.
 
 ## Workflow
 
-1. Open an issue first (template-driven). Use the appropriate issue template, and
-   wait for a maintainer to reply before you start the pull request.
-2. Fork the repo, branch from `main`.
-3. Make changes; run quality gates.
-4. Open a PR referencing the issue.
-5. CI must pass; reviewers approve; squash merge.
+1. For focused fixes or docs corrections, open a PR directly. For new plugins,
+   agents, skills, commands, external dependencies or broader changes, open an
+   issue and wait for a maintainer to reply. The disclosure rules still apply.
+2. Fork from `main`, run the quality gates and link any related issue in the PR.
+3. If GitHub offers **Allow edits by maintainers**, select it to let us fix
+   wording, formatting, versions or generated files on your branch.
+   We squash merge after CI and review pass.
 
 ## Reporting
 
