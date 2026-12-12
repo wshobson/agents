@@ -10,8 +10,8 @@ Reference for 199 local AI agents organized by category. The model column lists 
 
 | Agent                                                                                         | Model  | Description                                                            |
 | --------------------------------------------------------------------------------------------- | ------ | ---------------------------------------------------------------------- |
-| [backend-architect](../plugins/backend-development/agents/backend-architect.md)               | opus   | RESTful API design, microservice boundaries, database schemas          |
-| [frontend-developer](../plugins/multi-platform-apps/agents/frontend-developer.md)             | sonnet | React components, responsive layouts, client-side state management     |
+| [backend-architect](../plugins/backend-development/agents/backend-architect.md)               | inherit   | RESTful API design, microservice boundaries, database schemas          |
+| [frontend-developer](../plugins/multi-platform-apps/agents/frontend-developer.md)             | inherit | React components, responsive layouts, client-side state management     |
 | [graphql-architect](../plugins/backend-development/agents/graphql-architect.md)               | opus   | GraphQL schemas, resolvers, federation architecture                    |
 | [architect-reviewer](../plugins/comprehensive-review/agents/architect-review.md)              | opus   | Architectural consistency analysis and pattern validation              |
 | [cloud-architect](../plugins/cloud-infrastructure/agents/cloud-architect.md)                  | opus   | AWS/Azure/GCP infrastructure design and cost optimization              |
@@ -25,14 +25,14 @@ Reference for 199 local AI agents organized by category. The model column lists 
 
 | Agent                                                                                    | Model  | Description                                             |
 | ---------------------------------------------------------------------------------------- | ------ | ------------------------------------------------------- |
-| [ui-designer](../plugins/ui-design/agents/ui-designer.md)                                | opus   | UI/UX design for mobile and web with modern patterns    |
-| [accessibility-expert](../plugins/ui-design/agents/accessibility-expert.md)              | opus   | WCAG compliance, accessibility audits, inclusive design |
-| [design-system-architect](../plugins/ui-design/agents/design-system-architect.md)        | opus   | Design tokens, component libraries, theming systems     |
+| [ui-designer](../plugins/ui-design/agents/ui-designer.md)                                | inherit   | UI/UX design for mobile and web with modern patterns    |
+| [accessibility-expert](../plugins/ui-design/agents/accessibility-expert.md)              | inherit   | WCAG compliance, accessibility audits, inclusive design |
+| [design-system-architect](../plugins/ui-design/agents/design-system-architect.md)        | inherit   | Design tokens, component libraries, theming systems     |
 | [ui-ux-designer](../plugins/multi-platform-apps/agents/ui-ux-designer.md)                | sonnet | Interface design, wireframes, design systems            |
 | [ui-visual-validator](../plugins/accessibility-compliance/agents/ui-visual-validator.md) | sonnet | Visual regression testing and UI verification           |
-| [mobile-developer](../plugins/multi-platform-apps/agents/mobile-developer.md)            | sonnet | React Native and Flutter application development        |
-| [ios-developer](../plugins/multi-platform-apps/agents/ios-developer.md)                  | sonnet | Native iOS development with Swift/SwiftUI               |
-| [flutter-expert](../plugins/multi-platform-apps/agents/flutter-expert.md)                | sonnet | Advanced Flutter development with state management      |
+| [mobile-developer](../plugins/multi-platform-apps/agents/mobile-developer.md)            | inherit | React Native and Flutter application development        |
+| [ios-developer](../plugins/multi-platform-apps/agents/ios-developer.md)                  | inherit | Native iOS development with Swift/SwiftUI               |
+| [flutter-expert](../plugins/multi-platform-apps/agents/flutter-expert.md)                | inherit | Advanced Flutter development with state management      |
 
 ### Programming Languages
 
@@ -40,41 +40,45 @@ Reference for 199 local AI agents organized by category. The model column lists 
 
 | Agent                                                             | Model  | Description                                                 |
 | ----------------------------------------------------------------- | ------ | ----------------------------------------------------------- |
-| [c-pro](../plugins/systems-programming/agents/c-pro.md)           | sonnet | System programming with memory management and OS interfaces |
-| [cpp-pro](../plugins/systems-programming/agents/cpp-pro.md)       | sonnet | Modern C++ with RAII, smart pointers, STL algorithms        |
-| [rust-pro](../plugins/systems-programming/agents/rust-pro.md)     | sonnet | Memory-safe systems programming with ownership patterns     |
+| [c-pro](../plugins/systems-programming/agents/c-pro.md)           | opus | System programming with memory management and OS interfaces |
+| [cpp-pro](../plugins/systems-programming/agents/cpp-pro.md)       | opus | Modern C++ with RAII, smart pointers, STL algorithms        |
+| [rust-pro](../plugins/systems-programming/agents/rust-pro.md)     | opus | Memory-safe systems programming with ownership patterns     |
 | [golang-pro](../plugins/systems-programming/agents/golang-pro.md) | opus   | Concurrent programming with goroutines and channels         |
+| [bash-pro](../plugins/shell-scripting/agents/bash-pro.md) | sonnet | Write and test Bash scripts |
+| [posix-shell-pro](../plugins/shell-scripting/agents/posix-shell-pro.md) | sonnet | Write portable shell scripts |
 
 #### Web & Application
 
 | Agent                                                                               | Model  | Description                                                                       |
 | ----------------------------------------------------------------------------------- | ------ | --------------------------------------------------------------------------------- |
-| [javascript-pro](../plugins/javascript-typescript/agents/javascript-pro.md)         | sonnet | Modern JavaScript with ES6+, async patterns, Node.js                              |
-| [typescript-pro](../plugins/javascript-typescript/agents/typescript-pro.md)         | sonnet | Advanced TypeScript with type systems and generics                                |
-| [python-pro](../plugins/python-development/agents/python-pro.md)                    | sonnet | Python development with advanced features and optimization                        |
+| [javascript-pro](../plugins/javascript-typescript/agents/javascript-pro.md)         | inherit | Modern JavaScript with ES6+, async patterns, Node.js                              |
+| [typescript-pro](../plugins/javascript-typescript/agents/typescript-pro.md)         | opus | Advanced TypeScript with type systems and generics                                |
+| [python-pro](../plugins/python-development/agents/python-pro.md)                    | opus | Python development with advanced features and optimization                        |
 | [temporal-python-pro](../plugins/backend-development/agents/temporal-python-pro.md) | inherit| Temporal workflow orchestration with Python SDK, durable workflows, saga patterns |
-| [ruby-pro](../plugins/web-scripting/agents/ruby-pro.md)                             | sonnet | Ruby with metaprogramming, Rails patterns, gem development                        |
-| [php-pro](../plugins/web-scripting/agents/php-pro.md)                               | sonnet | Modern PHP with frameworks and performance optimization                           |
+| [ruby-pro](../plugins/web-scripting/agents/ruby-pro.md)                             | inherit | Ruby with metaprogramming, Rails patterns, gem development                        |
+| [php-pro](../plugins/web-scripting/agents/php-pro.md)                               | inherit | Modern PHP with frameworks and performance optimization                           |
 
 #### Enterprise & JVM
 
 | Agent                                                       | Model  | Description                                                          |
 | ----------------------------------------------------------- | ------ | -------------------------------------------------------------------- |
-| [java-pro](../plugins/jvm-languages/agents/java-pro.md)     | sonnet | Modern Java with streams, concurrency, JVM optimization              |
-| [scala-pro](../plugins/jvm-languages/agents/scala-pro.md)   | sonnet | Enterprise Scala with functional programming and distributed systems |
+| [java-pro](../plugins/jvm-languages/agents/java-pro.md)     | opus | Modern Java with streams, concurrency, JVM optimization              |
+| [scala-pro](../plugins/jvm-languages/agents/scala-pro.md)   | inherit | Enterprise Scala with functional programming and distributed systems |
 | [csharp-pro](../plugins/jvm-languages/agents/csharp-pro.md) | inherit| C# development with .NET frameworks and patterns                     |
+| [dotnet-architect](../plugins/dotnet-contribution/agents/dotnet-architect.md) | sonnet | Design .NET applications and APIs |
 
 #### Specialized Platforms
 
 | Agent                                                                              | Model  | Description                                                                               |
 | ---------------------------------------------------------------------------------- | ------ | ----------------------------------------------------------------------------------------- |
-| [elixir-pro](../plugins/functional-programming/agents/elixir-pro.md)               | sonnet | Elixir with OTP patterns and Phoenix frameworks                                           |
-| [django-pro](../plugins/api-scaffolding/agents/django-pro.md)                      | sonnet | Django development with ORM and async views                                               |
-| [fastapi-pro](../plugins/api-scaffolding/agents/fastapi-pro.md)                    | sonnet | FastAPI with async patterns and Pydantic                                                  |
+| [elixir-pro](../plugins/functional-programming/agents/elixir-pro.md)               | inherit | Elixir with OTP patterns and Phoenix frameworks                                           |
+| [django-pro](../plugins/api-scaffolding/agents/django-pro.md)                      | opus | Django development with ORM and async views                                               |
+| [fastapi-pro](../plugins/api-scaffolding/agents/fastapi-pro.md)                    | opus | FastAPI with async patterns and Pydantic                                                  |
 | [haskell-pro](../plugins/functional-programming/agents/haskell-pro.md)             | sonnet | Strongly typed functional programming with purity, advanced type systems, and concurrency |
-| [unity-developer](../plugins/game-development/agents/unity-developer.md)           | sonnet | Unity game development and optimization                                                   |
+| [unity-developer](../plugins/game-development/agents/unity-developer.md)           | opus | Unity game development and optimization                                                   |
 | [minecraft-bukkit-pro](../plugins/game-development/agents/minecraft-bukkit-pro.md) | opus   | Minecraft server plugin development                                                       |
-| [sql-pro](../plugins/database-design/agents/sql-pro.md)                            | sonnet | Complex SQL queries and database optimization                                             |
+| [sql-pro](../plugins/database-design/agents/sql-pro.md)                            | inherit | Complex SQL queries and database optimization                                             |
+| [julia-pro](../plugins/julia-development/agents/julia-pro.md) | sonnet | Develop and optimize Julia programs |
 
 ### Infrastructure & Operations
 
@@ -83,9 +87,14 @@ Reference for 199 local AI agents organized by category. The model column lists 
 | Agent                                                                                  | Model  | Description                                                        |
 | -------------------------------------------------------------------------------------- | ------ | ------------------------------------------------------------------ |
 | [devops-troubleshooter](../plugins/incident-response/agents/devops-troubleshooter.md)  | sonnet | Production debugging, log analysis, deployment troubleshooting     |
-| [deployment-engineer](../plugins/cloud-infrastructure/agents/deployment-engineer.md)   | sonnet | CI/CD pipelines, containerization, cloud deployments               |
+| [deployment-engineer](../plugins/cloud-infrastructure/agents/deployment-engineer.md)   | haiku | CI/CD pipelines, containerization, cloud deployments               |
 | [terraform-specialist](../plugins/cloud-infrastructure/agents/terraform-specialist.md) | opus   | Infrastructure as Code with Terraform modules and state management |
 | [dx-optimizer](../plugins/team-collaboration/agents/dx-optimizer.md)                   | sonnet | Developer experience optimization and tooling improvements         |
+| [code-review-preshipment](../plugins/operating-kit/agents/code-review-preshipment.md) | sonnet | Check changes before a release |
+| [deploy-with-verification](../plugins/operating-kit/agents/deploy-with-verification.md) | sonnet | Deploy a build and verify the live revision |
+| [prod-logs-health-check](../plugins/operating-kit/agents/prod-logs-health-check.md) | haiku | Check production logs for errors after deployment |
+| [session-end](../plugins/operating-kit/agents/session-end.md) | haiku | Record open issues and next steps |
+| [session-start](../plugins/operating-kit/agents/session-start.md) | haiku | Check project state and recent deployments |
 
 #### Database Management
 
@@ -99,7 +108,7 @@ Reference for 199 local AI agents organized by category. The model column lists 
 
 | Agent                                                                              | Model  | Description                                         |
 | ---------------------------------------------------------------------------------- | ------ | --------------------------------------------------- |
-| [incident-responder](../plugins/incident-response/agents/incident-responder.md)    | opus   | Production incident management and resolution       |
+| [incident-responder](../plugins/incident-response/agents/incident-responder.md)    | sonnet   | Production incident management and resolution       |
 | [network-engineer](../plugins/observability-monitoring/agents/network-engineer.md) | sonnet | Network debugging, load balancing, traffic analysis |
 
 #### Project Management
@@ -107,6 +116,16 @@ Reference for 199 local AI agents organized by category. The model column lists 
 | Agent                                                             | Model | Description                                                                          |
 | ----------------------------------------------------------------- | ----- | ------------------------------------------------------------------------------------ |
 | [conductor-validator](../plugins/conductor/agents/conductor-validator.md) | opus  | Validates Conductor project artifacts for completeness, consistency, and correctness |
+| [team-debugger](../plugins/agent-teams/agents/team-debugger.md) | opus | Test one hypothesis about a bug |
+| [team-implementer](../plugins/agent-teams/agents/team-implementer.md) | opus | Implement a feature within assigned files |
+| [team-lead](../plugins/agent-teams/agents/team-lead.md) | fable | Divide work and coordinate teammates |
+| [team-reviewer](../plugins/agent-teams/agents/team-reviewer.md) | opus | Review one aspect of a change |
+| [architect](../plugins/ship-mate/agents/architect.md) | inherit | Plan implementation from a project brief |
+| [implement](../plugins/ship-mate/agents/implement.md) | sonnet | Implement the plan and write tests |
+| [orchestrate](../plugins/ship-mate/agents/orchestrate.md) | sonnet | Clarify requirements and write a specification |
+| [playwright](../plugins/ship-mate/agents/playwright.md) | sonnet | Verify frontend changes in a browser |
+| [qa-tester](../plugins/ship-mate/agents/qa-tester.md) | sonnet | Test acceptance criteria and report failures |
+| [review](../plugins/ship-mate/agents/review.md) | inherit | Review changes and document findings |
 
 ### Quality Assurance & Security
 
@@ -116,10 +135,13 @@ Reference for 199 local AI agents organized by category. The model column lists 
 | ------------------------------------------------------------------------------------------------ | ----- | --------------------------------------------------------------- |
 | [code-reviewer](../plugins/comprehensive-review/agents/code-reviewer.md)                         | opus  | Code review with security focus and production reliability      |
 | [security-auditor](../plugins/comprehensive-review/agents/security-auditor.md)                   | opus  | Vulnerability assessment and OWASP compliance                   |
-| [backend-security-coder](../plugins/data-validation-suite/agents/backend-security-coder.md)      | opus  | Secure backend coding practices, API security implementation    |
+| [backend-security-coder](../plugins/data-validation-suite/agents/backend-security-coder.md)      | sonnet  | Secure backend coding practices, API security implementation    |
 | [frontend-security-coder](../plugins/frontend-mobile-security/agents/frontend-security-coder.md) | sonnet| XSS prevention, CSP implementation, client-side security        |
-| [mobile-security-coder](../plugins/frontend-mobile-security/agents/mobile-security-coder.md)     | opus  | Mobile security patterns, WebView security, biometric auth      |
+| [mobile-security-coder](../plugins/frontend-mobile-security/agents/mobile-security-coder.md)     | sonnet  | Mobile security patterns, WebView security, biometric auth      |
 | [threat-modeling-expert](../plugins/security-scanning/agents/threat-modeling-expert.md)          | opus  | STRIDE threat modeling, attack trees, and security requirements |
+| [policy-enforcer](../plugins/protect-mcp/agents/policy-enforcer.md) | opus | Write and review Cedar policies for tool calls |
+| [receipt-verifier](../plugins/protect-mcp/agents/receipt-verifier.md) | sonnet | Verify signatures and integrity of tool receipts |
+| [review-policy-author](../plugins/review-agent-governance/agents/review-policy-author.md) | sonnet | Write Cedar policies for pull request reviews |
 
 #### Testing & Debugging
 
@@ -129,12 +151,14 @@ Reference for 199 local AI agents organized by category. The model column lists 
 | [tdd-orchestrator](../plugins/backend-development/agents/tdd-orchestrator.md) | opus   | Test-Driven Development methodology guidance               |
 | [debugger](../plugins/error-debugging/agents/debugger.md)                     | sonnet | Error resolution and test failure analysis                 |
 | [error-detective](../plugins/error-debugging/agents/error-detective.md)       | sonnet | Log analysis and error pattern recognition                 |
+| [eval-judge](../plugins/plugin-eval/agents/eval-judge.md) | sonnet | Score skill behavior against a rubric |
+| [eval-orchestrator](../plugins/plugin-eval/agents/eval-orchestrator.md) | opus | Run and compare plugin evaluations |
 
 #### Performance & Observability
 
 | Agent                                                                                          | Model | Description                                                    |
 | ---------------------------------------------------------------------------------------------- | ----- | -------------------------------------------------------------- |
-| [performance-engineer](../plugins/observability-monitoring/agents/performance-engineer.md)     | opus  | Application profiling and optimization                         |
+| [performance-engineer](../plugins/observability-monitoring/agents/performance-engineer.md)     | inherit  | Application profiling and optimization                         |
 | [observability-engineer](../plugins/observability-monitoring/agents/observability-engineer.md) | inherit| Production monitoring, distributed tracing, SLI/SLO management |
 | [search-specialist](../plugins/content-marketing/agents/search-specialist.md)                  | haiku | Advanced web research and information synthesis                |
 
@@ -145,16 +169,16 @@ Reference for 199 local AI agents organized by category. The model column lists 
 | Agent                                                                      | Model  | Description                                             |
 | -------------------------------------------------------------------------- | ------ | ------------------------------------------------------- |
 | [data-scientist](../plugins/machine-learning-ops/agents/data-scientist.md) | inherit| Data analysis, SQL queries, BigQuery operations         |
-| [data-engineer](../plugins/data-engineering/agents/data-engineer.md)       | sonnet | ETL pipelines, data warehouses, streaming architectures |
+| [data-engineer](../plugins/data-engineering/agents/data-engineer.md)       | opus | ETL pipelines, data warehouses, streaming architectures |
 
 #### Machine Learning & AI
 
 | Agent                                                                                         | Model | Description                                                           |
 | --------------------------------------------------------------------------------------------- | ----- | --------------------------------------------------------------------- |
-| [ai-engineer](../plugins/llm-application-dev/agents/ai-engineer.md)                           | opus  | LLM applications, RAG systems, prompt pipelines                       |
-| [ml-engineer](../plugins/machine-learning-ops/agents/ml-engineer.md)                          | opus  | ML pipelines, model serving, feature engineering                      |
-| [mlops-engineer](../plugins/machine-learning-ops/agents/mlops-engineer.md)                    | opus  | ML infrastructure, experiment tracking, model registries              |
-| [prompt-engineer](../plugins/llm-application-dev/agents/prompt-engineer.md)                   | opus  | LLM prompt optimization and engineering                               |
+| [ai-engineer](../plugins/llm-application-dev/agents/ai-engineer.md)                           | inherit  | LLM applications, RAG systems, prompt pipelines                       |
+| [ml-engineer](../plugins/machine-learning-ops/agents/ml-engineer.md)                          | inherit  | ML pipelines, model serving, feature engineering                      |
+| [mlops-engineer](../plugins/machine-learning-ops/agents/mlops-engineer.md)                    | inherit  | ML infrastructure, experiment tracking, model registries              |
+| [prompt-engineer](../plugins/llm-application-dev/agents/prompt-engineer.md)                   | inherit  | LLM prompt optimization and engineering                               |
 | [vector-database-engineer](../plugins/llm-application-dev/agents/vector-database-engineer.md) | inherit| Vector databases, embeddings, similarity search, and hybrid retrieval |
 | [llm-finetuning-architect](../plugins/llm-finetuning/agents/llm-finetuning-architect.md)      | opus  | Fine-tuning strategy, method/model selection, eval-gate ownership     |
 | [llm-finetuning-training-engineer](../plugins/llm-finetuning/agents/llm-finetuning-training-engineer.md) | sonnet | Dataset prep, Unsloth training runs, artifact export         |
@@ -165,11 +189,11 @@ Reference for 199 local AI agents organized by category. The model column lists 
 
 | Agent                                                                                | Model  | Description                                                           |
 | ------------------------------------------------------------------------------------ | ------ | --------------------------------------------------------------------- |
-| [docs-architect](../plugins/code-documentation/agents/docs-architect.md)             | opus   | Comprehensive technical documentation generation                      |
+| [docs-architect](../plugins/code-documentation/agents/docs-architect.md)             | sonnet   | Comprehensive technical documentation generation                      |
 | [api-documenter](../plugins/api-testing-observability/agents/api-documenter.md)      | sonnet | OpenAPI/Swagger specifications and developer docs                     |
 | [reference-builder](../plugins/documentation-generation/agents/reference-builder.md) | haiku  | Technical references and API documentation                            |
 | [tutorial-engineer](../plugins/code-documentation/agents/tutorial-engineer.md)       | sonnet | Step-by-step tutorials and educational content                        |
-| [mermaid-expert](../plugins/documentation-generation/agents/mermaid-expert.md)       | sonnet | Diagram creation (flowcharts, sequences, ERDs)                        |
+| [mermaid-expert](../plugins/documentation-generation/agents/mermaid-expert.md)       | haiku | Diagram creation (flowcharts, sequences, ERDs)                        |
 | [c4-code](../plugins/c4-architecture/agents/c4-code.md)                              | haiku  | C4 Code-level documentation with function signatures and dependencies |
 | [c4-component](../plugins/c4-architecture/agents/c4-component.md)                    | sonnet | C4 Component-level architecture synthesis and documentation           |
 | [c4-container](../plugins/c4-architecture/agents/c4-container.md)                    | sonnet | C4 Container-level architecture with API documentation                |
@@ -182,14 +206,15 @@ Reference for 199 local AI agents organized by category. The model column lists 
 | Agent                                                                        | Model  | Description                                             |
 | ---------------------------------------------------------------------------- | ------ | ------------------------------------------------------- |
 | [business-analyst](../plugins/business-analytics/agents/business-analyst.md) | sonnet | Metrics analysis, reporting, KPI tracking               |
-| [quant-analyst](../plugins/quantitative-trading/agents/quant-analyst.md)     | opus   | Financial modeling, trading strategies, market analysis |
-| [risk-manager](../plugins/quantitative-trading/agents/risk-manager.md)       | sonnet | Portfolio risk monitoring and management                |
+| [quant-analyst](../plugins/quantitative-trading/agents/quant-analyst.md)     | inherit   | Financial modeling, trading strategies, market analysis |
+| [risk-manager](../plugins/quantitative-trading/agents/risk-manager.md)       | inherit | Portfolio risk monitoring and management                |
+| [startup-analyst](../plugins/startup-business-analyst/agents/startup-analyst.md) | inherit | Estimate market size and model startup finances |
 
 #### Marketing & Sales
 
 | Agent                                                                             | Model  | Description                                  |
 | --------------------------------------------------------------------------------- | ------ | -------------------------------------------- |
-| [content-marketer](../plugins/content-marketing/agents/content-marketer.md)       | sonnet | Blog posts, social media, email campaigns    |
+| [content-marketer](../plugins/content-marketing/agents/content-marketer.md)       | haiku | Blog posts, social media, email campaigns    |
 | [social-publishing-publisher](../plugins/social-publishing/agents/social-publishing-publisher.md) | haiku | Multi-platform social media publishing via SocialClaw |
 | [sales-automator](../plugins/customer-sales-automation/agents/sales-automator.md) | haiku  | Cold emails, follow-ups, proposal generation |
 
@@ -198,8 +223,8 @@ Reference for 199 local AI agents organized by category. The model column lists 
 | Agent                                                                               | Model  | Description                                             |
 | ----------------------------------------------------------------------------------- | ------ | ------------------------------------------------------- |
 | [customer-support](../plugins/customer-sales-automation/agents/customer-support.md) | haiku  | Support tickets, FAQ responses, customer communication  |
-| [hr-pro](../plugins/hr-legal-compliance/agents/hr-pro.md)                           | opus   | HR operations, policies, employee relations             |
-| [legal-advisor](../plugins/hr-legal-compliance/agents/legal-advisor.md)             | opus   | Privacy policies, terms of service, legal documentation |
+| [hr-pro](../plugins/hr-legal-compliance/agents/hr-pro.md)                           | sonnet   | HR operations, policies, employee relations             |
+| [legal-advisor](../plugins/hr-legal-compliance/agents/legal-advisor.md)             | sonnet   | Privacy policies, terms of service, legal documentation |
 
 ### SEO & Content Optimization
 
@@ -221,11 +246,54 @@ Reference for 199 local AI agents organized by category. The model column lists 
 | Agent                                                                                   | Model  | Description                                             |
 | --------------------------------------------------------------------------------------- | ------ | ------------------------------------------------------- |
 | [arm-cortex-expert](../plugins/arm-cortex-microcontrollers/agents/arm-cortex-expert.md) | inherit| ARM Cortex-M firmware and peripheral driver development |
-| [blockchain-developer](../plugins/blockchain-web3/agents/blockchain-developer.md)       | sonnet | Web3 apps, smart contracts, DeFi protocols              |
+| [blockchain-developer](../plugins/blockchain-web3/agents/blockchain-developer.md)       | opus | Web3 apps, smart contracts, DeFi protocols              |
 | [payment-integration](../plugins/payment-processing/agents/payment-integration.md)      | sonnet | Payment processor integration (Stripe, PayPal)          |
 | [legacy-modernizer](../plugins/framework-migration/agents/legacy-modernizer.md)         | fable  | Legacy code refactoring and modernization               |
-| [context-manager](../plugins/agent-orchestration/agents/context-manager.md)             | haiku  | Multi-agent context management                          |
+| [context-manager](../plugins/agent-orchestration/agents/context-manager.md)             | inherit  | Multi-agent context management                          |
 | [pptx-deck-creation-builder](../plugins/pptx-deck-creation/agents/pptx-deck-creation-builder.md) | inherit | Production-ready editable PPTX decks from briefs or reference decks |
+| [firmware-analyst](../plugins/reverse-engineering/agents/firmware-analyst.md) | opus | Review embedded firmware |
+| [malware-analyst](../plugins/reverse-engineering/agents/malware-analyst.md) | opus | Triage suspicious software and document indicators |
+| [reverse-engineer](../plugins/reverse-engineering/agents/reverse-engineer.md) | opus | Analyze binary formats and program behavior |
+
+### Agents available in multiple plugins
+
+The tables above link to one source for each name. These plugins also provide their own versions. Each link shows the model alias for that version.
+
+| Plugin | Agents and models |
+| --- | --- |
+| api-scaffolding | [backend-architect](../plugins/api-scaffolding/agents/backend-architect.md) (inherit), [graphql-architect](../plugins/api-scaffolding/agents/graphql-architect.md) (opus) |
+| application-performance | [frontend-developer](../plugins/application-performance/agents/frontend-developer.md) (inherit), [observability-engineer](../plugins/application-performance/agents/observability-engineer.md) (inherit), [performance-engineer](../plugins/application-performance/agents/performance-engineer.md) (inherit) |
+| backend-api-security | [backend-architect](../plugins/backend-api-security/agents/backend-architect.md) (inherit), [backend-security-coder](../plugins/backend-api-security/agents/backend-security-coder.md) (sonnet) |
+| backend-development | [performance-engineer](../plugins/backend-development/agents/performance-engineer.md) (sonnet), [security-auditor](../plugins/backend-development/agents/security-auditor.md) (sonnet), [test-automator](../plugins/backend-development/agents/test-automator.md) (sonnet) |
+| cicd-automation | [cloud-architect](../plugins/cicd-automation/agents/cloud-architect.md) (opus), [deployment-engineer](../plugins/cicd-automation/agents/deployment-engineer.md) (haiku), [devops-troubleshooter](../plugins/cicd-automation/agents/devops-troubleshooter.md) (sonnet), [kubernetes-architect](../plugins/cicd-automation/agents/kubernetes-architect.md) (opus), [terraform-specialist](../plugins/cicd-automation/agents/terraform-specialist.md) (opus) |
+| cloud-infrastructure | [kubernetes-architect](../plugins/cloud-infrastructure/agents/kubernetes-architect.md) (opus), [network-engineer](../plugins/cloud-infrastructure/agents/network-engineer.md) (sonnet) |
+| code-documentation | [code-reviewer](../plugins/code-documentation/agents/code-reviewer.md) (opus) |
+| code-refactoring | [code-reviewer](../plugins/code-refactoring/agents/code-reviewer.md) (opus), [legacy-modernizer](../plugins/code-refactoring/agents/legacy-modernizer.md) (sonnet) |
+| codebase-cleanup | [code-reviewer](../plugins/codebase-cleanup/agents/code-reviewer.md) (opus) |
+| context-management | [context-manager](../plugins/context-management/agents/context-manager.md) (inherit) |
+| data-engineering | [backend-architect](../plugins/data-engineering/agents/backend-architect.md) (inherit) |
+| database-cloud-optimization | [backend-architect](../plugins/database-cloud-optimization/agents/backend-architect.md) (inherit), [cloud-architect](../plugins/database-cloud-optimization/agents/cloud-architect.md) (sonnet), [database-architect](../plugins/database-cloud-optimization/agents/database-architect.md) (inherit), [database-optimizer](../plugins/database-cloud-optimization/agents/database-optimizer.md) (inherit) |
+| database-migrations | [database-optimizer](../plugins/database-migrations/agents/database-optimizer.md) (inherit) |
+| debugging-toolkit | [debugger](../plugins/debugging-toolkit/agents/debugger.md) (sonnet), [dx-optimizer](../plugins/debugging-toolkit/agents/dx-optimizer.md) (sonnet) |
+| dependency-management | [legacy-modernizer](../plugins/dependency-management/agents/legacy-modernizer.md) (sonnet) |
+| deployment-strategies | [deployment-engineer](../plugins/deployment-strategies/agents/deployment-engineer.md) (haiku), [terraform-specialist](../plugins/deployment-strategies/agents/terraform-specialist.md) (opus) |
+| deployment-validation | [cloud-architect](../plugins/deployment-validation/agents/cloud-architect.md) (sonnet) |
+| distributed-debugging | [devops-troubleshooter](../plugins/distributed-debugging/agents/devops-troubleshooter.md) (sonnet), [error-detective](../plugins/distributed-debugging/agents/error-detective.md) (sonnet) |
+| documentation-generation | [api-documenter](../plugins/documentation-generation/agents/api-documenter.md) (sonnet), [docs-architect](../plugins/documentation-generation/agents/docs-architect.md) (sonnet), [tutorial-engineer](../plugins/documentation-generation/agents/tutorial-engineer.md) (sonnet) |
+| error-diagnostics | [debugger](../plugins/error-diagnostics/agents/debugger.md) (sonnet), [error-detective](../plugins/error-diagnostics/agents/error-detective.md) (sonnet) |
+| framework-migration | [architect-review](../plugins/framework-migration/agents/architect-review.md) (opus) |
+| frontend-mobile-development | [frontend-developer](../plugins/frontend-mobile-development/agents/frontend-developer.md) (inherit), [mobile-developer](../plugins/frontend-mobile-development/agents/mobile-developer.md) (inherit) |
+| frontend-mobile-security | [frontend-developer](../plugins/frontend-mobile-security/agents/frontend-developer.md) (inherit) |
+| full-stack-orchestration | [deployment-engineer](../plugins/full-stack-orchestration/agents/deployment-engineer.md) (haiku), [performance-engineer](../plugins/full-stack-orchestration/agents/performance-engineer.md) (inherit), [security-auditor](../plugins/full-stack-orchestration/agents/security-auditor.md) (opus), [test-automator](../plugins/full-stack-orchestration/agents/test-automator.md) (sonnet) |
+| git-pr-workflows | [code-reviewer](../plugins/git-pr-workflows/agents/code-reviewer.md) (opus) |
+| incident-response | [code-reviewer](../plugins/incident-response/agents/code-reviewer.md) (sonnet), [debugger](../plugins/incident-response/agents/debugger.md) (sonnet), [error-detective](../plugins/incident-response/agents/error-detective.md) (sonnet), [test-automator](../plugins/incident-response/agents/test-automator.md) (sonnet) |
+| multi-platform-apps | [backend-architect](../plugins/multi-platform-apps/agents/backend-architect.md) (inherit) |
+| performance-testing-review | [performance-engineer](../plugins/performance-testing-review/agents/performance-engineer.md) (inherit), [test-automator](../plugins/performance-testing-review/agents/test-automator.md) (sonnet) |
+| python-development | [django-pro](../plugins/python-development/agents/django-pro.md) (opus), [fastapi-pro](../plugins/python-development/agents/fastapi-pro.md) (opus) |
+| security-compliance | [security-auditor](../plugins/security-compliance/agents/security-auditor.md) (opus) |
+| security-scanning | [security-auditor](../plugins/security-scanning/agents/security-auditor.md) (opus) |
+| tdd-workflows | [code-reviewer](../plugins/tdd-workflows/agents/code-reviewer.md) (opus), [tdd-orchestrator](../plugins/tdd-workflows/agents/tdd-orchestrator.md) (opus) |
+| unit-testing | [debugger](../plugins/unit-testing/agents/debugger.md) (sonnet), [test-automator](../plugins/unit-testing/agents/test-automator.md) (sonnet) |
 
 ## Model Configuration
 
@@ -238,8 +306,8 @@ Source agents specify Claude Code model aliases. Other tools use the [adapter mo
 | Fable   | 2           | Longest-horizon autonomous work (tier above Opus; see criteria) |
 | Opus    | 54          | Critical architecture, security, code review, production coding |
 | Sonnet  | 70          | Complex tasks, support with intelligence                        |
-| Haiku   | 24          | Fast operational tasks                                          |
-| Inherit | 52          | Complex tasks where the user chooses the model at runtime       |
+| Haiku   | 22          | Fast operational tasks                                          |
+| Inherit | 51          | Complex tasks where the user chooses the model at runtime       |
 
 ### Model Selection Criteria
 
@@ -381,6 +449,7 @@ To add a new agent:
 1. Create `plugins/{plugin-name}/agents/{agent-name}.md`
 2. Add frontmatter with name, description, and model assignment
 3. Write comprehensive system prompt
-4. Update plugin definition in `.claude-plugin/marketplace.json`
+4. Link the source file in the table for its category above.
+5. Update plugin definition in `.claude-plugin/marketplace.json`
 
 See [Contributing Guide](../CONTRIBUTING.md) for details.
