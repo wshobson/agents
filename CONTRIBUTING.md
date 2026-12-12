@@ -138,8 +138,9 @@ read [`docs/authoring.md`](docs/authoring.md) for the full guide.
    agents, skills, commands, external dependencies or broader changes, open an
    issue and wait for a maintainer to reply. The disclosure rules still apply.
 2. Fork from `main`, run the quality gates and link any related issue in the PR.
-3. If you allow edits, maintainers may fix wording, formatting, versions or
-   generated files on your branch. We squash merge after CI and review pass.
+3. If GitHub offers **Allow edits by maintainers**, select it to let us fix
+   wording, formatting, versions or generated files on your branch.
+   We squash merge after CI and review pass.
 
 ## Reporting
 
