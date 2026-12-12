@@ -5,6 +5,8 @@ import re
 from collections import Counter
 from pathlib import Path
 
+from tools.adapters.base import parse_frontmatter
+
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -35,5 +37,10 @@ def test_agent_catalog() -> None:
     # Multiple plugins can ship an agent with the same name.
     agents = ROOT.glob("plugins/*/agents/*.md")
     rows = table_rows("agents.md", "Agent Categories")
-    links = re.findall(r"\]\(\.\./(plugins/[^/]+/agents/[^/)]+\.md)\)", rows)
-    assert Counter(links) == Counter(agent.relative_to(ROOT).as_posix() for agent in agents)
+    # The model follows the link in a separate cell or in parentheses.
+    entries = re.findall(r"\]\(\.\./(plugins/[^/]+/agents/[^/)]+\.md)\)\s*[|(]\s*([\w.-]+)", rows)
+    expected = []
+    for agent in agents:
+        metadata, _ = parse_frontmatter(agent.read_text(encoding="utf-8"))
+        expected.append((agent.relative_to(ROOT).as_posix(), metadata["model"]))
+    assert Counter(entries) == Counter(expected)

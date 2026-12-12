@@ -444,7 +444,7 @@ Skills provide domain guidance that coding agents can load when relevant. Each s
 
 | Skill | Description |
 | --- | --- |
-| **hermes-tweet** | Research public posts on X and request approval for private actions or changes |
+| **hermes-tweet** | Guidance for X research and approval requests. Read and action tools require a [separate Hermes plugin](../plugins/hermes-tweet/README.md#setup) and `XQUIK_API_KEY`. |
 
 ### Review Agent Governance (1 skill)
 

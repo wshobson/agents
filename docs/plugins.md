@@ -266,7 +266,7 @@ Next.js, React + Vite, and Node.js project setup with pnpm and TypeScript best p
 | **seo-technical-optimization** | Meta tags, keywords, and schema markup  | `/plugin install seo-technical-optimization` |
 | **seo-analysis-monitoring**    | Content analysis and authority building | `/plugin install seo-analysis-monitoring`    |
 | **content-marketing**          | Content strategy and web research       | `/plugin install content-marketing`          |
-| **hermes-tweet** | Research public posts on X and request approval for private actions or changes | `/plugin install hermes-tweet` |
+| **hermes-tweet** | Guidance for X research and approval requests. Read and action tools require a [separate Hermes plugin](../plugins/hermes-tweet/README.md#setup) and `XQUIK_API_KEY`. | `/plugin install hermes-tweet` |
 | **social-publishing**          | Multi-platform social media publishing  | `/plugin install social-publishing`          |
 
 ### 💼 Business (5 plugins)
