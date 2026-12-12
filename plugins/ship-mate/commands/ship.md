@@ -151,7 +151,9 @@ Invoke the `review` skill.
 - If no critical flags: set `checkpoints.review = "completed"` → set stage to `qa` → continue.
 
 ### `qa`
-Delegate to the `ship-mate-qa-tester` agent.
+Delegate to Ship Mate’s QA tester. Use the registered agent name for this tool:
+`ship-mate__qa-tester` on Codex, OpenCode, Copilot and Pi, `ship-mate:qa-tester`
+on Claude Code, or `qa-tester` on Antigravity and Cursor.
 
 **After QA:**
 - If `flags.qa_bugs_pending == true`:
