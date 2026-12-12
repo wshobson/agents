@@ -195,7 +195,7 @@
     {
       "name": "llm-application-dev",
       "description": "LLM application development with LangGraph, RAG systems, vector search, and AI agent architectures for Claude 4.6 and GPT-5.4",
-      "version": "2.0.8",
+      "version": "2.0.9",
       "author": {
         "name": "Seth Hobson",
         "email": "seth@major7apps.com"
@@ -273,7 +273,7 @@
     {
       "name": "incident-response",
       "description": "Production incident management, triage workflows, and automated incident resolution",
-      "version": "1.4.1",
+      "version": "1.4.2",
       "author": {
         "name": "Seth Hobson",
         "email": "seth@major7apps.com"
@@ -312,7 +312,7 @@
     {
       "name": "observability-monitoring",
       "description": "Metrics collection, logging infrastructure, distributed tracing, SLO implementation, and monitoring dashboards",
-      "version": "1.2.4",
+      "version": "1.2.6",
       "author": {
         "name": "Seth Hobson",
         "email": "seth@major7apps.com"
@@ -1193,7 +1193,7 @@
       "name": "review-agent-governance",
       "source": "./plugins/review-agent-governance",
       "description": "Require a human approval signal before an AI agent can post PR reviews, comments, merges, or writes to CI configuration. Joins protect-mcp and signed-audit-trails in the governance category; composes with protect-mcp for runtime enforcement.",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "author": {
         "name": "Tom Farley",
         "email": "tommy@scopeblind.com",

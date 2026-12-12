@@ -146,6 +146,19 @@ if command -v node >/dev/null 2>&1 && command -v npx >/dev/null 2>&1 && command 
   check_allow "'gh pr view 42 --comments'" <<<"$(payload Bash command 'gh pr view 42 --comments')"
   check_allow "'gh api repos/o/r/pulls/42'" <<<"$(payload Bash command 'gh api repos/o/r/pulls/42')"
 
+  # A named policy that is missing denies. Only the unset default allows (#870).
+  out=$(CLAUDE_PLUGIN_ROOT="$PLUGIN_ROOT" REVIEW_GOVERNANCE_POLICY="$WORKDIR/no-such-policy.cedar" REVIEW_APPROVAL_FLAG="$WORKDIR/absent" \
+    bash -c "$PRE_CMD" < fixtures/pretool-deny-bash-merge.json 2>&1); rc=$?
+  if [ "$rc" -eq 2 ] && printf '%s' "$out" | grep -q "does not exist"; then
+    pass "a missing REVIEW_GOVERNANCE_POLICY file denies (exit 2)"
+  else
+    fail "a missing REVIEW_GOVERNANCE_POLICY file did not deny (exit $rc)"
+  fi
+  (cd "$WORKDIR" && env -u REVIEW_GOVERNANCE_POLICY CLAUDE_PLUGIN_ROOT="$PLUGIN_ROOT" REVIEW_APPROVAL_FLAG="$WORKDIR/absent" \
+    bash -c "$PRE_CMD" < "$OLDPWD/fixtures/pretool-allow-read.json" >/dev/null 2>"$WORKDIR/default.stderr"); rc=$?
+  [ "$rc" -eq 0 ] && pass "the unset default with no policy file allows" || fail "the unset default did not allow (exit $rc)"
+  if grep -q "every tool call is allowed" "$WORKDIR/default.stderr"; then pass "the unset default warns on stderr"; else fail "the unset default did not warn"; fi
+
   touch "$WORKDIR/approved"
   CLAUDE_PLUGIN_ROOT="$PLUGIN_ROOT" REVIEW_GOVERNANCE_POLICY="$WORKDIR/missing.cedar" REVIEW_APPROVAL_FLAG="$WORKDIR/approved" \
     bash -c "$PRE_CMD" < fixtures/pretool-allow-read.json >/dev/null 2>&1

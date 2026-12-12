@@ -45,6 +45,27 @@ rules:
 - Process improvements
 - Tooling enhancements
 
+## Example SLO definitions (illustration only, not a recommended target)
+
+```yaml
+slos:
+  - name: api_availability
+    target: 99.9
+    window: 28d
+    sli: |
+      sum(rate(http_requests_total{status!~"5.."}[28d]))
+      /
+      sum(rate(http_requests_total[28d]))
+
+  - name: api_latency_p95
+    target: 99
+    window: 28d
+    sli: |
+      sum(rate(http_request_duration_seconds_bucket{le="0.5"}[28d]))
+      /
+      sum(rate(http_request_duration_seconds_count[28d]))
+```
+
 ## Best Practices
 
 1. **Start with user-facing services**
@@ -53,7 +74,7 @@ rules:
 4. **Implement multi-window alerts** to reduce noise
 5. **Track error budget** consistently
 6. **Review SLOs regularly**
-7. **Document SLO decisions**
+7. **Document SLO decisions**: record a proposed target as proposed until a review approves it
 8. **Align with business goals**
 9. **Automate SLO reporting**
 10. **Use SLOs for prioritization**

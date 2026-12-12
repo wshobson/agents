@@ -52,12 +52,12 @@ echo "/review-receipts/" >> .gitignore
 echo "/review-governance.key" >> .gitignore
 echo "/.review-approved" >> .gitignore
 if [ ! -e ./review-governance.key ]; then
-  d=$(mktemp -d) && npx protect-mcp@0.32.4 init --dir "$d" && mv "$d/keys/gateway.json" ./review-governance.key
+  d=$(mktemp -d) && npx protect-mcp@0.32.5 init --dir "$d" && mv "$d/keys/gateway.json" ./review-governance.key
 fi
 chmod 600 ./review-governance.key
 ```
 
-protect-mcp 0.32.4 `sign` does not create the key, so the last command creates
+protect-mcp 0.32.5 `sign` does not create the key, so the last command creates
 it, and it never replaces an existing key. Without a key, the receipts are
 unsigned. To rotate the key, archive `./review-governance.key` and
 `./review-receipts/receipts.jsonl` first, then run the command again. Give auditors the `publicKey`

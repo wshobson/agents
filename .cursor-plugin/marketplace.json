@@ -601,7 +601,7 @@
     {
       "name": "incident-response",
       "source": "./plugins/incident-response",
-      "version": "1.4.1",
+      "version": "1.4.2",
       "description": "Production incident management, triage workflows, and automated incident resolution",
       "author": {
         "name": "Seth Hobson",
@@ -656,7 +656,7 @@
     {
       "name": "llm-application-dev",
       "source": "./plugins/llm-application-dev",
-      "version": "2.0.8",
+      "version": "2.0.9",
       "description": "LLM application development with LangGraph, RAG systems, vector search, and AI agent architectures for Claude 4.6 and GPT-5.4",
       "author": {
         "name": "Seth Hobson",
@@ -700,7 +700,7 @@
     {
       "name": "observability-monitoring",
       "source": "./plugins/observability-monitoring",
-      "version": "1.2.4",
+      "version": "1.2.6",
       "description": "Metrics collection, logging infrastructure, distributed tracing, SLO implementation, and monitoring dashboards",
       "author": {
         "name": "Seth Hobson",
@@ -808,7 +808,7 @@
     {
       "name": "review-agent-governance",
       "source": "./plugins/review-agent-governance",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "description": "Require a human approval signal before an AI agent can post PR reviews, comments, merges, or writes to CI config. Cedar-gated, receipt-signed, designed for the Hermes-style failure mode where a review bot posts without oversight.",
       "author": {
         "name": "Tom Farley",
