@@ -134,12 +134,21 @@ read [`docs/authoring.md`](docs/authoring.md) for the full guide.
 
 ## Workflow
 
-1. Open an issue first (template-driven). Use the appropriate issue template, and
-   wait for a maintainer to reply before you start the pull request.
-2. Fork the repo, branch from `main`.
-3. Make changes; run quality gates.
-4. Open a PR referencing the issue.
-5. CI must pass; reviewers approve; squash merge.
+For a focused bug fix or documentation correction, open a PR directly.
+Describe the problem and how you checked the fix. Link an issue if one exists.
+
+For a new plugin, agent, skill, command, external dependency or broader change,
+open a proposal issue and wait for a maintainer to reply before starting.
+The commercial content and disclosure rules above still apply.
+
+1. Fork the repository and branch from `main`.
+2. Make the change and run the quality gates.
+3. Open a PR and link the proposal when required.
+
+If you allow maintainer edits, we may fix wording, formatting, version bumps
+or generated files on your branch to save a round of review. We'll ask you
+to address open questions about behavior, security or data loss. Each PR
+still needs passing CI and reviewer approval before a squash merge.
 
 ## Reporting
 

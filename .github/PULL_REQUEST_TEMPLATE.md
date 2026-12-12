@@ -64,4 +64,4 @@ N/A — or:
 
 ## Related issue(s)
 
-Closes #
+<!-- Link the proposal when required. For a focused fix, link an existing issue if available. -->
