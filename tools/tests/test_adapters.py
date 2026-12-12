@@ -8,7 +8,11 @@ specific transforms each adapter is responsible for.
 from __future__ import annotations
 
 import json
+import os
 import re
+import stat
+import subprocess
+import sys
 from dataclasses import replace
 from pathlib import Path
 
@@ -148,6 +152,108 @@ class TestCodexAdapter:
         assert overflow is not None
         # Result fits cap (with pointer overhead)
         assert len(head.encode()) <= 7400
+
+    def test_mirrors_all_skill_support_dirs_not_just_references(
+        self, tmp_path: Path, output_root: Path
+    ):
+        """scripts/, assets/, resources/, examples/ and top-level support files travel
+        with the skill, like references/ does. A Codex skill that names a script it
+        does not ship cannot run it."""
+        from tools.tests.conftest import _make_skill
+
+        plugin_dir = tmp_path / "demo"
+        plugin_dir.mkdir()
+        (plugin_dir / ".claude-plugin").mkdir()
+        (plugin_dir / ".claude-plugin" / "plugin.json").write_text('{"name": "demo"}')
+        skill = _make_skill(
+            plugin_dir,
+            "toolkit",
+            "name: toolkit\ndescription: Use when running the toolkit.",
+            "# Toolkit\n\nRun `scripts/preflight.sh`.\n",
+        )
+        support = {
+            "references/notes.md": b"notes",
+            "scripts/preflight.sh": b"#!/bin/sh\necho ok\n",
+            "assets/logo.png": b"\x89PNG\r\n\x00\xff",
+            "resources/data.json": b"{}",
+            "examples/sample.txt": b"example",
+            "requirements.txt": b"python-pptx\n",
+        }
+        for rel, data in support.items():
+            (skill.dir / rel).parent.mkdir(parents=True, exist_ok=True)
+            (skill.dir / rel).write_bytes(data)
+        # Hidden files must NOT be mirrored.
+        (skill.dir / ".DS_Store").write_text("junk")
+        (skill.dir / ".cache").mkdir()
+        (skill.dir / ".cache" / "ignored.txt").write_text("ignored")
+        plugin = PluginSource(
+            name="demo", dir=plugin_dir, plugin_json={"name": "demo"}, skills=[skill]
+        )
+
+        result = CodexAdapter(output_root=output_root).emit_plugin(plugin)
+
+        skill_root = output_root / ".codex" / "skills" / "demo__toolkit"
+        for rel, data in support.items():
+            assert (skill_root / rel).read_bytes() == data, rel
+            # In the written set, so `generate.py --prune` keeps it.
+            assert (skill_root / rel).resolve() in result.written, rel
+        assert not (skill_root / ".DS_Store").exists()
+        assert not (skill_root / ".cache").exists()
+        # The source SKILL.md is not copied over the Codex rewrite.
+        fm, _ = parse_frontmatter((skill_root / "SKILL.md").read_text())
+        assert fm["name"] == "demo__toolkit"
+
+    @pytest.mark.skipif(sys.platform == "win32", reason="POSIX executable bits")
+    def test_preserves_executable_bit_and_generated_script_runs_directly(
+        self, synthetic_plugin: PluginSource, output_root: Path
+    ):
+        """Mirrored skill scripts keep their executable bit and can run directly."""
+        skill = synthetic_plugin.skills[0]
+        script = skill.dir / "scripts" / "preflight.sh"
+        script.parent.mkdir(parents=True, exist_ok=True)
+        script.write_text("#!/bin/sh\necho script-ran-directly\n", encoding="utf-8")
+        script.chmod(0o755)
+
+        notes = skill.dir / "references" / "notes.md"
+        notes.parent.mkdir(parents=True, exist_ok=True)
+        notes.write_text("notes\n", encoding="utf-8")
+        notes.chmod(0o644)
+
+        CodexAdapter(output_root=output_root).emit_plugin(synthetic_plugin)
+
+        skill_root = output_root / ".codex" / "skills" / "demo__hello"
+        generated_script = skill_root / "scripts" / "preflight.sh"
+        generated_notes = skill_root / "references" / "notes.md"
+
+        assert stat.S_IMODE(generated_script.stat().st_mode) & stat.S_IXUSR
+        assert os.access(generated_script, os.X_OK)
+        assert not (stat.S_IMODE(generated_notes.stat().st_mode) & 0o111)
+
+        proc = subprocess.run(
+            [str(generated_script)],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        assert proc.stdout.strip() == "script-ran-directly"
+
+    @pytest.mark.parametrize("directory", [False, True])
+    def test_rejects_support_symlinks(
+        self, synthetic_plugin: PluginSource, output_root: Path, tmp_path: Path, directory: bool
+    ):
+        """A linked file cannot pull unrelated local data into a generated skill."""
+        outside = tmp_path / "outside.txt"
+        if directory:
+            outside.mkdir()
+            (outside / "private.txt").write_text("outside source boundary")
+        else:
+            outside.write_text("outside source boundary")
+        (synthetic_plugin.skills[0].dir / "linked.txt").symlink_to(
+            outside, target_is_directory=directory
+        )
+        with pytest.raises(ValueError, match="symlink"):
+            CodexAdapter(output_root=output_root).emit_plugin(synthetic_plugin)
+        assert not (output_root / ".codex" / "skills" / "demo__hello" / "linked.txt").exists()
 
     def test_emit_global_warns_when_agents_md_missing(
         self, synthetic_plugin: PluginSource, output_root: Path, tmp_path: Path
@@ -633,6 +739,24 @@ class TestCodexAdapter:
         # 'the bash tool' (lowercase) → left alone (refers to shell, not Claude's Bash).
         out2 = _rewrite_body_for_codex("Configure the bash tool in your Makefile.")
         assert "the bash tool" in out2
+
+    def test_toml_kv_escapes_control_chars_and_lone_cr(self):
+        """Basic and multiline TOML strings must remain parseable across control chars and lone CR."""
+        import tomllib
+
+        from tools.adapters.codex import _toml_kv
+
+        for value in [
+            "a\rb",
+            "a\bb\fc",
+            "a\x00b\x1fc\x7fd",
+            'line1\nline2\rlone\r\ncrlf\x00\x08\x0c\x7f """quoted"""',
+        ]:
+            parsed = tomllib.loads(_toml_kv("k", value))
+            if "\n" in value:
+                assert parsed["k"] == value.replace("\r\n", "\n") + "\n"
+            else:
+                assert parsed["k"] == value
 
 
 # ── Cursor ───────────────────────────────────────────────────────────────────
@@ -1332,6 +1456,37 @@ class TestAntigravityAdapter:
         parsed = tomllib.loads(toml_path.read_text())
         assert parsed["prompt"].count("{{args}}") == 1
         assert parsed["prompt"].rstrip().endswith("{{args}}")
+
+    def test_command_toml_escapes_newlines_and_control_chars(
+        self, tmp_path: Path, output_root: Path
+    ):
+        """Command TOML descriptions and prompts with newlines/control chars/lone CR remain valid TOML."""
+        import tomllib
+
+        from tools.tests.conftest import _make_command
+
+        plugin_dir = tmp_path / "demo"
+        plugin_dir.mkdir()
+        (plugin_dir / ".claude-plugin").mkdir()
+        (plugin_dir / ".claude-plugin" / "plugin.json").write_text('{"name": "demo"}')
+        cmd = _make_command(
+            plugin_dir,
+            "tricky",
+            'description: "Static"',
+            'Run with """quotes"""\rlone\x00\x08\x0c\x7f',
+        )
+        cmd.frontmatter["description"] = 'Line 1\nLine 2\r\b\f\x00\x1f\x7f "quoted"'
+        plugin = PluginSource(
+            name="demo", dir=plugin_dir, plugin_json={"name": "demo"}, commands=[cmd]
+        )
+        AntigravityAdapter(output_root=output_root).emit_plugin(plugin)
+
+        toml_path = (
+            output_root / ".antigravity" / "plugins" / "demo" / "commands" / "demo" / "tricky.toml"
+        )
+        parsed = tomllib.loads(toml_path.read_text())
+        assert parsed["description"] == cmd.frontmatter["description"]
+        assert 'Run with """quotes"""\rlone\x00\x08\x0c\x7f' in parsed["prompt"]
 
 
 # ── Copilot ──────────────────────────────────────────────────────────────────

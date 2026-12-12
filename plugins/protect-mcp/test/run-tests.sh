@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # run-tests.sh — exercise protect-mcp hooks against the fixtures in this directory.
 #
-# Requires: bash, node (>= 18), npx. Fetches protect-mcp and @veritasacta/verify@0.3.0
+# Requires: bash, node (>= 18), npx. Fetches protect-mcp and @veritasacta/verify@0.11.1
 # from the npm registry on first run, then caches them.
 #
 # Exit codes:
@@ -55,7 +55,7 @@ extract() { python3 -c "import json,sys; d=json.load(open(sys.argv[1])); print(d
 echo ""
 echo "=== Test 1: PreToolUse permit on Read ==="
 INPUT=fixtures/pretool-allow-read.json
-npx --yes protect-mcp@0.32.4 evaluate \
+npx --yes protect-mcp@0.32.5 evaluate \
     --policy fixtures/test-policy.cedar \
     --tool "$(extract "$INPUT" tool_name)" \
     --input "$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1]))["tool_input"]))' "$INPUT")" \
@@ -66,7 +66,7 @@ check_exit $? 0 "Read is permitted by test-policy.cedar"
 echo ""
 echo "=== Test 2: PreToolUse permit on Bash git ==="
 INPUT=fixtures/pretool-allow-bash-safe.json
-npx --yes protect-mcp@0.32.4 evaluate \
+npx --yes protect-mcp@0.32.5 evaluate \
     --policy fixtures/test-policy.cedar \
     --tool "$(extract "$INPUT" tool_name)" \
     --input "$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1]))["tool_input"]))' "$INPUT")" \
@@ -77,7 +77,7 @@ check_exit $? 0 "Bash 'git status' is permitted"
 echo ""
 echo "=== Test 3: PreToolUse forbid on Bash rm -rf ==="
 INPUT=fixtures/pretool-deny-bash-destructive.json
-npx --yes protect-mcp@0.32.4 evaluate \
+npx --yes protect-mcp@0.32.5 evaluate \
     --policy fixtures/test-policy.cedar \
     --tool "$(extract "$INPUT" tool_name)" \
     --input "$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1]))["tool_input"]))' "$INPUT")" \
@@ -88,7 +88,7 @@ check_exit $? 2 "Bash 'rm -rf /' is denied with exit 2"
 echo ""
 echo "=== Test 4: PreToolUse forbid on Write ==="
 INPUT=fixtures/pretool-deny-write.json
-npx --yes protect-mcp@0.32.4 evaluate \
+npx --yes protect-mcp@0.32.5 evaluate \
     --policy fixtures/test-policy.cedar \
     --tool "$(extract "$INPUT" tool_name)" \
     --input "$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1]))["tool_input"]))' "$INPUT")" \
@@ -99,20 +99,18 @@ check_exit $? 2 "Write is denied with exit 2"
 echo ""
 echo "=== Test 5: PostToolUse sign produces a receipt ==="
 # protect-mcp >= 0.7.0 has no keygen subcommand; init generates keys/gateway.json under --dir.
-npx --yes protect-mcp@0.32.4 init --dir "$WORKDIR" >/dev/null 2>&1
+npx --yes protect-mcp@0.32.5 init --dir "$WORKDIR" >/dev/null 2>&1
 KEY="$WORKDIR/keys/gateway.json"
 chmod 600 "$KEY"
 PUBKEY="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["publicKey"])' "$KEY" 2>/dev/null || true)"
 
 INPUT=fixtures/posttool-signing-input.json
 TOOL_NAME="$(extract "$INPUT" tool_name)"
-TOOL_INPUT_JSON="$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1]))["tool_input"]))' "$INPUT")"
-TOOL_OUTPUT_JSON="$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1]))["tool_output"]))' "$INPUT")"
 
-SIGN_ARGS=(--tool "$TOOL_NAME" --input "$TOOL_INPUT_JSON" --output "$TOOL_OUTPUT_JSON" --receipts "$RECEIPTS_DIR/")
+SIGN_ARGS=(--tool "$TOOL_NAME" --receipts "$RECEIPTS_DIR/")
 [ -f "$KEY" ] && SIGN_ARGS+=(--key "$KEY")
 
-npx --yes protect-mcp@0.7.4 sign "${SIGN_ARGS[@]}" >/dev/null 2>&1
+npx --yes protect-mcp@0.32.5 sign "${SIGN_ARGS[@]}" </dev/null >/dev/null 2>&1
 SIGN_RC=$?
 # protect-mcp >= 0.7.0 appends receipts to receipts.jsonl in the --receipts dir (one JSON per
 # line) rather than one file per receipt; extract the newest line as a
@@ -133,18 +131,45 @@ fi
 echo ""
 echo "=== Test 6: Receipt schema validation ==="
 if [ -n "$RECEIPT_FILE" ]; then
-    python3 - "$RECEIPT_FILE" expected/receipt-schema.json <<'PY'
-import json, sys
+    python3 - "$RECEIPT_FILE" expected/receipt-schema.json "$TOOL_NAME" <<'PY'
+import copy, json, re, sys
 r = json.load(open(sys.argv[1]))
 s = json.load(open(sys.argv[2]))
-missing = [f for f in s["required"] if f not in r]
-if missing:
-    print(f"missing required fields: {missing}"); sys.exit(1)
-if r.get("v") != 2:
-    print(f"wrong envelope version: {r.get('v')}"); sys.exit(1)
-if r.get("payload", {}).get("decision") not in ("allow","deny"):
-    print(f"invalid decision: {r.get('payload',{}).get('decision')}"); sys.exit(1)
-sys.exit(0)
+# Validate the constraints used by this fixture schema, including nested fields.
+def validate(value, schema, path="$"):
+    kind = schema.get("type")
+    if kind == "object":
+        assert isinstance(value, dict), f"{path}: expected object"
+        for key in schema.get("required", []):
+            assert key in value, f"{path}: missing {key}"
+        properties = schema.get("properties", {})
+        if schema.get("additionalProperties") is False:
+            assert not (value.keys() - properties.keys()), f"{path}: unexpected fields"
+        for key, child in properties.items():
+            if key in value:
+                validate(value[key], child, f"{path}.{key}")
+    elif kind == "string":
+        assert isinstance(value, str), f"{path}: expected string"
+        assert len(value) >= schema.get("minLength", 0), f"{path}: too short"
+        if "pattern" in schema:
+            assert re.fullmatch(schema["pattern"], value), f"{path}: invalid format"
+    if "const" in schema:
+        assert value == schema["const"], f"{path}: unexpected value"
+    if "enum" in schema:
+        assert value in schema["enum"], f"{path}: invalid value"
+validate(r, s)
+assert r["payload"]["tool_name"] == sys.argv[3], "receipt tool does not match requested tool"
+assert r["payload"]["issuer_id"] == r["signature"]["kid"]
+# Negative controls: Test 6 must enforce nested requirements and signature shape.
+for section, key in [("payload", "tool_name"), ("signature", "sig")]:
+    invalid = copy.deepcopy(r)
+    del invalid[section][key]
+    try:
+        validate(invalid, s)
+    except AssertionError:
+        continue
+    raise AssertionError(f"schema accepted missing {section}.{key}")
+
 PY
     check_exit $? 0 "Receipt conforms to expected schema"
 else
@@ -155,7 +180,7 @@ fi
 echo ""
 echo "=== Test 7: Offline verification with @veritasacta/verify ==="
 if [ -n "$RECEIPT_FILE" ]; then
-    npx --yes @veritasacta/verify@0.9.2 "$RECEIPT_FILE" --key "$PUBKEY" >/dev/null 2>&1
+    npx --yes @veritasacta/verify@0.11.1 "$RECEIPT_FILE" --key "$PUBKEY" >/dev/null 2>&1
     check_exit $? 0 "Valid receipt verifies with exit 0"
 else
     fail "No receipt available to verify"
@@ -173,7 +198,7 @@ r = json.load(open(sys.argv[1]))
 r["payload"]["decision"] = "deny" if r["payload"].get("decision") == "allow" else "allow"
 json.dump(r, open(sys.argv[2], "w"))
 ' "$RECEIPT_FILE" "$TAMPERED"
-    npx --yes @veritasacta/verify@0.9.2 "$TAMPERED" --key "$PUBKEY" >/dev/null 2>&1
+    npx --yes @veritasacta/verify@0.11.1 "$TAMPERED" --key "$PUBKEY" >/dev/null 2>&1
     check_exit $? 1 "Tampered receipt rejected with exit 1"
 else
     fail "No receipt available to tamper with"
@@ -203,7 +228,10 @@ echo ""
 echo "=== Test 11: hooks.json PostToolUse signs a receipt from a stdin payload ==="
 HOOK_RECEIPTS="$WORKDIR/hook-receipts/"
 CLAUDE_PLUGIN_ROOT="$PLUGIN_ROOT" PROTECT_MCP_RECEIPTS="$HOOK_RECEIPTS" PROTECT_MCP_KEY="$KEY" \
-    bash -c "$POST_CMD" < fixtures/posttool-signing-input.json >/dev/null 2>&1
+    bash -c "$POST_CMD" < fixtures/posttool-signing-input.json >"$WORKDIR/post.stdout" 2>"$WORKDIR/post.stderr"
+POST_RC=$?
+check_exit "$POST_RC" 0 "hooks.json PostToolUse exits successfully"
+if [ ! -s "$WORKDIR/post.stdout" ]; then pass "PostToolUse stdout is empty"; else fail "PostToolUse leaked CLI output"; fi
 if [ -s "$HOOK_RECEIPTS/receipts.jsonl" ] && grep -q '"Read"' "$HOOK_RECEIPTS/receipts.jsonl"; then
     pass "hooks.json PostToolUse wrote a receipt naming the Read tool"
 else
@@ -220,6 +248,32 @@ printf '#!/bin/sh\nexit 126\n' > "$FAKE_BIN/npx"; chmod +x "$FAKE_BIN/npx"
 PATH="$FAKE_BIN:$PATH" CLAUDE_PLUGIN_ROOT="$PLUGIN_ROOT" PROTECT_MCP_POLICY=fixtures/test-policy.cedar \
     bash -c "$PRE_CMD" < fixtures/pretool-allow-read.json >/dev/null 2>&1
 check_exit $? 2 "evaluator exit 126 is mapped to a blocking exit 2"
+
+# --- Tests 12b-12c: a named policy that is missing denies; the default allows --
+echo ""
+echo "=== Test 12b: PROTECT_MCP_POLICY naming a missing file blocks ==="
+CLAUDE_PLUGIN_ROOT="$PLUGIN_ROOT" PROTECT_MCP_POLICY="$WORKDIR/no-such-policy.cedar" \
+    bash -c "$PRE_CMD" < fixtures/pretool-allow-read.json >/dev/null 2>&1
+check_exit $? 2 "a missing PROTECT_MCP_POLICY file is a blocking exit 2"
+
+echo ""
+echo "=== Test 12c: no PROTECT_MCP_POLICY and no ./protect.cedar allows with a warning ==="
+(cd "$WORKDIR" && env -u PROTECT_MCP_POLICY CLAUDE_PLUGIN_ROOT="$PLUGIN_ROOT" \
+    bash -c "$PRE_CMD" < "$OLDPWD/fixtures/pretool-allow-read.json" >/dev/null 2>"$WORKDIR/default.stderr")
+check_exit $? 0 "the unset default with no policy file allows"
+if grep -q "every tool call is allowed" "$WORKDIR/default.stderr"; then pass "the unset default warns on stderr"; else fail "the unset default did not warn"; fi
+
+# --- Test 13: released-package migration and signer failure regressions -------
+echo ""
+echo "=== Test 13: signed-hook migration and failure regressions ==="
+node "$SCRIPT_DIR/hook-migration.mjs"
+check_exit $? 0 "signed-hook migration regression suite"
+
+# --- Test 14: reverse readback bounds and filesystem failures -----------------
+echo ""
+echo "=== Test 14: bounded reverse receipt confirmation ==="
+node "$SCRIPT_DIR/hook-readback.mjs"
+check_exit $? 0 "reverse readback regression suite"
 
 # --- Summary ----------------------------------------------------------------
 echo ""

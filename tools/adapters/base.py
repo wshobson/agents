@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -333,6 +334,38 @@ def yaml_scalar(value: object) -> str:
     return s
 
 
+# TOML 1.0 forbids bare control chars U+0000..U+0008, U+000B, U+000C,
+# U+000E..U+001F, and U+007F inside basic/multiline basic strings (only U+0009
+# tab is allowed unescaped, plus LF / CRLF in multiline strings).
+_TOML_EXTRA_CTRL_RE = re.compile(r"[\x00-\x07\x0b\x0e-\x1f\x7f]")
+_TOML_LONE_CR_RE = re.compile(r"\r(?!\n)")
+
+
+def escape_toml_basic(s: str) -> str:
+    """Escape a string for a TOML 1.0 single-line basic string (`\"...\"`)."""
+    escaped = (
+        s.replace("\\", "\\\\")
+        .replace('"', '\\"')
+        .replace("\b", "\\b")
+        .replace("\f", "\\f")
+        .replace("\n", "\\n")
+        .replace("\r", "\\r")
+    )
+    return _TOML_EXTRA_CTRL_RE.sub(lambda m: f"\\u{ord(m.group(0)):04x}", escaped)
+
+
+def escape_toml_multiline(s: str) -> str:
+    """Escape a string for a TOML 1.0 multi-line basic string (`\"\"\"...\"\"\"`)."""
+    escaped = (
+        s.replace("\\", "\\\\")
+        .replace('"""', '\\"\\"\\"')
+        .replace("\b", "\\b")
+        .replace("\f", "\\f")
+    )
+    escaped = _TOML_LONE_CR_RE.sub(r"\\r", escaped)
+    return _TOML_EXTRA_CTRL_RE.sub(lambda m: f"\\u{ord(m.group(0)):04x}", escaped)
+
+
 # ── Source-of-truth dataclasses ───────────────────────────────────────────────
 
 
@@ -563,11 +596,14 @@ class HarnessAdapter(ABC):
         return target
 
     def mirror_file(self, src: Path, rel_path: str | Path) -> Path:
-        """Copy `src` to `self.output_root / rel_path`, preserving binary content.
+        """Copy `src` to `self.output_root / rel_path`, preserving binary content and permissions.
 
-        Use this for `references/` assets (PDFs, images, etc.) that may not be UTF-8 text.
+        Use this for skill support files and `references/` assets (scripts, PDFs,
+        images, etc.) that may be executable or non-UTF-8 text.
         """
-        return self.write_bytes(rel_path, src.read_bytes())
+        target = self.write_bytes(rel_path, src.read_bytes())
+        shutil.copymode(src, target)
+        return target
 
     def strip_claude_tool_refs(self, body: str, tool_case: str = "lower") -> str:
         """Rewrite Claude Code tool names embedded in prose into harness-neutral verbs.
