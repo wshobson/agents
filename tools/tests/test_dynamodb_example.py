@@ -1,43 +1,44 @@
 """Run the documented DynamoDB example against a loopback DynamoDB Local server."""
 
-import argparse
 import concurrent.futures
-import json
 import re
-import sys
+import socket
 import threading
 import unittest
 import uuid
 from pathlib import Path
 from unittest.mock import patch
-from urllib.parse import urlparse
 
-import boto3
-import botocore
-from botocore.exceptions import ClientError
-from botocore.stub import Stubber
+import pytest
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("details", type=Path)
-    parser.add_argument("--endpoint", default="http://127.0.0.1:8472")
-    args = parser.parse_args()
-    if urlparse(args.endpoint).hostname not in {"127.0.0.1", "localhost", "::1"}:
-        parser.error("Only a loopback endpoint is allowed; this check must not use AWS.")
+def test_dynamodb_example():
+    boto3 = pytest.importorskip("boto3")
+    ClientError = pytest.importorskip("botocore.exceptions").ClientError
+    Stubber = pytest.importorskip("botocore.stub").Stubber
 
-    text = args.details.read_text()
+    try:
+        with socket.create_connection(("127.0.0.1", 8472), timeout=1):
+            pass
+    except ConnectionRefusedError:
+        pytest.skip("DynamoDB Local is not running on port 8472")
+
+    details = (
+        Path(__file__).resolve().parents[2]
+        / "plugins/backend-development/skills/event-store-design/references/details.md"
+    )
+    text = details.read_text()
     match = re.search(
         r"### Template 4: DynamoDB Event Store\b.*?```python\n(.*?)\n```",
         text,
         re.DOTALL,
     )
     if match is None:
-        parser.error("Could not find the documented DynamoDB Python block.")
+        pytest.fail("Could not find the documented DynamoDB Python block.")
 
     original_resource, original_client = boto3.resource, boto3.client
     local_options = {
-        "endpoint_url": args.endpoint,
+        "endpoint_url": "http://127.0.0.1:8472",
         "region_name": "us-east-1",
         "aws_access_key_id": "localTestKey",
         "aws_secret_access_key": "localTestSecret",
@@ -53,7 +54,7 @@ def main():
 
     namespace = {}
     with patch("boto3.resource", resource), patch("boto3.client", client):
-        exec(compile(match.group(1), str(args.details), "exec"), namespace)
+        exec(compile(match.group(1), str(details), "exec"), namespace)
         example = namespace["DynamoEventStore"]
 
         class DynamoExampleChecks(unittest.TestCase):
@@ -226,26 +227,11 @@ def main():
                                 original, self.store.client.exceptions.TransactionCanceledException
                             )
                             self.assertEqual(
-                                original.response.get("CancellationReasons", []), reasons or []
+                                getattr(original, "response", {}).get("CancellationReasons", []),
+                                reasons or [],
                             )
                             transaction.assert_no_pending_responses()
 
-        print(
-            json.dumps(
-                {
-                    "python": sys.version.split()[0],
-                    "boto3": boto3.__version__,
-                    "botocore": botocore.__version__,
-                    "endpoint": args.endpoint,
-                    "source": str(args.details),
-                }
-            ),
-            flush=True,
-        )
         suite = unittest.defaultTestLoader.loadTestsFromTestCase(DynamoExampleChecks)
         result = unittest.TextTestRunner(verbosity=2).run(suite)
-        return 0 if result.wasSuccessful() else 1
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())
+        assert result.wasSuccessful()
