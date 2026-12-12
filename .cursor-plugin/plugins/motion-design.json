@@ -1,0 +1,12 @@
+{
+  "name": "motion-design",
+  "displayName": "Motion Design",
+  "version": "0.1.1",
+  "description": "Plan video shots on a locked shot sheet and verify the finished render against it with a contact-sheet check before delivery.",
+  "author": {
+    "name": "Oluwatoba Daniel",
+    "email": ""
+  },
+  "homepage": "https://github.com/wshobson/agents/tree/main/plugins/motion-design",
+  "license": "MIT"
+}
