@@ -139,6 +139,17 @@ Skills provide domain guidance that coding agents can load when relevant. Each s
 | **python-testing-patterns**         | Implement comprehensive testing with pytest, fixtures, and mocking                    |
 | **python-packaging**                | Create distributable Python packages with proper structure and PyPI publishing        |
 | **python-performance-optimization** | Profile and optimize Python code using cProfile and performance best practices        |
+| **python-anti-patterns** | Spot common Python mistakes and choose simpler alternatives |
+| **python-background-jobs** | Run work in queues and background workers |
+| **python-code-style** | Apply naming, formatting, and documentation conventions |
+| **python-configuration** | Load and validate settings from the environment |
+| **python-design-patterns** | Choose how to organize and compose Python code |
+| **python-error-handling** | Validate inputs and handle partial failures |
+| **python-observability** | Add structured logs, metrics, and traces |
+| **python-project-structure** | Organize packages, imports, and public APIs |
+| **python-resilience** | Set timeouts and retry transient failures |
+| **python-resource-management** | Close files and connections with context managers |
+| **python-type-safety** | Use type hints, generics, and protocols |
 | **uv-package-manager**              | Master the uv package manager for fast dependency management and virtual environments |
 
 ### JavaScript/TypeScript (4 skills)
@@ -156,10 +167,11 @@ Skills provide domain guidance that coding agents can load when relevant. Each s
 | --------------------- | ------------------------------------------------------------------------------- |
 | **fastapi-templates** | Create production-ready FastAPI projects with async patterns and error handling |
 
-### Machine Learning Operations (1 skill)
+### Machine Learning Operations (2 skills)
 
 | Skill                    | Description                                                               |
 | ------------------------ | ------------------------------------------------------------------------- |
+| **recsys-pipeline-architect** | Design recommendation pipelines from candidate retrieval through ranking |
 | **ml-pipeline-workflow** | Build end-to-end MLOps pipelines from data preparation through deployment |
 
 ### Security Scanning (5 skills)
@@ -415,6 +427,50 @@ Skills provide domain guidance that coding agents can load when relevant. Each s
 | **spark-environment-setup**  | Set up ML training/inference environments on NVIDIA DGX Spark (GB10, aarch64, CUDA 13)  |
 | **spark-training-gotchas**   | Preflight and diagnose the ten known failure modes for ML training on DGX Spark         |
 | **spark-memory-thermal-ops** | Manage unified memory and thermals during long-running ML jobs on GB10                  |
+
+### Brand Landingpage (1 skill)
+
+| Skill | Description |
+| --- | --- |
+| **brand-landingpage** | Turn a brand interview into a landing page |
+
+### File Conversion (1 skill)
+
+| Skill | Description |
+| --- | --- |
+| **file-conversion** | Convert local images, audio, video, documents, and data files |
+
+### Hermes Tweet (1 skill)
+
+| Skill | Description |
+| --- | --- |
+| **hermes-tweet** | Research public posts on X and request approval for private actions or changes |
+
+### Review Agent Governance (1 skill)
+
+| Skill | Description |
+| --- | --- |
+| **review-agent-setup** | Set up review policies and approval hooks |
+
+### Ship Mate (1 skill)
+
+| Skill | Description |
+| --- | --- |
+| **scan** | Inspect a repository to create project-doc.md and AGENTS.md |
+
+### Signed Audit Trails (1 skill)
+
+| Skill | Description |
+| --- | --- |
+| **signed-audit-trails-recipe** | Set up signed records of tool calls |
+
+### Skill Forge Essentials (3 skills)
+
+| Skill | Description |
+| --- | --- |
+| **ai-debt-detector** | Find missing cleanup and error handling in generated code |
+| **session-guard** | Keep track of instructions and decisions across long sessions |
+| **visual-edit-precision** | Use screenshots and annotations to target UI changes |
 
 ## How Skills Work
 
