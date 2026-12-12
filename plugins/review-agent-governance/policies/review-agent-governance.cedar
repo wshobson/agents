@@ -4,7 +4,7 @@
 // explicit human approval signal. A human opens a short approval window by
 // typing the /approve-review slash command shipped with this plugin, whose
 // hook writes a flag outside the project (#873). When the flag is present,
-// the PreToolUse hook short-circuits to permit; when it is absent, this
+// the PreToolUse hook skips these rules; when it is absent, this
 // policy evaluates.
 //
 // Every tool call that runs, approved or not, gets an Ed25519 receipt from

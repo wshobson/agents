@@ -85,8 +85,9 @@ against the API, or a Bash redirect into `.github/workflows/`) can still get
 through. They can also over-match, for example `echo gh pr merge`; open an
 approval window for those. Other limits:
 
-- When no approval window is open, a `REVIEW_GOVERNANCE_POLICY` that names a
-  file that does not exist denies every tool call. With the variable unset
+- A `REVIEW_GOVERNANCE_POLICY` that names a file that does not exist denies
+  every tool call, even while an approval window is open: the window waives
+  the review rules, not this check. With the variable unset
   and no `./review-governance.cedar`, every tool call is allowed and the hook
   prints a warning.
 - A bare `git push` is allowed. The evaluator sees only the command string,

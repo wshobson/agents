@@ -21,7 +21,9 @@ comments, merges, CI edits), or close it.
 
 You do not open the window. When the user types this command, Claude Code
 runs the plugin's `UserPromptExpansion` hook (`hooks/approve.sh`) before
-this prompt reaches you. The hook:
+this prompt reaches you. The hook acts only on this plugin's own command
+(`review-agent-governance:approve-review` with source `plugin`), not on a
+command of the same name from another plugin, the project, or the user. It:
 
 1. Writes an approval flag for this project outside the project directory,
    under `${XDG_STATE_HOME:-~/.local/state}/review-agent-governance-approvals/`

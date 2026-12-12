@@ -17,23 +17,26 @@ if [ $# -gt 0 ]; then
   action="$1"; shift
   reason="$*"
 else
-  # First line: command_name. Second line: command_args on one line.
+  # First line: "ok" when the event is this plugin's own /approve-review
+  # command. Second line: command_args on one line.
   fields=$(node -e '
 let s = "";
 process.stdin.on("data", d => { s += d; }).on("end", () => {
   let j = {};
   try { j = JSON.parse(s); } catch {}
-  const name = typeof j.command_name === "string" ? j.command_name : "";
+  // Another plugin, a project or user command, or an MCP prompt can also be
+  // named approve-review, so require the source and the full plugin name.
+  const ours = j.expansion_type === "slash_command" &&
+    j.command_source === "plugin" &&
+    j.command_name === "review-agent-governance:approve-review";
   const args = typeof j.command_args === "string" ? j.command_args : "";
-  process.stdout.write(name + "\n" + args.replace(/[\r\n]+/g, " ").trim() + "\n");
+  process.stdout.write((ours ? "ok" : "") + "\n" + args.replace(/[\r\n]+/g, " ").trim() + "\n");
 });
 ')
-  name=$(printf '%s\n' "$fields" | sed -n '1p')
+  ours=$(printf '%s\n' "$fields" | sed -n '1p')
   args=$(printf '%s\n' "$fields" | sed -n '2p')
-  case "$name" in
-    approve-review|*:approve-review) ;;
-    *) exit 0 ;;  # Some other command expanded; nothing to do.
-  esac
+  # Some other command expanded; nothing to do.
+  [ "$ours" = "ok" ] || exit 0
   case "$args" in
     close|--close) action=close; reason="" ;;
     *) action=open; reason="$args" ;;

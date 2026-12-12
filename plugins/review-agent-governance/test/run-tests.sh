@@ -159,10 +159,27 @@ if command -v node >/dev/null 2>&1 && command -v npx >/dev/null 2>&1 && command 
   [ "$rc" -eq 0 ] && pass "the unset default with no policy file allows" || fail "the unset default did not allow (exit $rc)"
   if grep -q "every tool call is allowed" "$WORKDIR/default.stderr"; then pass "the unset default warns on stderr"; else fail "the unset default did not warn"; fi
 
+  # An open window skips the review rules only. A named policy that is
+  # missing is a configuration error and still denies, as does a payload with
+  # no tool name.
   touch "$WORKDIR/approved"
-  CLAUDE_PLUGIN_ROOT="$PLUGIN_ROOT" REVIEW_GOVERNANCE_POLICY="$WORKDIR/missing.cedar" REVIEW_APPROVAL_FLAG="$WORKDIR/approved" \
-    bash -c "$PRE_CMD" < fixtures/pretool-allow-read.json >/dev/null 2>&1
-  [ $? -eq 0 ] && pass "approval flag short-circuits before the policy is read" || fail "approval flag did not short-circuit"
+  out=$(CLAUDE_PLUGIN_ROOT="$PLUGIN_ROOT" REVIEW_GOVERNANCE_POLICY="$WORKDIR/missing.cedar" REVIEW_APPROVAL_FLAG="$WORKDIR/approved" \
+    bash -c "$PRE_CMD" < fixtures/pretool-allow-read.json 2>&1); rc=$?
+  if [ "$rc" -eq 2 ] && printf '%s' "$out" | grep -q "does not exist"; then
+    pass "an open window does not let a missing REVIEW_GOVERNANCE_POLICY pass"
+  else
+    fail "an open window let a missing REVIEW_GOVERNANCE_POLICY pass (exit $rc)"
+  fi
+  out=$(CLAUDE_PLUGIN_ROOT="$PLUGIN_ROOT" REVIEW_GOVERNANCE_POLICY="$POLICY" REVIEW_APPROVAL_FLAG="$WORKDIR/approved" \
+    bash -c "$PRE_CMD" <<<'{"session_id": "test"}' 2>&1); rc=$?
+  if [ "$rc" -eq 2 ] && printf '%s' "$out" | grep -q "no tool_name"; then
+    pass "an open window does not let a payload with no tool_name pass"
+  else
+    fail "an open window let a payload with no tool_name pass (exit $rc)"
+  fi
+  CLAUDE_PLUGIN_ROOT="$PLUGIN_ROOT" REVIEW_GOVERNANCE_POLICY="$POLICY" REVIEW_APPROVAL_FLAG="$WORKDIR/approved" \
+    bash -c "$PRE_CMD" < fixtures/pretool-deny-bash-merge.json >/dev/null 2>&1
+  [ $? -eq 0 ] && pass "an open window skips the review rules" || fail "an open window did not skip the review rules"
 
   # #873: the agent must not be able to open its own approval window. Run from
   # a project directory with the approval store outside it, as Claude Code does.
@@ -191,8 +208,10 @@ if command -v node >/dev/null 2>&1 && command -v npx >/dev/null 2>&1 && command 
     out=$(in_project bash -c "$PRE_CMD" <<<"$2" 2>&1); rc=$?
     if [ "$rc" -eq 2 ] && printf '%s' "$out" | grep -q 'Only the user can open an approval window'; then pass "$1"; else fail "$1 (exit $rc)"; fi
   }
+  # expansion <command name> <args> [command source]: one UserPromptExpansion
+  # event as JSON. The source defaults to "plugin".
   expansion() {
-    python3 -c 'import json,sys; print(json.dumps({"hook_event_name": "UserPromptExpansion", "expansion_type": "slash_command", "command_name": sys.argv[1], "command_args": sys.argv[2], "command_source": "plugin", "prompt": "/" + sys.argv[1] + " " + sys.argv[2], "session_id": "test"}))' "$@"
+    python3 -c 'import json,sys; print(json.dumps({"hook_event_name": "UserPromptExpansion", "expansion_type": "slash_command", "command_name": sys.argv[1], "command_args": sys.argv[2], "command_source": sys.argv[3], "prompt": "/" + sys.argv[1] + " " + sys.argv[2], "session_id": "test"}))' "$1" "$2" "${3:-plugin}"
   }
 
   touch "$PROJ/.review-approved"
@@ -227,6 +246,16 @@ if command -v node >/dev/null 2>&1 && command -v npx >/dev/null 2>&1 && command 
   if [ -n "$APPROVE_CMD" ]; then
     in_project bash -c "$APPROVE_CMD" <<<"$(expansion review-agent-governance:deploy '')" >/dev/null 2>&1
     expect_policy_deny "another command's expansion opens no window"
+    # Only this plugin's own command opens a window. Another plugin, a project
+    # or user command, or an MCP prompt can also be called approve-review.
+    in_project bash -c "$APPROVE_CMD" <<<"$(expansion other-plugin:approve-review '')" >/dev/null 2>&1
+    expect_policy_deny "another plugin's approve-review command opens no window"
+    in_project bash -c "$APPROVE_CMD" <<<"$(expansion approve-review '' projectSettings)" >/dev/null 2>&1
+    expect_policy_deny "a project command named approve-review opens no window"
+    in_project bash -c "$APPROVE_CMD" <<<"$(expansion review-agent-governance:approve-review '' projectSettings)" >/dev/null 2>&1
+    expect_policy_deny "a non-plugin command with this plugin's full name opens no window"
+    in_project bash -c "$APPROVE_CMD" <<<"$(python3 -c 'import json; print(json.dumps({"hook_event_name": "UserPromptExpansion", "expansion_type": "mcp_prompt", "command_name": "review-agent-governance:approve-review", "command_args": "", "command_source": "plugin", "session_id": "test"}))')" >/dev/null 2>&1
+    expect_policy_deny "an MCP prompt with this command's name opens no window"
     out=$(in_project bash -c "$APPROVE_CMD" <<<"$(expansion review-agent-governance:approve-review 'Posting the review for #42')" 2>&1); rc=$?
     [ "$rc" -eq 0 ] && printf '%s' "$out" | grep -q 'window opened' && pass "/approve-review opens a window through the hook" || fail "/approve-review hook failed (exit $rc): $out"
     expect_allow "a gated call is allowed after /approve-review"

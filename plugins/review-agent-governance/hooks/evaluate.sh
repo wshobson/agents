@@ -56,6 +56,24 @@ if [ "$tool" = "Bash" ]; then
   esac
 fi
 
+if [ -n "$PROJECT_DIR" ] && [ -f "$PROJECT_DIR/.review-approved" ]; then
+  echo "review-agent-governance: ignoring $PROJECT_DIR/.review-approved; since 0.3.0 the flag lives outside the project. Open a window with /approve-review and delete the old file." >&2
+fi
+
+# These checks hold whether or not an approval window is open: the window
+# waives the review rules, not the configuration and payload checks.
+POLICY="${REVIEW_GOVERNANCE_POLICY:-./review-governance.cedar}"
+# A policy that was named and is missing denies: a typo in
+# REVIEW_GOVERNANCE_POLICY must not turn the gate off.
+if [ ! -f "$POLICY" ] && [ -n "${REVIEW_GOVERNANCE_POLICY:-}" ]; then
+  echo "review-agent-governance: REVIEW_GOVERNANCE_POLICY is $POLICY, which does not exist; denying (fail-closed)." >&2
+  exit 2
+fi
+if [ -z "$tool" ]; then
+  echo "review-agent-governance: hook payload had no tool_name, denying (fail-closed)." >&2
+  exit 2
+fi
+
 # A human approval flag opens the review window and skips the policy check.
 # A flag inside the project does not count: the agent can write there.
 FLAG=$(review_approval_flag "$PROJECT_DIR")
@@ -66,26 +84,11 @@ if [ -n "$FLAG" ] && [ -f "$FLAG" ]; then
     exit 0
   fi
 fi
-if [ -n "$PROJECT_DIR" ] && [ -f "$PROJECT_DIR/.review-approved" ]; then
-  echo "review-agent-governance: ignoring $PROJECT_DIR/.review-approved; since 0.3.0 the flag lives outside the project. Open a window with /approve-review and delete the old file." >&2
-fi
 
-POLICY="${REVIEW_GOVERNANCE_POLICY:-./review-governance.cedar}"
+# Only the unset default may be missing; it allows, with a warning.
 if [ ! -f "$POLICY" ]; then
-  # A policy that was named and is missing denies: a typo in
-  # REVIEW_GOVERNANCE_POLICY must not turn the gate off. Only the unset default
-  # allows, with a warning.
-  if [ -n "${REVIEW_GOVERNANCE_POLICY:-}" ]; then
-    echo "review-agent-governance: REVIEW_GOVERNANCE_POLICY is $POLICY, which does not exist; denying (fail-closed)." >&2
-    exit 2
-  fi
   echo "review-agent-governance: no policy file at $POLICY, so every tool call is allowed. Create it or set REVIEW_GOVERNANCE_POLICY to enforce." >&2
   exit 0
-fi
-
-if [ -z "$tool" ]; then
-  echo "review-agent-governance: hook payload had no tool_name, denying (fail-closed)." >&2
-  exit 2
 fi
 
 npx protect-mcp@0.32.5 evaluate --policy "$POLICY" --tool "$tool" --input "$input"
