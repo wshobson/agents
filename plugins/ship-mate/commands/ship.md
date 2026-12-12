@@ -152,8 +152,8 @@ Invoke the `review` skill.
 
 ### `qa`
 Delegate to Ship Mate’s QA tester. Use the registered agent name for this tool:
-`ship-mate__qa-tester` on Codex, OpenCode, Copilot and Pi, `ship-mate:qa-tester`
-on Claude Code, or `qa-tester` on Antigravity and Cursor.
+`ship-mate__qa-tester` on Codex, OpenCode and Copilot, `ship-mate:qa-tester`
+on Claude Code, or `qa-tester` on Antigravity, Cursor and Pi.
 
 **After QA:**
 - If `flags.qa_bugs_pending == true`:
