@@ -284,13 +284,17 @@ with orders as (
 
     {% if is_incremental() %}
     -- >= re-reads rows that share the watermark; the merge on unique_key dedups them.
-    -- Also re-read orders whose crosswalk mapping changed since the last run, so
-    -- their customer_key follows the new mapping. Removed mappings are not seen
-    -- here: schedule a periodic --full-refresh for those.
+    -- Also re-read every order whose stored Stripe id differs from the current
+    -- crosswalk: this catches new, changed and removed mappings whatever their
+    -- timestamps, so customer_key always follows the current mapping.
+    -- (`is distinct from` is null-safe; on adapters without it, compare with coalesce.)
     where updated_at >= (select max(updated_at) from {{ this }})
-       or customer_id in (
-           select shopify_customer_id from {{ ref('int_customer_xref') }}
-           where mapping_updated_at >= (select max(_loaded_at) from {{ this }})
+       or order_id in (
+           select fct.order_id
+           from {{ this }} as fct
+           left join {{ ref('int_customer_xref') }} as xref
+               on fct.shopify_customer_id = xref.shopify_customer_id
+           where fct.stripe_customer_id is distinct from xref.stripe_customer_id
        )
     {% endif %}
 ),
@@ -310,6 +314,8 @@ final as (
         orders.order_id,
         customers.customer_key,
         orders.customer_id as shopify_customer_id,
+        customer_xref.stripe_customer_id,  -- mapping used; compared on the next run
+                                           -- (adding it to an existing table needs one --full-refresh)
 
         -- dimensions
         orders.order_status,
