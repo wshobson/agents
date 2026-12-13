@@ -158,6 +158,8 @@ df = ingester.validate_and_clean(df, schema)
 # Data quality checks
 dq = DataQualityFramework()
 result = dq.validate_dataframe(df, suite_name='orders_suite', data_asset_name='orders')
+# Save records rejected by schema validation first, so a failed run still keeps them
+ingester.save_dead_letter_queue('s3://lake/dlq/orders')
 if not result.success:  # fail fast: never write data that failed its checks
     raise ValueError(f"Data quality checks failed for orders: {result}")
 
@@ -171,11 +173,9 @@ delta_mgr.create_or_update_table(
     merge_keys=['id']
 )
 
-# Save failed records
-ingester.save_dead_letter_queue('s3://lake/dlq/orders')
-
-# Advance the watermark only after the write succeeded
-save_watermark('orders', df['updated_at'].max())
+# Advance the watermark only after the write succeeded; an empty batch keeps the old one
+if not df.empty:
+    save_watermark('orders', df['updated_at'].max())
 ```
 
 ## Output Deliverables

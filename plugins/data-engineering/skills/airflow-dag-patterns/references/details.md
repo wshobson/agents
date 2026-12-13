@@ -21,17 +21,18 @@ def taskflow_etl():
 
     # Context keys named as parameters (ds, data_interval_end) are injected by Airflow;
     # Jinja is not rendered inside @task code. XCom carries staging paths, not data.
+    # Staging paths include run_id: Airflow 3 runs can share a logical date.
     # In Airflow 3 a manual/API run can have logical_date=None; then ds and the data
     # interval are absent, so fail fast instead of writing "None" paths.
     @task()
-    def extract(source: str, ds=None) -> str:
+    def extract(source: str, ds=None, run_id=None) -> str:
         """Extract data from source to a staging path"""
         import pandas as pd
 
         if ds is None:
             raise ValueError('This task needs a logical date; trigger with one')
         df = pd.read_csv(f's3://bucket/{source}/{ds}.csv')
-        path = f's3://bucket/staging/{source}/{ds}/extracted.parquet'
+        path = f's3://bucket/staging/{source}/{ds}/{run_id}/extracted.parquet'
         df.to_parquet(path)
         return path
 
@@ -196,7 +197,7 @@ branching_pipeline()
 
 ```python
 # dags/sensor_patterns.py
-from datetime import datetime
+from datetime import datetime, timedelta
 from airflow.sdk import DAG, PokeReturnValue, task
 from airflow.providers.amazon.aws.sensors.s3 import S3KeySensor
 from airflow.providers.standard.sensors.external_task import ExternalTaskSensor
@@ -228,6 +229,9 @@ with DAG(
         external_dag_id='upstream_etl',
         external_task_id='final_task',
         timeout=60 * 60 * 3,
+        # Some standard-provider releases enforce only execution_timeout while
+        # deferred, so set both to keep the 3-hour deadline
+        execution_timeout=timedelta(hours=3),
         deferrable=True,
     )
 
@@ -237,7 +241,10 @@ with DAG(
         """Custom sensor for API availability"""
         import requests
 
-        response = requests.get('https://api.example.com/health', timeout=10)
+        try:
+            response = requests.get('https://api.example.com/health', timeout=10)
+        except requests.RequestException:
+            return PokeReturnValue(is_done=False)  # retry at the next poke
         is_done = response.status_code == 200
 
         return PokeReturnValue(is_done=is_done, xcom_value=response.json() if is_done else None)

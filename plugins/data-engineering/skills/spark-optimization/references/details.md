@@ -251,7 +251,7 @@ spark.sql("""
 # Hive-style partitioning. ALTER TABLE ... CLUSTER BY on an existing table needs
 # Delta 3.3+ and an unpartitioned table (before 3.3: CREATE TABLE ... CLUSTER BY)
 spark.sql("ALTER TABLE orders CLUSTER BY (customer_id, date)")
-spark.sql("OPTIMIZE orders")
+spark.sql("OPTIMIZE orders FULL")  # once after enabling: reclusters existing data (Delta 3.3+); plain OPTIMIZE afterwards
 # Iceberg equivalent: ALTER TABLE ... WRITE ORDERED BY customer_id, date
 # (plus rewrite_data_files with a sort/zorder strategy for existing files)
 

@@ -40,8 +40,10 @@ def build_orders_suite(context) -> gx.ExpectationSuite:
         strict_min=True,  # amount > 0
     ))
 
-    # Date validity: keep timestamps UTC-aware, matching the UTC freshness bounds below
-    suite.add_expectation(gxe.ExpectColumnValuesToBeOfType(column="created_at", type_="datetime64[ns, UTC]"))
+    # Date validity. type_ is backend-specific: the SQL type name the warehouse driver
+    # reports (e.g. "TIMESTAMP") for SQL assets, a dtype such as "datetime64[ns, UTC]"
+    # for pandas. Keep timestamps UTC to match the UTC freshness bounds below.
+    suite.add_expectation(gxe.ExpectColumnValuesToBeOfType(column="created_at", type_="TIMESTAMP"))
 
     # Freshness - data should be recent; suite parameters, values passed at run time
     suite.add_expectation(gxe.ExpectColumnMaxToBeBetween(
@@ -68,7 +70,7 @@ def build_orders_suite(context) -> gx.ExpectationSuite:
 ### Pattern 2: Great Expectations Checkpoint
 
 ```python
-# checkpoints/orders_checkpoint.py (GX 1.x; the checkpoint stores validation results itself)
+# checkpoints/orders_checkpoint.py (GX 1.3.2+ for add_or_update; the checkpoint stores validation results itself)
 from datetime import datetime, timedelta, timezone
 import great_expectations as gx
 from great_expectations.checkpoint import SlackNotificationAction, UpdateDataDocsAction
@@ -188,7 +190,7 @@ models:
           # Regex test, portable across adapters (a raw `~` only works on Postgres)
           - dbt_expectations.expect_column_values_to_match_regex:
               arguments:
-                regex: "^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$"
+                regex: "^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+[.][A-Za-z]{2,}$"  # [.] avoids escape rules that differ by adapter
 ```
 
 ```yaml
@@ -322,7 +324,7 @@ schema:
         description: Order total in USD
 
       - name: created_at
-        logicalType: date
+        logicalType: timestamp
         physicalType: timestamp
         description: Order creation timestamp
         required: true
@@ -350,7 +352,7 @@ slaProperties:
 from dataclasses import dataclass
 from typing import List, Dict, Any
 import great_expectations as gx
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 @dataclass
 class QualityResult:
@@ -403,13 +405,15 @@ class DataQualityPipeline:
             timestamp=datetime.now()
         )
 
-    def run_all(self, tables: Dict[str, str]) -> Dict[str, QualityResult]:
-        """Run validation for all tables"""
+    def run_all(self, tables: Dict[str, str],
+                parameters: Dict[str, Dict[str, Any]] | None = None) -> Dict[str, QualityResult]:
+        """Run validation for all tables; parameters holds suite parameter values per table"""
         results = {}
+        parameters = parameters or {}
 
         for table, suite in tables.items():
             print(f"Validating {table}...")
-            results[table] = self.validate_table(table, suite)
+            results[table] = self.validate_table(table, suite, parameters.get(table))
 
         return results
 
@@ -448,7 +452,16 @@ tables_to_validate = {
     "products": "products_suite",
 }
 
-results = pipeline.run_all(tables_to_validate)
+now = datetime.now(timezone.utc)
+suite_parameters = {
+    "orders": {  # orders_suite uses $PARAMETER values (Pattern 1)
+        "freshness_min": now - timedelta(days=1), "freshness_max": now,
+        "min_rows": 1000, "max_rows": 10_000_000,
+        "amount_mean_min": 50, "amount_mean_max": 500,
+    },
+}
+
+results = pipeline.run_all(tables_to_validate, suite_parameters)
 report = pipeline.generate_report(results)
 
 # Fail pipeline if any table failed

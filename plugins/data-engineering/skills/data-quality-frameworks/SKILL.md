@@ -57,9 +57,12 @@ pip install great_expectations  # GX 1.x
 ```python
 import great_expectations as gx
 import great_expectations.expectations as gxe
+import pandas as pd
+
+orders_df = pd.DataFrame({"order_id": [1, 2, 3]})
 
 # Create context (ephemeral when no GX project exists). With a file-backed
-# context, the add() calls below raise on rerun: use add_or_update() or get()
+# context, the add() calls below raise on rerun: use add_or_update() (GX 1.3.2+) or get()
 context = gx.get_context()
 
 # Data source -> asset -> batch definition (add_spark for Spark DataFrames)

@@ -78,10 +78,12 @@ models/
 │   │   └── stg_stripe__payments.sql
 │   └── shopify/
 │       ├── _shopify__sources.yml
+│       ├── stg_shopify__customers.sql
 │       └── stg_shopify__orders.sql
 ├── intermediate/
+│   ├── int_customer_xref.sql
 │   └── finance/
-│       └── int_payments_pivoted.sql
+│       └── int_payments_pivoted_to_customer.sql
 └── marts/
     ├── core/
     │   ├── _core__models.yml

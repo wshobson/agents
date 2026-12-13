@@ -531,7 +531,7 @@ Task:
 
     ## Instructions
     1. Create real-time dashboards for experiment metrics
-    2. Configure alerts only on guardrail metrics; do not alert on primary-metric significance mid-experiment (peeking inflates false positives), read it at the planned sample size
+    2. Configure alerts only on guardrail metrics; do not alert on primary-metric significance mid-experiment (unplanned peeking inflates false positives). Read it at the planned sample size for a fixed-horizon test, or only at the prespecified interim looks of a sequential design
     3. Monitor guardrail metrics for negative impacts
     4. Track system performance and error rates
     5. Define SLOs for the experiment period

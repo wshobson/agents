@@ -149,6 +149,46 @@ from customers
 left join payment_summary using (customer_id)
 ```
 
+```sql
+-- models/intermediate/int_customer_xref.sql
+-- Crosswalk between the Shopify and Stripe customer id spaces, matched on
+-- normalized email (needs a stg_shopify__customers staging model with email).
+-- Cardinality: exactly one row per shopify_customer_id; several Shopify ids may
+-- map to the same Stripe id. Unmatched Shopify customers have no row.
+with stripe as (
+    select customer_id as stripe_customer_id, lower(trim(email)) as email_key, _loaded_at
+    from {{ ref('stg_stripe__customers') }}
+    where email is not null
+),
+
+shopify as (
+    select customer_id as shopify_customer_id, lower(trim(email)) as email_key, updated_at
+    from {{ ref('stg_shopify__customers') }}
+    where email is not null
+),
+
+matched as (
+    select
+        shopify.shopify_customer_id,
+        stripe.stripe_customer_id,
+        greatest(shopify.updated_at, stripe._loaded_at) as mapping_updated_at,
+        -- one Stripe match per Shopify id: the most recently loaded one
+        row_number() over (
+            partition by shopify.shopify_customer_id
+            order by stripe._loaded_at desc, stripe.stripe_customer_id
+        ) as match_rank
+    from shopify
+    inner join stripe using (email_key)
+)
+
+select shopify_customer_id, stripe_customer_id, mapping_updated_at
+from matched
+where match_rank = 1
+```
+
+Test the cardinality in its properties file: `unique` and `not_null` on
+`shopify_customer_id`, `not_null` on `stripe_customer_id`.
+
 ### Pattern 4: Mart Models (Dimensions and Facts)
 
 ```sql
@@ -243,8 +283,15 @@ with orders as (
     select * from {{ ref('stg_shopify__orders') }}
 
     {% if is_incremental() %}
-    -- >= re-reads rows that share the watermark; the merge on unique_key dedups them
+    -- >= re-reads rows that share the watermark; the merge on unique_key dedups them.
+    -- Also re-read orders whose crosswalk mapping changed since the last run, so
+    -- their customer_key follows the new mapping. Removed mappings are not seen
+    -- here: schedule a periodic --full-refresh for those.
     where updated_at >= (select max(updated_at) from {{ this }})
+       or customer_id in (
+           select shopify_customer_id from {{ ref('int_customer_xref') }}
+           where mapping_updated_at >= (select max(_loaded_at) from {{ this }})
+       )
     {% endif %}
 ),
 
@@ -258,7 +305,8 @@ customers as (
 
 final as (
     select
-        -- keys
+        -- keys. Policy: an order with no crosswalk match is kept, with a null
+        -- customer_key; the not_null test on customer_key warns about these rows
         orders.order_id,
         customers.customer_key,
         orders.customer_id as shopify_customer_id,
@@ -352,7 +400,10 @@ models:
           - not_null
       - name: customer_key
         data_tests:
-          - not_null
+          # warn, not error: unmapped orders keep a null key (see fct_orders)
+          - not_null:
+              config:
+                severity: warn
           - relationships:
               arguments:
                 to: ref('dim_customers')
@@ -369,8 +420,9 @@ models:
 
 -- macros/generate_schema_name.sql
 -- The built-in default already builds <target_schema>_<custom_schema>; override it
--- only to change that. Common case: plain custom schema in prod, prefixed elsewhere
--- (generate_schema_name_for_env checks target.name == 'prod').
+-- only to change that. generate_schema_name_for_env uses the plain custom schema
+-- when target.name == 'prod' and ignores it elsewhere: every dev model then lands
+-- in the developer's target schema.
 {% macro generate_schema_name(custom_schema_name, node) -%}
     {{ generate_schema_name_for_env(custom_schema_name, node) }}
 {%- endmacro %}
@@ -415,8 +467,11 @@ where {{ limit_data_in_dev('created_at') }}
 }}
 
 -- Microbatch (dbt 1.9+): one query per event_time batch; failed batches retry alone.
--- No is_incremental() filter: dbt filters this model and any upstream ref that
--- also sets event_time. Backfill: dbt run --event-time-start 2024-06-01 --event-time-end 2024-06-08
+-- No is_incremental() filter: event_time here defines the batches, and dbt adds the
+-- batch filter to each upstream ref/source that sets its own event_time. Without it
+-- every batch reads the full input, so configure it upstream, e.g. in stg_events:
+--   {{ config(event_time='created_at') }}
+-- Backfill: dbt run --event-time-start 2024-06-01 --event-time-end 2024-06-08
 {{
     config(
         materialized='incremental',
@@ -462,14 +517,26 @@ unit_tests:
   - name: test_customer_tier_thresholds
     model: dim_customers
     given:
+      # Ephemeral inputs (intermediate/ in the Quick Start) need format: sql,
+      # with every column of the input
       - input: ref('int_payments_pivoted_to_customer')
-        rows:
-          - {customer_id: "c1", lifetime_value: 1000}
-          - {customer_id: "c2", lifetime_value: 99}
+        format: sql
+        rows: |
+          select 'c1' as customer_id, 'a@example.com' as email,
+                 cast('2024-01-01' as timestamp) as customer_created_at,
+                 2 as total_payments, 2 as successful_payments, 1000 as lifetime_value,
+                 cast('2024-01-02' as timestamp) as first_payment_at,
+                 cast('2024-02-01' as timestamp) as last_payment_at
+          union all
+          select 'c2', 'b@example.com', cast('2024-01-01' as timestamp),
+                 1, 1, 99, cast('2024-01-03' as timestamp), cast('2024-01-03' as timestamp)
       - input: ref('stg_shopify__orders')
         rows: []
       - input: ref('int_customer_xref')
-        rows: []
+        format: sql
+        rows: |
+          select 's9' as shopify_customer_id, 'c9' as stripe_customer_id,
+                 cast('2024-01-01' as timestamp) as mapping_updated_at
     expect:
       rows:
         - {customer_id: "c1", customer_tier: "high"}
@@ -479,6 +546,8 @@ unit_tests:
 A model contract makes the build fail when a public model's columns or types
 drift. An enforced contract must list every column with its `data_type`.
 Model versions let a breaking change ship next to the old shape until consumers move.
+Each version needs its own SQL: `dim_customers_v1.sql` keeps the old logic, and the
+latest version may stay in the unsuffixed `dim_customers.sql`.
 
 ```yaml
 # dim_customers entry in models/marts/core/_core__models.yml
@@ -505,11 +574,13 @@ models:
             exclude: [customer_tier]
 ```
 
-Slim CI builds only what changed, reading unchanged parents from production:
+Slim CI builds only what changed, reading unchanged parents from production. Clone
+the changed incremental models first, so the build exercises their incremental path
+instead of a full initial build:
 
 ```bash
+dbt clone --select state:modified+,config.materialized:incremental --state prod-artifacts/
 dbt build --select state:modified+ --defer --state prod-artifacts/
-dbt clone --select state:modified+ --state prod-artifacts/  # zero-copy clones where supported
 ```
 
 ## dbt Commands
