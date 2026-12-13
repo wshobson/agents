@@ -1,6 +1,6 @@
 {
   "name": "javascript-typescript",
-  "version": "1.2.4",
+  "version": "1.2.5",
   "description": "JavaScript and TypeScript development with ES6+, Node.js, React, and modern web frameworks",
   "skills": "./skills/",
   "author": {
