@@ -74,25 +74,42 @@ if [ -z "$tool" ]; then
   exit 2
 fi
 
-# A human approval flag opens the review window and skips the policy check.
-# A flag inside the project does not count: the agent can write there.
-FLAG=$(review_approval_flag "$PROJECT_DIR")
-if [ -n "$FLAG" ] && [ -f "$FLAG" ]; then
-  if review_path_inside_project "$FLAG" "$PROJECT_DIR"; then
-    echo "review-agent-governance: ignoring the approval flag $FLAG because it is inside the project or is a symlink, so the agent may be able to write it. Open a window with /approve-review." >&2
-  else
-    exit 0
-  fi
-fi
-
 # Only the unset default may be missing; it allows, with a warning.
 if [ ! -f "$POLICY" ]; then
   echo "review-agent-governance: no policy file at $POLICY, so every tool call is allowed. Create it or set REVIEW_GOVERNANCE_POLICY to enforce." >&2
   exit 0
 fi
 
+# A human approval flag opens the review window, which lifts the review rules:
+# the call is checked against the policy without them, so every other rule
+# still applies. A flag inside the project does not count: the agent can write
+# there.
+window=closed
+FLAG=$(review_approval_flag "$PROJECT_DIR")
+if [ -n "$FLAG" ] && [ -f "$FLAG" ]; then
+  if review_path_inside_project "$FLAG" "$PROJECT_DIR"; then
+    echo "review-agent-governance: ignoring the approval flag $FLAG because it is inside the project or is a symlink, so the agent may be able to write it. Open a window with /approve-review." >&2
+  else
+    HOOKS_DIR="$(dirname "${BASH_SOURCE[0]}")"
+    REMAINING=$(mktemp "${TMPDIR:-/tmp}/review-governance.XXXXXX") || {
+      echo "review-agent-governance: cannot create a temporary policy file, denying (fail-closed)." >&2
+      exit 2
+    }
+    trap 'rm -f "$REMAINING"' EXIT
+    if ! node "$HOOKS_DIR/strip-review-rules.cjs" "$POLICY" "$HOOKS_DIR/../policies/review-agent-governance.cedar" > "$REMAINING"; then
+      echo "review-agent-governance: cannot separate the review rules in $POLICY from its other rules, denying (fail-closed)." >&2
+      exit 2
+    fi
+    POLICY="$REMAINING"
+    window=open
+  fi
+fi
+
 npx protect-mcp@0.32.5 evaluate --policy "$POLICY" --tool "$tool" --input "$input"
 rc=$?
+if [ "$rc" -eq 2 ] && [ "$window" = open ]; then
+  echo "review-agent-governance: an approval window is open, but it lifts only the review rules and this call is denied without them. If the user wants a window to lift that rule, see \"What a window lifts\" in the plugin README." >&2
+fi
 case "$rc" in
   0|2) exit "$rc" ;;
   *)

@@ -68,7 +68,8 @@ records the reason and time, and it is not signed.
 ## Important notes
 
 - **This does NOT grant blanket approval.** It opens a window during which
-  the Cedar policy's review-surface rules are bypassed.
+  the Cedar policy's review-surface rules are lifted: the shipped rules and
+  any rule annotated `@approval("review")`. Every other rule still applies.
 - **Every action in the window still gets a signed receipt.** The receipt
   does not record the window or the reason. Only the unsigned approval log
   under `./review-receipts/approvals/` does.

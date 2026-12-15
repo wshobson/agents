@@ -66,7 +66,9 @@ holds the private key.
 ## Per-session workflow
 
 The Cedar policy denies review-surface actions unconditionally. To approve
-a specific action, open an approval window before it and close it after.
+a specific action, open an approval window before it and close it after. The
+window lifts the shipped review rules and any rule annotated
+`@approval("review")`; every other rule in the policy still applies.
 
 ### Slash command (from within Claude Code)
 

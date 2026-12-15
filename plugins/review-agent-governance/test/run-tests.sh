@@ -159,7 +159,7 @@ if command -v node >/dev/null 2>&1 && command -v npx >/dev/null 2>&1 && command 
   [ "$rc" -eq 0 ] && pass "the unset default with no policy file allows" || fail "the unset default did not allow (exit $rc)"
   if grep -q "every tool call is allowed" "$WORKDIR/default.stderr"; then pass "the unset default warns on stderr"; else fail "the unset default did not warn"; fi
 
-  # An open window skips the review rules only. A named policy that is
+  # An open window lifts the review rules only. A named policy that is
   # missing is a configuration error and still denies, as does a payload with
   # no tool name.
   touch "$WORKDIR/approved"
@@ -179,7 +179,49 @@ if command -v node >/dev/null 2>&1 && command -v npx >/dev/null 2>&1 && command 
   fi
   CLAUDE_PLUGIN_ROOT="$PLUGIN_ROOT" REVIEW_GOVERNANCE_POLICY="$POLICY" REVIEW_APPROVAL_FLAG="$WORKDIR/approved" \
     bash -c "$PRE_CMD" < fixtures/pretool-deny-bash-merge.json >/dev/null 2>&1
-  [ $? -eq 0 ] && pass "an open window skips the review rules" || fail "an open window did not skip the review rules"
+  [ $? -eq 0 ] && pass "an open window lifts the review rules" || fail "an open window did not lift the review rules"
+
+  # An open window lifts the review rules only: any other rule still applies.
+  # windowed <label> <allow|deny> <policy file> <payload>
+  windowed() {
+    local out rc
+    out=$(CLAUDE_PLUGIN_ROOT="$PLUGIN_ROOT" REVIEW_GOVERNANCE_POLICY="$3" REVIEW_APPROVAL_FLAG="$WORKDIR/approved" \
+      bash -c "$PRE_CMD" <<<"$4" 2>&1); rc=$?
+    if [ "$2" = allow ] && [ "$rc" -eq 0 ]; then pass "in an open window, $1"
+    elif [ "$2" = deny ] && [ "$rc" -eq 2 ] && printf '%s' "$out" | grep -q 'cedar_deny'; then pass "in an open window, $1"
+    else fail "in an open window, not true: $1 (exit $rc): $(printf '%s' "$out" | tail -n 1)"
+    fi
+  }
+  read_json="$(cat fixtures/pretool-allow-read.json)"
+  window_merge_json="$(cat fixtures/pretool-deny-bash-merge.json)"
+  echo 'forbid (principal, action, resource);' > "$WORKDIR/deny-all.cedar"
+  windowed "a custom policy that denies every call still denies Read" deny "$WORKDIR/deny-all.cedar" "$read_json"
+  windowed "a custom policy that denies every call still denies a merge" deny "$WORKDIR/deny-all.cedar" "$window_merge_json"
+  { cat "$POLICY"; echo 'forbid (principal, action, resource == Tool::"Read");'; } > "$WORKDIR/no-read.cedar"
+  windowed "a rule added to the shipped policy still denies" deny "$WORKDIR/no-read.cedar" "$read_json"
+  windowed "the shipped rules next to an added rule are lifted" allow "$WORKDIR/no-read.cedar" "$window_merge_json"
+  # With the review rules lifted, a call still needs a permit.
+  sed 's/^permit (.*/permit (principal, action, resource == Tool::"Read");/' "$POLICY" > "$WORKDIR/read-only.cedar"
+  windowed "a call that no permit matches is still denied" deny "$WORKDIR/read-only.cedar" "$window_merge_json"
+  linear_json="$(payload Bash command 'linear issue close 7')"
+  # The comment and the string both hold a ";", which ends neither.
+  linear_rule='forbid (principal, action, resource == Tool::"Bash") // Linear; ours
+    when { context.input.command like "*linear *" && context.input.command != ";" };'
+  { cat "$POLICY"; printf '%s\n' "$linear_rule"; } > "$WORKDIR/custom.cedar"
+  windowed "a custom rule without the annotation still denies" deny "$WORKDIR/custom.cedar" "$linear_json"
+  { cat "$POLICY"; printf '@approval("review")\n%s\n' "$linear_rule"; } > "$WORKDIR/annotated.cedar"
+  windowed 'a custom rule annotated @approval("review") is lifted' allow "$WORKDIR/annotated.cedar" "$linear_json"
+  out=$(CLAUDE_PLUGIN_ROOT="$PLUGIN_ROOT" REVIEW_GOVERNANCE_POLICY="$WORKDIR/annotated.cedar" REVIEW_APPROVAL_FLAG="$WORKDIR/absent" \
+    bash -c "$PRE_CMD" <<<"$linear_json" 2>&1); rc=$?
+  if [ "$rc" -eq 2 ] && printf '%s' "$out" | grep -q 'cedar_deny'; then
+    pass "without a window, an annotated rule denies"
+  else
+    fail "without a window, an annotated rule did not deny (exit $rc)"
+  fi
+  echo 'forbid (principal, action, resource == Tool::"Read' > "$WORKDIR/broken.cedar"
+  out=$(CLAUDE_PLUGIN_ROOT="$PLUGIN_ROOT" REVIEW_GOVERNANCE_POLICY="$WORKDIR/broken.cedar" REVIEW_APPROVAL_FLAG="$WORKDIR/approved" \
+    bash -c "$PRE_CMD" < fixtures/pretool-deny-bash-merge.json 2>&1); rc=$?
+  [ "$rc" -eq 2 ] && pass "an open window does not let a broken policy pass" || fail "an open window let a broken policy pass (exit $rc)"
 
   # #873: the agent must not be able to open its own approval window. Run from
   # a project directory with the approval store outside it, as Claude Code does.

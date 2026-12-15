@@ -73,7 +73,7 @@ process.stdout.write(JSON.stringify({ approved_at: process.env.TS, reason: proce
 ' > "$PROJECT_DIR/review-receipts/approvals/$TS.json"
     echo "Review approval window opened at $TS for $PROJECT_DIR."
     if [ -n "$reason" ]; then echo "Reason: $reason"; fi
-    echo "Tool calls skip the review policy until the user types /approve-review close."
+    echo "The review rules are lifted until the user types /approve-review close. Every other policy rule still applies."
     ;;
   close)
     # Report closure only once the flag is gone; a flag that is already

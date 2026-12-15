@@ -27,10 +27,11 @@ action is what turns a localized bug into a public incident.
 
 Two hooks run around every Claude Code tool call:
 
-1. **`PreToolUse`** checks for a human approval flag outside the project. If
-   absent, evaluates a Cedar policy (`./review-governance.cedar`) that forbids
-   review-surface actions unconditionally. Cedar deny means the tool call
-   exits with code 2 and Claude Code blocks it.
+1. **`PreToolUse`** evaluates a Cedar policy (`./review-governance.cedar`)
+   that forbids review-surface actions. While a human approval flag exists
+   outside the project, it evaluates the policy without those review rules, so
+   your other rules still apply. Cedar deny means the tool call exits with
+   code 2 and Claude Code blocks it.
 
 2. **`PostToolUse`** signs an Ed25519 receipt for each tool call that ran
    and appends it to `./review-receipts/receipts.jsonl`. A denied call
@@ -165,6 +166,31 @@ distinctive name, because the hook matches it in tool input.
 `REVIEW_APPROVAL_FLAG` still names one exact flag file, and is ignored when
 it points inside the project.
 
+### What a window lifts
+
+A window lifts only the review rules. The hook still evaluates the rest of
+your policy, so a rule of your own, or a call that no `permit` matches, denies
+as it does without a window. A review rule is:
+
+- a `forbid` that is also in the shipped policy, whatever its comments and
+  whitespace; or
+- a `forbid` annotated `@approval("review")`.
+
+Annotate the review rules you write, and any shipped rule you edit, or they
+keep denying inside a window:
+
+```cedar
+@approval("review")
+forbid (
+    principal,
+    action == Action::"MCP::Tool::call",
+    resource == Tool::"Bash"
+) when {
+    context has input && context.input has command &&
+    context.input.command like "*linear *"
+};
+```
+
 ### From a terminal
 
 If your Claude Code has no `UserPromptExpansion` event, open and close the
@@ -234,7 +260,8 @@ With approval:
   → UserPromptExpansion hook writes the flag outside the project
 $ agent: gh pr review 42 --comment --body "LGTM"
   → PreToolUse hook runs
-  → Approval flag present, exit 0
+  → Approval flag present, policy evaluates without the review rules
+  → Cedar: permit, exit 0
   → Tool call proceeds
   → PostToolUse appends a signed receipt (decision=allow)
 > /approve-review close
@@ -303,6 +330,11 @@ it itself (#873). The hook ignores it and prints a warning while it exists.
 Delete it, and open windows with `/approve-review` or `approve.sh open`. If you
 set `REVIEW_APPROVAL_FLAG` to a path inside the project, move it outside or
 unset it. `REVIEW_APPROVAL_FLAG=./never-approve` still disables approvals.
+
+A window used to skip the whole policy. It now lifts only the review rules: add
+`@approval("review")` to each review rule that you wrote or edited. Unedited
+copies of the shipped rules need no change. See
+[What a window lifts](#what-a-window-lifts).
 
 ### Signing key
 

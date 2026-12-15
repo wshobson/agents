@@ -32,4 +32,7 @@ forbid bug and the #705 entity-shape regression.
   window that `close` shuts again. `/approve-review` with no reason must open
   a window and exit 0, `close` must fail without a "closed" message when the
   flag cannot be removed, and a `REVIEW_APPROVAL_FLAG` symlink that points
-  into the project must not open a window.
+  into the project must not open a window. Inside an open window, only the
+  review rules are lifted: a deny-all policy, an added rule without
+  `@approval("review")`, a call that no `permit` matches, and a broken policy
+  must still deny.
