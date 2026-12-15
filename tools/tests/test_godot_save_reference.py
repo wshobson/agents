@@ -3,7 +3,9 @@
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-DOC = ROOT / "plugins/game-development/skills/godot-gdscript-patterns/references/advanced-patterns.md"
+DOC = ROOT / (
+    "plugins/game-development/skills/godot-gdscript-patterns/references/advanced-patterns.md"
+)
 FIXTURE = ROOT / "tools/tests/godot_save_validation/save_manager_fixed.gd"
 
 

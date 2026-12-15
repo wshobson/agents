@@ -221,18 +221,29 @@ func _is_valid_save_file(path: String) -> bool:
     var parser := JSON.new()
     return parser.parse(contents) == OK and parser.data is Dictionary
 
-func _recover_pending_backup() -> Error:
+func _remove_backup() -> Error:
+    if not FileAccess.file_exists(BACKUP_SAVE_PATH):
+        return OK
+    return DirAccess.remove_absolute(ProjectSettings.globalize_path(BACKUP_SAVE_PATH))
+
+func _recover_pending_backup(allow_valid_primary_cleanup_failure: bool = false) -> Error:
     if not FileAccess.file_exists(BACKUP_SAVE_PATH):
         return OK
     # A complete primary save may be either the old save or a successfully
     # replaced new one whose backup cleanup was interrupted.
-    if not _is_valid_save_file(SAVE_PATH):
+    var primary_valid: bool = _is_valid_save_file(SAVE_PATH)
+    if not primary_valid:
         var recovery: Error = _restore_backup()
         if recovery != OK:
             return recovery
-    # Failure to remove the old backup blocks a new save rather than letting
-    # _backup_existing_save() overwrite the only recoverable copy.
-    return DirAccess.remove_absolute(ProjectSettings.globalize_path(BACKUP_SAVE_PATH))
+        # Restoration validated the copied bytes against a valid backup.
+        primary_valid = true
+    # New saves must never overwrite an unresolved backup. Loads can proceed
+    # with a verified primary even when removing the old backup fails.
+    var cleanup_error: Error = _remove_backup()
+    if cleanup_error != OK and allow_valid_primary_cleanup_failure and primary_valid:
+        return OK
+    return cleanup_error
 
 func _restore_backup() -> Error:
     if not FileAccess.file_exists(BACKUP_SAVE_PATH):
@@ -315,7 +326,7 @@ func _has_nonstandard_json(text: String) -> bool:
     return false
 
 func load_game() -> Dictionary:
-    var recovery: Error = _recover_pending_backup()
+    var recovery: Error = _recover_pending_backup(true)
     if recovery != OK:
         save_error.emit("Could not recover previous save: %s" % error_string(recovery))
         return {}
@@ -355,8 +366,13 @@ func load_game() -> Dictionary:
     return parsed
 
 func delete_save() -> void:
-    # Do not leave a backup that can resurrect an explicitly deleted save.
-    for path in [SAVE_PATH, BACKUP_SAVE_PATH, TEMP_SAVE_PATH, RECOVERY_SAVE_PATH]:
+    # Delete the backup first, preserving the primary if backup removal fails.
+    # Otherwise a later load could resurrect the obsolete backup.
+    var backup_error: Error = _remove_backup()
+    if backup_error != OK:
+        save_error.emit("Could not delete %s: %s" % [BACKUP_SAVE_PATH, error_string(backup_error)])
+        return
+    for path in [SAVE_PATH, TEMP_SAVE_PATH, RECOVERY_SAVE_PATH]:
         if FileAccess.file_exists(path):
             var result: Error = DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
             if result != OK:

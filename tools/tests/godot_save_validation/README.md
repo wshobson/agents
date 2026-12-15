@@ -11,7 +11,8 @@ godot --headless --path tools/tests/godot_save_validation --script res://test_sa
 
 The test covers encrypted save and load, overwriting an existing save,
 Windows destination-delete-then-rename-fails, partial restoration that leaves
-a damaged primary file, recovery on a later load or save, invalid JSON number
+a damaged primary file, recovery on a later load or save, valid-primary loading when backup cleanup
+fails, primary preservation on failed backup deletion, invalid JSON number
 syntax, trailing commas, and removing backup files on deletion.
 
 A separate Python test checks that `save_manager_fixed.gd` exactly matches the

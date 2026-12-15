@@ -3,6 +3,7 @@ extends SceneTree
 const FIXED := preload("res://save_manager_fixed.gd")
 const RENAME_FAIL := preload("res://save_manager_windows_rename_fail.gd")
 const PARTIAL_FAIL := preload("res://save_manager_partial_restore_fail.gd")
+const CLEANUP_FAIL := preload("res://save_manager_backup_cleanup_fail.gd")
 var assertions: int = 0
 var failures: int = 0
 
@@ -41,6 +42,7 @@ func _run_tests() -> void:
     var normal = FIXED.new()
     var broken_move = RENAME_FAIL.new()
     var broken_restore = PARTIAL_FAIL.new()
+    var broken_cleanup = CLEANUP_FAIL.new()
     var load_calls: Array[int] = []
     var save_calls: Array[int] = []
     var errors: Array[String] = []
@@ -89,6 +91,64 @@ func _run_tests() -> void:
     _check(normal.load_game().get("hp") == 66, "new save follows successful recovery")
     _check(not FileAccess.file_exists("user://savegame.save.bak"), "new save removes old backup")
 
+    # A stale backup must not override a valid primary after cleanup fails.
+    _clear()
+    normal.save_game({"hp": 76})
+    var backup_copy: Error = DirAccess.copy_absolute(
+        ProjectSettings.globalize_path("user://savegame.save"),
+        ProjectSettings.globalize_path("user://savegame.save.bak")
+    )
+    _check(backup_copy == OK, "stale backup fixture created")
+    _write_json('{"hp":77}')
+    var live_hash: String = FileAccess.get_sha256("user://savegame.save")
+    var backup_hash: String = FileAccess.get_sha256("user://savegame.save.bak")
+    _check(live_hash != backup_hash, "backup contains older save")
+    var cleanup_loads: Array[int] = []
+    var cleanup_saves: Array[int] = []
+    var cleanup_errors: Array[String] = []
+    broken_cleanup.load_completed.connect(func() -> void: cleanup_loads.append(1))
+    broken_cleanup.save_completed.connect(func() -> void: cleanup_saves.append(1))
+    broken_cleanup.save_error.connect(func(msg: String) -> void: cleanup_errors.append(msg))
+    _check(broken_cleanup.load_game().get("hp") == 77, "load valid primary after failed cleanup")
+    _check(cleanup_loads.size() == 1, "valid primary emits load_completed")
+    _check(cleanup_errors.is_empty(), "cleanup-only load failure is not load error")
+    _check(FileAccess.get_sha256("user://savegame.save") == live_hash, "load retains valid primary")
+    _check(FileAccess.get_sha256("user://savegame.save.bak") == backup_hash, "failed cleanup retains backup")
+    broken_cleanup.save_game({"hp": 78})
+    _check(cleanup_saves.is_empty(), "new save blocked until old backup cleanup succeeds")
+    _check(cleanup_errors.size() == 1, "blocked save emits error")
+    _check(FileAccess.get_sha256("user://savegame.save") == live_hash, "blocked save retains primary")
+    _check(FileAccess.get_sha256("user://savegame.save.bak") == backup_hash, "blocked save retains backup")
+    var errors_before_delete: int = cleanup_errors.size()
+    broken_cleanup.delete_save()
+    _check(cleanup_errors.size() == errors_before_delete + 1, "failed backup deletion emits error")
+    _check(FileAccess.get_sha256("user://savegame.save") == live_hash, "failed backup deletion retains primary")
+    _check(FileAccess.get_sha256("user://savegame.save.bak") == backup_hash, "failed backup deletion retains backup")
+    _check(broken_cleanup.has_save(), "failed deletion leaves has_save true")
+    _check(broken_cleanup.load_game().get("hp") == 77, "failed deletion cannot resurrect old backup")
+    normal.delete_save()
+    _check(not normal.has_save(), "successful deletion removes both primary and backup")
+
+    # A successful restore is loadable even when backup cleanup still fails.
+    _clear()
+    normal.save_game({"hp": 88})
+    backup_copy = DirAccess.copy_absolute(
+        ProjectSettings.globalize_path("user://savegame.save"),
+        ProjectSettings.globalize_path("user://savegame.save.bak")
+    )
+    _check(backup_copy == OK, "restore cleanup fixture created")
+    var removal: Error = DirAccess.remove_absolute(ProjectSettings.globalize_path("user://savegame.save"))
+    _check(removal == OK, "missing primary staged")
+    var loads_before_restore: int = cleanup_loads.size()
+    var errors_before_restore: int = cleanup_errors.size()
+    _check(broken_cleanup.load_game().get("hp") == 88, "verified restored primary loads despite cleanup failure")
+    _check(cleanup_loads.size() == loads_before_restore + 1, "restored primary emits load_completed")
+    _check(cleanup_errors.size() == errors_before_restore, "successful recovery emits no error")
+    _check(FileAccess.get_sha256("user://savegame.save") == FileAccess.get_sha256("user://savegame.save.bak"), "recovery bytes verified")
+    _check(FileAccess.file_exists("user://savegame.save.bak"), "failed cleanup leaves recoverable backup")
+    normal.delete_save()
+    _check(not normal.has_save(), "delete after recovery removes both copies")
+
     # Invalid JSON numbers must not emit load_completed.
     _clear()
     var invalid: Array[String] = [
@@ -120,6 +180,7 @@ func _run_tests() -> void:
 
     broken_move.free()
     broken_restore.free()
+    broken_cleanup.free()
     normal.free()
     _clear()
     print("TEST RESULTS: %d assertions, %d failures" % [assertions, failures])
