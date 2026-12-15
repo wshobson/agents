@@ -158,13 +158,14 @@ left join payment_summary using (customer_id)
 with stripe as (
     select customer_id as stripe_customer_id, lower(trim(email)) as email_key, _loaded_at
     from {{ ref('stg_stripe__customers') }}
-    where email is not null
+    -- blank or whitespace-only emails would match unrelated customers
+    where nullif(trim(email), '') is not null
 ),
 
 shopify as (
     select customer_id as shopify_customer_id, lower(trim(email)) as email_key, updated_at
     from {{ ref('stg_shopify__customers') }}
-    where email is not null
+    where nullif(trim(email), '') is not null
 ),
 
 matched as (
@@ -288,7 +289,9 @@ with orders as (
     -- crosswalk: this catches new, changed and removed mappings whatever their
     -- timestamps, so customer_key always follows the current mapping.
     -- (`is distinct from` is null-safe; on adapters without it, compare with coalesce.)
-    where updated_at >= (select max(updated_at) from {{ this }})
+    -- An empty target has a null watermark: load every source row then.
+    where (select max(updated_at) from {{ this }}) is null
+       or updated_at >= (select max(updated_at) from {{ this }})
        or order_id in (
            select fct.order_id
            from {{ this }} as fct
