@@ -62,8 +62,8 @@ The judge layer makes four model calls and returns four holistic scores from 0 t
 - `orchestration_fitness` and `scope_calibration`: Sonnet rates the skill on a five-point rubric.
 - `output_quality`: Sonnet imagines three tasks and rates the output it expects.
 
-The three Sonnet calls see only the first 3,000 characters of SKILL.md. Only one judge runs,
-because nothing reads the `judges` setting.
+The three Sonnet calls see only the first 3,000 characters of SKILL.md. `--judges N` averages N
+runs (1 to 5, 4 calls each) and reports their spread.
 
 ## Monte Carlo layer (experimental)
 

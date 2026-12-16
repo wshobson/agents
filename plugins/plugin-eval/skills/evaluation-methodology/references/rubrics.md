@@ -478,7 +478,7 @@ Scope expectations vary by skill category. Use these as baseline calibration gui
 ## Limits of these rubrics
 
 The judge layer is experimental. Nobody has checked the judge's scores against human labels.
-Only one judge runs, because nothing reads the `judges` setting. The CLI judge sees only the first
-3,000 characters of SKILL.md, so it can miss instructions later in the file. Scores can also
-change between runs and between model versions, because the model writes new test prompts and
-tasks each time.
+The CLI judge sees only the first 3,000 characters of SKILL.md, so it can miss instructions later
+in the file. Scores can also change between runs and between model versions, because the model
+writes new test prompts and tasks each time. `--judges N` runs the judge up to 5 times, averages
+the scores, and reports the spread. That shows how repeatable a score is, not whether it's right.
