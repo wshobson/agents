@@ -172,7 +172,10 @@ def _panel_score(result: Any, key: str) -> float | None:
     Without this, one judge's NaN, boolean, or out-of-range value would be
     averaged into the other judges' scores.
     """
-    score = _measured_score(result, key)
+    try:
+        score = _measured_score(result, key)
+    except OverflowError:  # an integer too large for a float
+        return None
     if score is None or isinstance(result[key], bool):
         return None
     # NaN fails the range check too.

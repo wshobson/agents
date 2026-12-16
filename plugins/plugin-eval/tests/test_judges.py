@@ -193,8 +193,9 @@ class TestThreeJudges:
             {"score": math.nan},
             {"score": 7},
             {"score": -0.5},
+            {"score": 10**400},
         ],
-        ids=["list", "missing", "string", "null", "boolean", "nan", "above_1", "below_0"],
+        ids=["list", "missing", "string", "null", "boolean", "nan", "above_1", "below_0", "huge"],
     )
     def test_unusable_reply_does_not_count_as_an_answer(self, canned, sample_skill_dir, reply):
         canned(scope_calibration=[0.25, reply, 0.75])
