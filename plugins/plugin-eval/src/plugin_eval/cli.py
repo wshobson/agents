@@ -8,7 +8,8 @@ import typer
 from rich.console import Console
 
 from plugin_eval.engine import EvalEngine
-from plugin_eval.models import Depth, EvalConfig
+from plugin_eval.layers.judge import CALLS_PER_JUDGE
+from plugin_eval.models import MAX_JUDGES, Depth, EvalConfig
 from plugin_eval.reporter import Reporter
 
 app = typer.Typer(
@@ -22,6 +23,11 @@ stderr_console = Console(stderr=True)
 EXPERIMENTAL_NOTE = (
     "note: the judge and Monte Carlo layers are experimental and not validated "
     "against human labels; see evals/README.md"
+)
+
+JUDGES_HELP = (
+    f"Number of LLM judge runs to average per skill. Each one makes {CALLS_PER_JUDGE} model calls, "
+    f"so N judges cost {CALLS_PER_JUDGE} x N calls"
 )
 
 
@@ -41,6 +47,7 @@ def _run_score(
     verbose: bool,
     concurrency: int,
     threshold: float | None,
+    judges: int = 1,
 ) -> int:
     """Core scoring logic; returns exit code."""
     if not path.exists():
@@ -52,10 +59,20 @@ def _run_score(
         output_format=output,
         verbose=verbose,
         concurrency=concurrency,
+        judges=judges,
     )
     engine = EvalEngine(config)
 
     target = _detect_target(path)
+    if judges > 1:
+        if target == "plugin" or depth == Depth.QUICK:
+            typer.echo("note: --judges has no effect here; only the static layer runs", err=True)
+        else:
+            typer.echo(
+                f"note: {judges} judges make {judges * CALLS_PER_JUDGE} judge model calls "
+                f"({CALLS_PER_JUDGE} each)",
+                err=True,
+            )
     if target == "skill":
         if depth != Depth.QUICK:
             typer.echo(EXPERIMENTAL_NOTE, err=True)
@@ -94,6 +111,17 @@ def _run_score(
                 f"layers. Check that claude-agent-sdk is installed and a model is "
                 f"configured (run with --verbose for details)."
             )
+        panel = judge_layer.metadata.get("judges") or {}
+        partial = [
+            f"{dim} ({summary['answered']} of {panel['requested']})"
+            for dim, summary in panel.get("dimensions", {}).items()
+            if 0 < summary["answered"] < panel["requested"]
+        ]
+        if partial:
+            stderr_console.print(
+                f"[yellow]warning:[/yellow] some judges gave no usable score for "
+                f"{', '.join(partial)}; those means cover only the judges that answered."
+            )
 
     if (
         threshold is not None
@@ -115,9 +143,10 @@ def score(
     threshold: float | None = typer.Option(  # noqa: B008
         None, help="Minimum score threshold; exit code 1 if below"
     ),
+    judges: int = typer.Option(1, min=1, max=MAX_JUDGES, help=JUDGES_HELP),  # noqa: B008
 ) -> None:
     """Evaluate a plugin or skill directory and report its quality score."""
-    exit_code = _run_score(path, depth, output, verbose, concurrency, threshold)
+    exit_code = _run_score(path, depth, output, verbose, concurrency, threshold, judges)
     if exit_code != 0:
         raise typer.Exit(code=exit_code)
 
@@ -129,9 +158,10 @@ def certify(
     verbose: bool = typer.Option(False, "--verbose", "-v", help="Verbose output"),  # noqa: B008
     concurrency: int = typer.Option(4, help="Max concurrent LLM calls"),  # noqa: B008
     threshold: float | None = typer.Option(None, help="Minimum score threshold"),  # noqa: B008
+    judges: int = typer.Option(1, min=1, max=MAX_JUDGES, help=JUDGES_HELP),  # noqa: B008
 ) -> None:
     """Certify a plugin or skill (runs at deep depth)."""
-    exit_code = _run_score(path, Depth.DEEP, output, verbose, concurrency, threshold)
+    exit_code = _run_score(path, Depth.DEEP, output, verbose, concurrency, threshold, judges)
     if exit_code != 0:
         raise typer.Exit(code=exit_code)
 

@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import asyncio
 import json
+import math
 import re
 from dataclasses import dataclass
+from itertools import combinations
 from pathlib import Path
 from typing import Any
 
@@ -149,10 +151,66 @@ def _measured_score(result: Any, key: str) -> float | None:
     return float(val) if isinstance(val, (int, float)) else None
 
 
+# Dimension -> (assessment it comes from, key that holds the score in the reply)
+_DIMENSION_SOURCES: dict[str, tuple[str, str]] = {
+    "triggering_accuracy": ("triggering", "f1"),
+    "orchestration_fitness": ("orchestration", "score"),
+    "output_quality": ("output_quality", "score"),
+    "scope_calibration": ("scope", "score"),
+}
+
+# Model calls one judge makes: one per assessment.
+CALLS_PER_JUDGE = len(_DIMENSION_SOURCES)
+
+# Distance between neighbouring anchors in the five-point rubrics above.
+RUBRIC_STEP = 0.25
+
+
+def _panel_score(result: Any, key: str) -> float | None:
+    """Like _measured_score, but also rejects values that cannot be a 0-1 score.
+
+    Without this, one judge's NaN, boolean, or out-of-range value would be
+    averaged into the other judges' scores.
+    """
+    try:
+        score = _measured_score(result, key)
+    except OverflowError:  # an integer too large for a float
+        return None
+    if score is None or isinstance(result[key], bool):
+        return None
+    # NaN fails the range check too.
+    return score if 0.0 <= score <= 1.0 else None
+
+
+def summarize_dimension(scores: list[float | None]) -> dict[str, Any]:
+    """Combine one dimension's scores, one entry per judge (None = no usable score).
+
+    The mean covers only the judges that answered. `spread` (highest minus
+    lowest) and `pairs_within_step` (share of judge pairs at most one rubric
+    step apart) need two answers, so they are None below that.
+    """
+    answered = [s for s in scores if s is not None]
+    gaps = [abs(a - b) for a, b in combinations(answered, 2)]
+    return {
+        "scores": scores,
+        "answered": len(answered),
+        "mean": math.fsum(answered) / len(answered) if answered else None,
+        "spread": max(gaps) if gaps else None,
+        # The small allowance keeps float rounding from splitting an exact step.
+        "pairs_within_step": (
+            sum(gap <= RUBRIC_STEP + 1e-9 for gap in gaps) / len(gaps) if gaps else None
+        ),
+    }
+
+
 @dataclass
 class JudgeConfig:
     judges: int = 1
     concurrency: int = 4
+
+    def __post_init__(self) -> None:
+        if self.judges < 1:
+            raise ValueError(f"judges must be at least 1, got {self.judges}")
 
 
 # ---------------------------------------------------------------------------
@@ -172,24 +230,41 @@ class JudgeAnalyzer:
     # ------------------------------------------------------------------
 
     async def analyze_skill(self, skill_or_dir: Path | ParsedSkill) -> LayerResult:
-        """Run all 4 assessments concurrently and return a LayerResult."""
+        """Run the 4 assessments once per judge, concurrently, and return a LayerResult.
+
+        With one judge, metadata holds that judge's four replies. With more,
+        each dimension's sub-score is the mean of the judges that answered, and
+        metadata["judges"] holds every reply, the answer counts, and the spread.
+        """
         skill = skill_or_dir if isinstance(skill_or_dir, ParsedSkill) else parse_skill(skill_or_dir)
         # Local to this call so concurrent/repeated analyze_skill invocations on
         # the same analyzer instance never mix or accumulate token counts.
         model_usage: dict[str, int] = {}
-        triggering, orchestration, output_quality, scope = await asyncio.gather(
-            self.assess_triggering(skill, model_usage),
-            self.assess_orchestration(skill, model_usage),
-            self.assess_output_quality(skill, model_usage),
-            self.assess_scope(skill, model_usage),
+        replies = await asyncio.gather(
+            *(self._ask_judge(skill, model_usage) for _ in range(self.config.judges))
         )
 
-        raw_scores: dict[str, float | None] = {
-            "triggering_accuracy": _measured_score(triggering, "f1"),
-            "orchestration_fitness": _measured_score(orchestration, "score"),
-            "output_quality": _measured_score(output_quality, "score"),
-            "scope_calibration": _measured_score(scope, "score"),
-        }
+        raw_scores: dict[str, float | None]
+        judge_metadata: dict[str, Any]
+        if len(replies) == 1:
+            raw_scores = {
+                dim: _measured_score(replies[0][source], key)
+                for dim, (source, key) in _DIMENSION_SOURCES.items()
+            }
+            judge_metadata = replies[0]
+        else:
+            dimensions = {
+                dim: summarize_dimension([_panel_score(reply[source], key) for reply in replies])
+                for dim, (source, key) in _DIMENSION_SOURCES.items()
+            }
+            raw_scores = {dim: summary["mean"] for dim, summary in dimensions.items()}
+            judge_metadata = {
+                "judges": {
+                    "requested": len(replies),
+                    "dimensions": dimensions,
+                    "replies": replies,
+                }
+            }
         sub_scores: dict[str, float] = {k: v for k, v in raw_scores.items() if v is not None}
         unmeasured = sorted(k for k, v in raw_scores.items() if v is None)
 
@@ -198,10 +273,7 @@ class JudgeAnalyzer:
         score = sum(sub_scores.values()) / len(sub_scores) if sub_scores else 0.0
 
         metadata: dict = {
-            "triggering": triggering,
-            "orchestration": orchestration,
-            "output_quality": output_quality,
-            "scope": scope,
+            **judge_metadata,
             "unmeasured": unmeasured,
             "model_usage": model_usage,
         }
@@ -212,6 +284,21 @@ class JudgeAnalyzer:
             sub_scores=sub_scores,
             metadata=metadata,
         )
+
+    async def _ask_judge(self, skill: ParsedSkill, usage_sink: dict[str, int]) -> dict[str, Any]:
+        """One judge: the 4 assessments, run concurrently."""
+        triggering, orchestration, output_quality, scope = await asyncio.gather(
+            self.assess_triggering(skill, usage_sink),
+            self.assess_orchestration(skill, usage_sink),
+            self.assess_output_quality(skill, usage_sink),
+            self.assess_scope(skill, usage_sink),
+        )
+        return {
+            "triggering": triggering,
+            "orchestration": orchestration,
+            "output_quality": output_quality,
+            "scope": scope,
+        }
 
     # ------------------------------------------------------------------
     # Individual assessments
