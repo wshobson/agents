@@ -144,6 +144,43 @@ class TestCodexAdapter:
         assert len(head_path.read_text().encode()) <= 8 * 1024
         # Warning recorded
         assert any("body exceeded" in w for w in result.warnings)
+        # Pointer names the file the overflow was written to
+        assert "references/details.md" in head_path.read_text()
+
+    def test_skill_body_splitting_pointer_names_overflow_file(
+        self, tmp_path: Path, output_root: Path
+    ):
+        """With a source references/details.md, overflow goes to _overflow.md
+        and the pointer note in SKILL.md names _overflow.md, not details.md."""
+        from tools.tests.conftest import _make_skill
+
+        plugin_dir = tmp_path / "demo"
+        plugin_dir.mkdir()
+        (plugin_dir / ".claude-plugin").mkdir()
+        (plugin_dir / ".claude-plugin" / "plugin.json").write_text('{"name": "demo"}')
+
+        body = (
+            "# Big\n\nIntro.\n\n"
+            "## Section A\n\n" + ("a" * 4000) + "\n\n"
+            "## Section B\n\n" + ("b" * 4000) + "\n"
+        )
+        skill = _make_skill(plugin_dir, "big", "name: big\ndescription: Use when big.", body)
+        (skill.dir / "references").mkdir()
+        (skill.dir / "references" / "details.md").write_text("ORIGINAL DETAILS\n")
+        plugin = PluginSource(
+            name="demo", dir=plugin_dir, plugin_json={"name": "demo"}, skills=[skill]
+        )
+        CodexAdapter(output_root=output_root).emit_plugin(plugin)
+
+        skill_root = output_root / ".codex" / "skills" / "demo__big"
+        head_text = (skill_root / "SKILL.md").read_text()
+        # Source details file is mirrored untouched, overflow lands beside it
+        assert (skill_root / "references" / "details.md").read_text() == "ORIGINAL DETAILS\n"
+        assert "b" * 100 in (skill_root / "references" / "_overflow.md").read_text()
+        # Pointer names the actual overflow file
+        assert "moved to `references/_overflow.md`" in head_text
+        assert "moved to `references/details.md`" not in head_text
+        assert len(head_text.encode()) <= 8 * 1024
 
     def test_split_helper_handles_runaway_head(self):
         """If the H1 + intro alone is bigger than cap, the splitter hard-cuts."""

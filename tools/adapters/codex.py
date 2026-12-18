@@ -129,11 +129,11 @@ def _rewrite_body_for_codex(body: str) -> str:
     return out
 
 
-_POINTER = (
-    "\n\n> Detailed reference moved to `references/details.md` to fit the Codex"
-    " 8 KB skill body budget. Read that file when the section above is insufficient.\n"
-)
-_POINTER_BYTES = len(_POINTER.encode("utf-8"))
+def _pointer(overflow_rel: str) -> str:
+    return (
+        f"\n\n> Detailed reference moved to `references/{overflow_rel}` to fit the Codex"
+        " 8 KB skill body budget. Read that file when the section above is insufficient.\n"
+    )
 
 
 def _split_body_fence_aware(body: str) -> list[str]:
@@ -194,7 +194,9 @@ def _utf8_safe_cut(encoded: bytes, cap: int) -> tuple[bytes, bytes]:
     return encoded[:end], encoded[end:]
 
 
-def _split_body_if_oversized(body: str, cap_bytes: int) -> tuple[str, str | None]:
+def _split_body_if_oversized(
+    body: str, cap_bytes: int, overflow_rel: str = "details.md"
+) -> tuple[str, str | None]:
     """If body exceeds cap, return (head, overflow). Otherwise (body, None).
 
     Two-stage split:
@@ -210,8 +212,10 @@ def _split_body_if_oversized(body: str, cap_bytes: int) -> tuple[str, str | None
     if len(encoded) <= cap_bytes:
         return body, None
 
-    # Reserve room for the pointer note we'll append.
-    effective_cap = cap_bytes - _POINTER_BYTES
+    # Reserve room for the pointer note we'll append. Its length depends on
+    # the overflow filename, so measure the actual pointer for this split.
+    pointer = _pointer(overflow_rel)
+    effective_cap = cap_bytes - len(pointer.encode("utf-8"))
 
     # _split_body_fence_aware returns sections WITH the leading `## ` already in place
     # for every section after the first; the first section is the pre-heading head.
@@ -241,7 +245,7 @@ def _split_body_if_oversized(body: str, cap_bytes: int) -> tuple[str, str | None
         running = head_bytes.decode("utf-8")
         overflow_parts = [tail_bytes.decode("utf-8")]
 
-    return running + _POINTER, "\n".join(overflow_parts)
+    return running + pointer, "\n".join(overflow_parts)
 
 
 # ── Adapter ──────────────────────────────────────────────────────────────────
@@ -368,14 +372,15 @@ class CodexAdapter(HarnessAdapter):
         fm["name"] = skill_id
 
         body = _rewrite_body_for_codex(skill.body).rstrip() + "\n"
-        head, overflow = _split_body_if_oversized(body, self.SKILL_BODY_CAP)
+        # If source already has references/details.md, route overflow to _overflow.md
+        # so the source mirror pass below doesn't clobber it. Decide before
+        # splitting so the pointer note names the file actually written.
+        source_has_details = (
+            skill.references_dir is not None and (skill.references_dir / "details.md").is_file()
+        )
+        overflow_rel = "_overflow.md" if source_has_details else "details.md"
+        head, overflow = _split_body_if_oversized(body, self.SKILL_BODY_CAP, overflow_rel)
         if overflow:
-            # If source already has references/details.md, route overflow to _overflow.md
-            # so the source mirror pass below doesn't clobber it.
-            source_has_details = (
-                skill.references_dir is not None and (skill.references_dir / "details.md").is_file()
-            )
-            overflow_rel = "_overflow.md" if source_has_details else "details.md"
             result.warnings.append(
                 f"skill `{skill_id}` body exceeded {self.SKILL_BODY_CAP}B; "
                 f"split into references/{overflow_rel}"
