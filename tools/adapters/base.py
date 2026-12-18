@@ -39,6 +39,19 @@ def _is_one_level_mapping_entry(line: str) -> bool:
     return bool(re.match(r"^(?: {2}|\t)\S", line))
 
 
+def _unquote_scalar(value: str) -> str:
+    """Strip surrounding quotes from a scalar, single or double.
+
+    A single-quoted YAML scalar escapes an apostrophe by doubling it, so
+    'don''t' reads back as don't. An apostrophe that is not part of a
+    surrounding pair stays literal.
+    """
+    value = value.strip()
+    if len(value) >= 2 and value[0] == value[-1] == "'":
+        return value[1:-1].replace("''", "'")
+    return value.strip('"')
+
+
 def parse_frontmatter(content: str) -> tuple[dict, str]:
     """Return (fields, body). Tolerant YAML-ish parser; no external dep.
 
@@ -85,11 +98,14 @@ def parse_frontmatter(content: str) -> tuple[dict, str]:
                     fields[current_key] = _split_inline_list(inner)
                 in_list = False
                 continue
-            val = val.strip('"')
+            # Only a bare [ opens a multiline list. A quoted '[' is a scalar
+            # value, so check for the marker before unquoting.
             if val == "[":
                 fields[current_key] = []
                 in_list = True
-            elif val == "":
+                continue
+            val = _unquote_scalar(val)
+            if val == "":
                 # Empty scalar OR start of a block list (`tools:\n  - item`). Initialize
                 # as empty STRING so downstream string consumers don't crash; if a `- item`
                 # continuation appears next, the list branch will replace the value.
@@ -114,7 +130,7 @@ def parse_frontmatter(content: str) -> tuple[dict, str]:
         ):
             nested = re.match(r"^(\w[\w-]*):\s*(.*)", line.strip())
             if nested:
-                fields[current_key][nested.group(1)] = nested.group(2).strip().strip('"').strip("'")
+                fields[current_key][nested.group(1)] = _unquote_scalar(nested.group(2))
         elif in_list and (
             isinstance(fields.get(current_key), list)
             or (isinstance(fields.get(current_key), str) and fields[current_key] == "")
@@ -130,7 +146,7 @@ def parse_frontmatter(content: str) -> tuple[dict, str]:
                 # on first `- ` continuation so downstream consumers see a list.
                 if not isinstance(fields.get(current_key), list):
                     fields[current_key] = []
-                item = stripped[1:].strip().strip('"').strip("'")
+                item = _unquote_scalar(stripped[1:])
                 if item:
                     fields[current_key].append(item)
             elif is_indented and isinstance(fields.get(current_key), list):
@@ -142,7 +158,7 @@ def parse_frontmatter(content: str) -> tuple[dict, str]:
                 nested = re.match(r"^(\w[\w-]*):\s*(.*)", stripped)
                 if nested:
                     fields[current_key] = {
-                        nested.group(1): nested.group(2).strip().strip('"').strip("'")
+                        nested.group(1): _unquote_scalar(nested.group(2))
                     }
                     in_list = False
         elif current_key and isinstance(fields.get(current_key), str) and line.startswith("  "):
@@ -206,13 +222,24 @@ def _split_inline_list(inner: str) -> list[str]:
     items: list[str] = []
     buf: list[str] = []
     quote: str | None = None
-    for ch in inner:
+    i = 0
+    while i < len(inner):
+        ch = inner[i]
         if quote:
             if ch == quote:
-                quote = None
+                # A doubled single quote inside a single-quoted item is an
+                # escaped apostrophe, not the end of the item.
+                if quote == "'" and inner[i + 1 : i + 2] == "'":
+                    buf.append("'")
+                    i += 1
+                else:
+                    quote = None
             else:
                 buf.append(ch)
-        elif ch in ('"', "'"):
+        elif ch in ('"', "'") and not "".join(buf).strip():
+            # A quote only opens quoting at the start of an item. An
+            # apostrophe inside a word, as in don't, stays literal and
+            # must not swallow the comma after it.
             quote = ch
         elif ch == ",":
             item = "".join(buf).strip()
@@ -221,6 +248,7 @@ def _split_inline_list(inner: str) -> list[str]:
             buf = []
         else:
             buf.append(ch)
+        i += 1
     tail = "".join(buf).strip()
     if tail:
         items.append(tail)
