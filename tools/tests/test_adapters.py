@@ -641,6 +641,25 @@ class TestCodexAdapter:
         assert "## ##" not in overflow, f"double-prepend bug: {overflow[:80]!r}"
         assert "## ##" not in head, f"double-prepend bug in head: {head[-80:]!r}"
 
+    def test_split_keeps_sections_in_order(self):
+        """SKILL.md keeps the opening sections and the overflow file continues from
+        there. A small section after one that overflowed must follow it, not jump ahead."""
+        body = (
+            "# Release\n\nIntro.\n\n"
+            "## Phase 1: Build\n\nbuild it\n\n"
+            "## Phase 2: Test\n\n" + ("t" * 7500) + "\n\n"
+            "## Checkpoint\n\napprove phase 2 before shipping\n"
+        )
+        head, overflow = _split_body_if_oversized(body, 7400)
+        assert overflow is not None
+        assert "## Phase 1: Build" in head
+        assert "## Checkpoint" not in head
+
+        def headings(text: str) -> list[str]:
+            return re.findall(r"^## .*$", text, flags=re.MULTILINE)
+
+        assert headings(head) + headings(overflow) == headings(body)
+
     def test_empty_tools_field_yields_read_only_sandbox(self, tmp_path: Path, output_root: Path):
         """An explicit `tools: []` in source should map to read-only sandbox, not workspace-write."""
         from tools.tests.conftest import _make_agent
