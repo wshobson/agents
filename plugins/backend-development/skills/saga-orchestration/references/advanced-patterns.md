@@ -165,6 +165,8 @@ class SagaOrchestrator(ABC):
     async def handle_compensation_completed(self, saga_id: str, step_name: str):
         """Mark a compensation step done and check if all are finished."""
         saga = await self.saga_store.get(saga_id)
+        if saga.state == SagaState.FAILED:
+            return  # Duplicate delivery — the failure was already published
 
         for step in saga.steps:
             if step.name == step_name:
@@ -337,12 +339,21 @@ class AccountService:
         idempotency_key = f"reverse-credit-{command['saga_id']}-{command['destination_account_id']}"
         existing = await self.ledger.find_by_key(idempotency_key)
         if not existing:
-            await self.ledger.debit(
-                account_id=command["destination_account_id"],
-                amount=command["amount"],
-                idempotency_key=idempotency_key
-            )
-        # Always publish — even if already reversed
+            try:
+                await self.ledger.debit(
+                    account_id=command["destination_account_id"],
+                    amount=command["amount"],
+                    idempotency_key=idempotency_key
+                )
+            except InsufficientFundsError as e:
+                # Funds already spent — escalate for retry or manual reconciliation
+                await self.event_publisher.publish("SagaCompensationFailed", {
+                    "saga_id": command["saga_id"],
+                    "step_name": "credit_destination",
+                    "error": str(e)
+                })
+                return
+        # Publish completion only once the reversal exists
         await self.event_publisher.publish("SagaCompensationCompleted", {
             "saga_id": command["saga_id"],
             "step_name": "credit_destination"
