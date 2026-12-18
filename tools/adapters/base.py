@@ -98,11 +98,14 @@ def parse_frontmatter(content: str) -> tuple[dict, str]:
                     fields[current_key] = _split_inline_list(inner)
                 in_list = False
                 continue
-            val = _unquote_scalar(val)
+            # Only a bare [ opens a multiline list. A quoted '[' is a scalar
+            # value, so check for the marker before unquoting.
             if val == "[":
                 fields[current_key] = []
                 in_list = True
-            elif val == "":
+                continue
+            val = _unquote_scalar(val)
+            if val == "":
                 # Empty scalar OR start of a block list (`tools:\n  - item`). Initialize
                 # as empty STRING so downstream string consumers don't crash; if a `- item`
                 # continuation appears next, the list branch will replace the value.

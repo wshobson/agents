@@ -1742,6 +1742,16 @@ class TestParseFrontmatterQuotes:
         fm, _ = parse_frontmatter("---\nargument-hint: '[--archive | --list]'\n---\n")
         assert fm["argument-hint"] == "[--archive | --list]"
 
+    def test_quoted_open_bracket_stays_a_scalar(self):
+        fm, _ = parse_frontmatter("---\nargument-hint: '['\n---\n")
+        assert fm["argument-hint"] == "["
+        fm, _ = parse_frontmatter('---\nargument-hint: "["\n---\n')
+        assert fm["argument-hint"] == "["
+
+    def test_bare_open_bracket_still_opens_a_multiline_list(self):
+        fm, _ = parse_frontmatter("---\ntools: [\n  Read,\n  Grep]\n---\n")
+        assert fm["tools"] == ["Read", "Grep"]
+
     def test_apostrophe_in_inline_list_item_does_not_open_a_quote(self):
         fm, _ = parse_frontmatter("---\ntools: [don't, stop]\n---\n")
         assert fm["tools"] == ["don't", "stop"]
