@@ -289,7 +289,7 @@ class BankTransferSaga(SagaOrchestrator):
             SagaStep(
                 name="credit_destination",
                 action="AccountService.CreditDestinationAccount",
-                compensation="AccountService.DebitAccount"  # reverse the credit
+                compensation="AccountService.ReverseDestinationCredit"
             ),
             SagaStep(
                 name="notify_parties",
@@ -330,6 +330,22 @@ class AccountService:
         await self.event_publisher.publish("SagaCompensationCompleted", {
             "saga_id": command["saga_id"],
             "step_name": "debit_source"
+        })
+
+    async def handle_reverse_destination_credit(self, command: Dict):
+        """Compensation: take back a credit made to the destination account."""
+        idempotency_key = f"reverse-credit-{command['saga_id']}-{command['destination_account_id']}"
+        existing = await self.ledger.find_by_key(idempotency_key)
+        if not existing:
+            await self.ledger.debit(
+                account_id=command["destination_account_id"],
+                amount=command["amount"],
+                idempotency_key=idempotency_key
+            )
+        # Always publish — even if already reversed
+        await self.event_publisher.publish("SagaCompensationCompleted", {
+            "saga_id": command["saga_id"],
+            "step_name": "credit_destination"
         })
 ```
 
