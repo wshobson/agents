@@ -1724,6 +1724,39 @@ class TestCopilotAdapter:
         assert "tools" not in fm
 
 
+class TestParseFrontmatterQuotes:
+    def test_single_quoted_scalar_is_unquoted_like_double_quoted(self):
+        fm, _ = parse_frontmatter("---\nname: 'hello'\ndescription: \"Use when greeting.\"\n---\n")
+        assert fm["name"] == "hello"
+        assert fm["description"] == "Use when greeting."
+
+    def test_single_quoted_scalar_with_doubled_apostrophe(self):
+        fm, _ = parse_frontmatter("---\nname: 'don''t'\n---\n")
+        assert fm["name"] == "don't"
+
+    def test_unquoted_apostrophe_in_scalar_stays_literal(self):
+        fm, _ = parse_frontmatter("---\ndescription: don't stop\n---\n")
+        assert fm["description"] == "don't stop"
+
+    def test_single_quoted_bracket_value_stays_a_scalar(self):
+        fm, _ = parse_frontmatter("---\nargument-hint: '[--archive | --list]'\n---\n")
+        assert fm["argument-hint"] == "[--archive | --list]"
+
+    def test_apostrophe_in_inline_list_item_does_not_open_a_quote(self):
+        fm, _ = parse_frontmatter("---\ntools: [don't, stop]\n---\n")
+        assert fm["tools"] == ["don't", "stop"]
+
+    def test_quoted_inline_list_items_keep_their_commas(self):
+        fm, _ = parse_frontmatter("---\ntools: ['a, b', don't, \"c, d\", 'don''t']\n---\n")
+        assert fm["tools"] == ["a, b", "don't", "c, d", "don't"]
+
+    def test_single_quotes_in_nested_mapping_and_block_list(self):
+        content = "---\nmetadata:\n  version: '1.0.0'\ntools:\n  - 'Read'\n  - Grep\n---\n"
+        fm, _ = parse_frontmatter(content)
+        assert fm["metadata"] == {"version": "1.0.0"}
+        assert fm["tools"] == ["Read", "Grep"]
+
+
 # ── Cross-cutting: emitted frontmatter must parse as YAML ────────────────────
 
 # Both values are shapes that exist in the repo today: `conductor:manage` has a colon
