@@ -392,10 +392,6 @@ class InstrumentedSagaOrchestrator(SagaOrchestrator):
         saga._start_time = time.monotonic()
         return saga
 
-    async def _on_compensation_started(self, saga: Saga):
-        """Hook invoked immediately after COMPENSATING state is persisted."""
-        pass
-
     async def _on_saga_completed(self, saga: Saga):
         duration = time.monotonic() - getattr(saga, "_start_time", 0)
         saga_completed_total.labels(saga_type=self.saga_type).inc()
@@ -420,7 +416,8 @@ class InstrumentedSagaOrchestrator(SagaOrchestrator):
         `STEP_TIMEOUTS`, or `compensating_threshold` if none is defined) so healthy
         long-running steps such as `create_shipment` (15 min) are not flagged.
 
-        Requires `saga_store.count_in_state(saga_type, state, older_than)`.
+        Requires `saga_store.count_in_state(saga_type, state, older_than)`, where
+        `older_than` is compared against the saga's `updated_at`.
         """
         if pending_threshold is None:
             step_timeouts = getattr(self, "STEP_TIMEOUTS", None) or {}
