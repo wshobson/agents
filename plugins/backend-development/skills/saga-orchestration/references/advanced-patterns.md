@@ -6,7 +6,15 @@ Complex implementations extracted from core skill for deeper reference.
 
 ## Full Saga Orchestrator Base Class
 
-The abstract base handles all state transitions, compensation ordering, and event publishing. Subclass this for every saga type in your system.
+The abstract base handles state transitions, compensation ordering, and event publishing. Subclass this for every saga type in your system.
+
+Each saga has a nonempty list of uniquely named steps. Serialize transitions per
+`saga_id` (including timeout and reply events); in production use a transactional
+state update or compare-and-swap with an outbox to close the save/publish crash
+window. Each forward and compensation command shares a stable `operation_id`.
+Participants must atomically reconcile and cancel that operation, even when
+`original_result` is absent. A cancellation must fence late or retried forward
+commands; a no-op compensation is successful only once that guarantee holds.
 
 ```python
 from abc import ABC, abstractmethod
@@ -88,17 +96,25 @@ class SagaOrchestrator(ABC):
         await self._execute_next_step(saga)
         return saga
 
+    def _active_step(self, saga: Saga, step_name: str) -> Optional[SagaStep]:
+        """Ignore stale, duplicate, unknown and post-compensation replies."""
+        if saga.state != SagaState.PENDING or saga.current_step >= len(saga.steps):
+            return None
+        step = saga.steps[saga.current_step]
+        if step.name != step_name or step.status != "executing":
+            return None
+        return step
+
     async def handle_step_completed(self, saga_id: str, step_name: str, result: Dict):
-        """Handle a successful step reply from a participant service."""
+        """Handle a successful reply only for the active forward step."""
         saga = await self.saga_store.get(saga_id)
+        step = self._active_step(saga, step_name)
+        if step is None:
+            return
 
-        for step in saga.steps:
-            if step.name == step_name:
-                step.status = "completed"
-                step.result = result
-                step.executed_at = datetime.utcnow()
-                break
-
+        step.status = "completed"
+        step.result = result
+        step.executed_at = datetime.utcnow()
         saga.current_step += 1
         saga.updated_at = datetime.utcnow()
 
@@ -107,24 +123,29 @@ class SagaOrchestrator(ABC):
             await self.saga_store.save(saga)
             await self._on_saga_completed(saga)
         else:
-            saga.state = SagaState.PENDING
-            await self.saga_store.save(saga)
             await self._execute_next_step(saga)
 
     async def handle_step_failed(self, saga_id: str, step_name: str, error: str):
         """Handle a step failure and begin compensation."""
         saga = await self.saga_store.get(saga_id)
+        step = self._active_step(saga, step_name)
+        if step is None:
+            return
 
-        for step in saga.steps:
-            if step.name == step_name:
-                step.status = "failed"
-                step.error = error
-                break
-
+        step.status = "failed"
+        step.error = error
         saga.state = SagaState.COMPENSATING
         saga.updated_at = datetime.utcnow()
         await self.saga_store.save(saga)
         await self._compensate(saga)
+
+    def _command(self, saga: Saga, step: SagaStep) -> Dict:
+        return {
+            **saga.data,
+            "saga_id": saga.saga_id,
+            "step_name": step.name,
+            "operation_id": f"{saga.saga_id}:{step.name}"
+        }
 
     async def _execute_next_step(self, saga: Saga):
         """Publish the command for the current step."""
@@ -132,56 +153,51 @@ class SagaOrchestrator(ABC):
             return
 
         step = saga.steps[saga.current_step]
+        saga.state = SagaState.PENDING
         step.status = "executing"
         await self.saga_store.save(saga)
 
-        await self.event_publisher.publish(
-            step.action,
-            {
-                "saga_id": saga.saga_id,
-                "step_name": step.name,
-                **saga.data
-            }
-        )
+        await self.event_publisher.publish(step.action, self._command(saga, step))
 
     async def _compensate(self, saga: Saga):
-        """Execute compensation steps in reverse order."""
-        for i in range(saga.current_step - 1, -1, -1):
+        """Compensate one attempted step at a time, in reverse order."""
+        if saga.state != SagaState.COMPENSATING:
+            return
+
+        # Include the failing step: its side effects may have committed.
+        for i in range(saga.current_step, -1, -1):
             step = saga.steps[i]
-            if step.status == "completed":
+            if step.status == "compensating":
+                return  # Wait for this participant to acknowledge compensation.
+            if step.status in ("completed", "failed"):
                 step.status = "compensating"
                 await self.saga_store.save(saga)
-
                 await self.event_publisher.publish(
                     step.compensation,
-                    {
-                        "saga_id": saga.saga_id,
-                        "step_name": step.name,
-                        "original_result": step.result,
-                        **saga.data
-                    }
+                    {**self._command(saga, step), "original_result": step.result}
                 )
+                return
+
+        # Only undispatched or compensated steps remain.
+        saga.state = SagaState.FAILED
+        saga.updated_at = datetime.utcnow()
+        await self.saga_store.save(saga)
+        await self._on_saga_failed(saga)
 
     async def handle_compensation_completed(self, saga_id: str, step_name: str):
-        """Mark a compensation step done and check if all are finished."""
+        """Advance rollback only after the active compensation succeeds."""
         saga = await self.saga_store.get(saga_id)
-
-        for step in saga.steps:
-            if step.name == step_name:
-                step.status = "compensated"
-                step.compensated_at = datetime.utcnow()
-                break
-
-        all_compensated = all(
-            s.status in ("compensated", "pending", "failed")
-            for s in saga.steps
-        )
-
-        if all_compensated:
-            saga.state = SagaState.FAILED
-            await self._on_saga_failed(saga)
-
+        if saga.state != SagaState.COMPENSATING:
+            return
+        step = next((s for s in saga.steps
+                     if s.name == step_name and s.status == "compensating"), None)
+        if step is None:
+            return
+        step.status = "compensated"
+        step.compensated_at = datetime.utcnow()
+        saga.updated_at = datetime.utcnow()
         await self.saga_store.save(saga)
+        await self._compensate(saga)
 
     async def _on_saga_completed(self, saga: Saga):
         await self.event_publisher.publish(
@@ -223,6 +239,7 @@ class TimeoutSagaOrchestrator(SagaOrchestrator):
             return
 
         step = saga.steps[saga.current_step]
+        saga.state = SagaState.PENDING
         step.status = "executing"
         step.timeout_at = datetime.utcnow() + self.STEP_TIMEOUTS.get(
             step.name, timedelta(minutes=5)
@@ -239,15 +256,15 @@ class TimeoutSagaOrchestrator(SagaOrchestrator):
 
         await self.event_publisher.publish(
             step.action,
-            {"saga_id": saga.saga_id, "step_name": step.name, **saga.data}
+            self._command(saga, step)
         )
 
     async def _check_timeout(self, data: Dict):
         """Called by the scheduler when a step deadline is reached."""
         saga = await self.saga_store.get(data["saga_id"])
-        step = next((s for s in saga.steps if s.name == data["step_name"]), None)
+        step = self._active_step(saga, data["step_name"])
 
-        if step and step.status == "executing":
+        if step is not None:
             await self.handle_step_failed(
                 data["saga_id"],
                 data["step_name"],
@@ -264,7 +281,7 @@ class TimeoutSagaOrchestrator(SagaOrchestrator):
 
 ## Detailed Compensating Transaction Chains
 
-The pattern below shows a full compensation chain for a bank transfer saga. Each compensation is idempotent and always emits a result event — even when the underlying resource is already in the desired state.
+The pattern below shows a full compensation chain for a bank transfer saga. Each compensation is idempotent and emits a result event after successful reconciliation — even when the underlying resource is already in the desired state.
 
 ```python
 class BankTransferSaga(SagaOrchestrator):
@@ -279,7 +296,7 @@ class BankTransferSaga(SagaOrchestrator):
             SagaStep(
                 name="debit_source",
                 action="AccountService.DebitAccount",
-                compensation="AccountService.CreditAccount"  # reverse the debit
+                compensation="AccountService.ReverseOperation"  # reverse the debit
             ),
             SagaStep(
                 name="create_transfer_record",
@@ -289,7 +306,7 @@ class BankTransferSaga(SagaOrchestrator):
             SagaStep(
                 name="credit_destination",
                 action="AccountService.CreditDestinationAccount",
-                compensation="AccountService.DebitAccount"  # reverse the credit
+                compensation="AccountService.ReverseOperation"  # reverse the credit
             ),
             SagaStep(
                 name="notify_parties",
@@ -301,12 +318,10 @@ class BankTransferSaga(SagaOrchestrator):
 
 class AccountService:
     async def handle_debit_account(self, command: Dict):
-        idempotency_key = f"debit-{command['saga_id']}-{command['account_id']}"
-        existing = await self.ledger.find_by_key(idempotency_key)
-        if existing:
-            await self._publish_completed(command, {"transaction_id": existing.id})
-            return
+        idempotency_key = command["operation_id"]
         try:
+            # Debit must atomically honor the operation's cancellation marker and
+            # return the recorded result for duplicate, non-cancelled requests.
             txn = await self.ledger.debit(
                 account_id=command["source_account_id"],
                 amount=command["amount"],
@@ -316,20 +331,15 @@ class AccountService:
         except InsufficientFundsError as e:
             await self._publish_failed(command, str(e))
 
-    async def handle_credit_account(self, command: Dict):
-        """Compensation: credit back a previously debited account."""
-        idempotency_key = f"credit-comp-{command['saga_id']}-{command['account_id']}"
-        existing = await self.ledger.find_by_key(idempotency_key)
-        if not existing:
-            await self.ledger.credit(
-                account_id=command["source_account_id"],
-                amount=command["amount"],
-                idempotency_key=idempotency_key
-            )
-        # Always publish — even if already credited
+    async def handle_reverse_operation(self, command: Dict):
+        """Compensation: reverse only the original debit or credit, if it took effect."""
+        # Atomically reverse the recorded effect once, or fence it if not yet applied.
+        # Do not issue a new unconditional credit using the requested amount.
+        await self.ledger.reverse_or_cancel(operation_id=command["operation_id"])
+        # Always publish on successful reconciliation — including a no-op.
         await self.event_publisher.publish("SagaCompensationCompleted", {
             "saga_id": command["saga_id"],
-            "step_name": "debit_source"
+            "step_name": command["step_name"]
         })
 ```
 

@@ -59,7 +59,10 @@ async def create_order(order_data: Dict, saga_store, event_publisher):
 class InventoryService:
     async def handle_reserve_items(self, command: Dict):
         try:
-            reservation = await self.reserve(command["items"], command["order_id"])
+            reservation = await self.reserve(
+                command["items"], command["order_id"],
+                idempotency_key=command["operation_id"]
+            )
             await self.event_publisher.publish("SagaStepCompleted", {
                 "saga_id": command["saga_id"],
                 "step_name": "reserve_inventory",
@@ -73,13 +76,9 @@ class InventoryService:
             })
 
     async def handle_release_reservation(self, command: Dict):
-        """Compensation — idempotent, always publishes completion."""
-        try:
-            await self.release_reservation(
-                command["original_result"]["reservation_id"]
-            )
-        except ReservationNotFoundError:
-            pass  # Already released — treat as success
+        """Reconcile by operation ID, even when the reserve reply was lost."""
+        # Atomically release once or fence a reservation that has not arrived yet.
+        await self.release_or_cancel_reservation(command["operation_id"])
         await self.event_publisher.publish("SagaCompensationCompleted", {
             "saga_id": command["saga_id"],
             "step_name": "reserve_inventory"
@@ -176,23 +175,17 @@ class OrderChoreographySaga:
 
 ### Template 3: Idempotent Step Guards
 
-Every participant must guard against duplicate command delivery. Store an idempotency key before executing and return the cached result on replay.
+Every participant must guard against duplicate command delivery. Use the
+orchestrator's stable operation ID and persist it atomically with the effect.
+The operation journal must also honor compensation cancellation markers; a
+cancelled operation must never recreate its effect. The reservation method below
+must enforce that contract and return the cached result on a non-cancelled replay.
 
 ```python
 async def handle_reserve_items(self, command: Dict):
     """Idempotency-guarded reservation step."""
-    idempotency_key = f"reserve-{command['order_id']}"
-    existing = await self.reservation_store.find_by_key(idempotency_key)
-    if existing:
-        # Already executed — return the previous result without side effects
-        await self.event_publisher.publish("SagaStepCompleted", {
-            "saga_id": command["saga_id"],
-            "step_name": "reserve_inventory",
-            "result": {"reservation_id": existing.id}
-        })
-        return
+    idempotency_key = command["operation_id"]
 
-    # First execution
     reservation = await self.reserve(
         items=command["items"],
         order_id=command["order_id"],
@@ -239,7 +232,7 @@ No central coordinator.    Central coordinator sends
 | ---------------- | ------------------------------------------------- |
 | **Started**      | Saga initiated, first step dispatched             |
 | **Pending**      | Waiting for a step reply from a participant       |
-| **Compensating** | A step failed; rolling back completed steps       |
+| **Compensating** | A step failed; rolling back attempted steps       |
 | **Completed**    | All forward steps succeeded                       |
 | **Failed**       | Saga failed and all compensations have finished   |
 
@@ -249,8 +242,8 @@ No central coordinator.    Central coordinator sends
 | ------------------------------------ | ----------------------------------------------------- |
 | Step never started                   | No compensation needed (skip)                         |
 | Step completed successfully          | Run compensation command                              |
-| Step failed before completion        | No compensation needed; mark failed                   |
+| Step failed or timed out after dispatch | Reconcile and compensate by operation ID; reply may be lost |
 | Compensation itself fails            | Retry with backoff → DLQ → manual intervention alert  |
-| Step result no longer exists         | Treat compensation as success (idempotency)           |
+| No forward effect exists             | Fence the operation against late execution, then acknowledge |
 
 ---

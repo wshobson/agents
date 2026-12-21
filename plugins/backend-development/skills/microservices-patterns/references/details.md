@@ -269,10 +269,26 @@ async def handle_order_created(event_data: dict):
 
 ### Pattern 3: Saga Pattern (Distributed Transactions)
 
+A timeout or unsuccessful reply does not prove that the participant performed no
+work. Register compensation before dispatching each action and use a stable
+operation ID known to both the action and its compensation, even if no result
+arrives. The illustrative service methods below must atomically reconcile by
+operation ID: undo an existing effect once, or record a cancellation that prevents
+a delayed or retried action from creating the effect later. Persist saga and
+operation IDs before dispatch in production; reuse them on recovery.
+
 ```python
 # Saga orchestration for order fulfillment
+from dataclasses import dataclass, field
 from enum import Enum
 from typing import List, Callable
+from uuid import uuid4
+
+@dataclass
+class StepResult:
+    success: bool
+    data: dict = field(default_factory=dict)
+    error: str | None = None
 
 class SagaStep:
     """Single step in saga."""
@@ -292,6 +308,12 @@ class SagaStatus(Enum):
     COMPLETED = "completed"
     COMPENSATING = "compensating"
     FAILED = "failed"
+
+@dataclass
+class SagaResult:
+    status: SagaStatus
+    data: dict = field(default_factory=dict)
+    error: str | None = None
 
 class OrderFulfillmentSaga:
     """Orchestrated saga for order fulfillment."""
@@ -320,54 +342,61 @@ class OrderFulfillmentSaga:
             )
         ]
 
-    async def execute(self, order_data: dict) -> SagaResult:
-        """Execute saga steps."""
-        completed_steps = []
-        context = {"order_data": order_data}
+    async def execute(self, order_data: dict, saga_id: str | None = None) -> SagaResult:
+        """Execute saga steps; compensate every attempted operation on failure."""
+        saga_id = saga_id or str(uuid4())
+        attempted_steps = []
+        context = {
+            "order_data": order_data,
+            "operation_ids": {step.name: f"{saga_id}:{step.name}" for step in self.steps},
+        }
 
         try:
             for step in self.steps:
-                # Execute step
+                # Record intent BEFORE calling the participant.
+                attempted_steps.append(step)
                 result = await step.action(context)
                 if not result.success:
-                    # Compensate
-                    await self.compensate(completed_steps, context)
-                    return SagaResult(
-                        status=SagaStatus.FAILED,
-                        error=result.error
-                    )
-
-                completed_steps.append(step)
+                    raise RuntimeError(result.error or f"{step.name} failed")
                 context.update(result.data)
 
             return SagaResult(status=SagaStatus.COMPLETED, data=context)
 
         except Exception as e:
-            # Compensate on error
-            await self.compensate(completed_steps, context)
-            return SagaResult(status=SagaStatus.FAILED, error=str(e))
+            # Do not claim rollback succeeded if any compensation is unresolved.
+            rolled_back = await self.compensate(attempted_steps, context)
+            status = SagaStatus.FAILED if rolled_back else SagaStatus.COMPENSATING
+            return SagaResult(status=status, data=context, error=str(e))
 
-    async def compensate(self, completed_steps: List[SagaStep], context: dict):
-        """Execute compensating actions in reverse order."""
-        for step in reversed(completed_steps):
+    async def compensate(self, attempted_steps: List[SagaStep], context: dict) -> bool:
+        """Undo all attempted operations in reverse order."""
+        for step in reversed(attempted_steps):
             try:
                 await step.compensation(context)
             except Exception as e:
-                # Log compensation failure
+                # Persist this unresolved step and retry it before earlier steps.
                 print(f"Compensation failed for {step.name}: {e}")
+                return False
+        return True
 
     # Step implementations
     async def create_order(self, context: dict) -> StepResult:
-        order = await order_service.create(context["order_data"])
+        order = await order_service.create(
+            context["order_data"],
+            operation_id=context["operation_ids"]["create_order"]
+        )
         return StepResult(success=True, data={"order_id": order.id})
 
     async def cancel_order(self, context: dict):
-        await order_service.cancel(context["order_id"])
+        await order_service.cancel_by_operation(
+            operation_id=context["operation_ids"]["create_order"]
+        )
 
     async def reserve_inventory(self, context: dict) -> StepResult:
         result = await inventory_service.reserve(
             context["order_id"],
-            context["order_data"]["items"]
+            context["order_data"]["items"],
+            operation_id=context["operation_ids"]["reserve_inventory"]
         )
         return StepResult(
             success=result.success,
@@ -375,12 +404,15 @@ class OrderFulfillmentSaga:
         )
 
     async def release_inventory(self, context: dict):
-        await inventory_service.release(context["reservation_id"])
+        await inventory_service.release_by_operation(
+            operation_id=context["operation_ids"]["reserve_inventory"]
+        )
 
     async def process_payment(self, context: dict) -> StepResult:
         result = await payment_service.charge(
             context["order_id"],
-            context["order_data"]["total"]
+            context["order_data"]["total"],
+            operation_id=context["operation_ids"]["process_payment"]
         )
         return StepResult(
             success=result.success,
@@ -389,7 +421,21 @@ class OrderFulfillmentSaga:
         )
 
     async def refund_payment(self, context: dict):
-        await payment_service.refund(context["transaction_id"])
+        await payment_service.refund_by_operation(
+            operation_id=context["operation_ids"]["process_payment"]
+        )
+
+    async def confirm_order(self, context: dict) -> StepResult:
+        await order_service.confirm(
+            context["order_id"],
+            operation_id=context["operation_ids"]["confirm_order"]
+        )
+        return StepResult(success=True)
+
+    async def cancel_order_confirmation(self, context: dict):
+        await order_service.cancel_confirmation_by_operation(
+            operation_id=context["operation_ids"]["confirm_order"]
+        )
 ```
 
 ## Resilience Patterns
