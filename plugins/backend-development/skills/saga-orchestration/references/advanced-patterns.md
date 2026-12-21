@@ -124,6 +124,7 @@ class SagaOrchestrator(ABC):
         saga.state = SagaState.COMPENSATING
         saga.updated_at = datetime.utcnow()
         await self.saga_store.save(saga)
+        await self._on_compensation_started(saga)
         await self._compensate(saga)
 
     async def _execute_next_step(self, saga: Saga):
@@ -182,6 +183,10 @@ class SagaOrchestrator(ABC):
             await self._on_saga_failed(saga)
 
         await self.saga_store.save(saga)
+
+    async def _on_compensation_started(self, saga: Saga):
+        """Hook invoked immediately after COMPENSATING state is persisted."""
+        pass
 
     async def _on_saga_completed(self, saga: Saga):
         await self.event_publisher.publish(
@@ -387,6 +392,10 @@ class InstrumentedSagaOrchestrator(SagaOrchestrator):
         saga._start_time = time.monotonic()
         return saga
 
+    async def _on_compensation_started(self, saga: Saga):
+        """Hook invoked immediately after COMPENSATING state is persisted."""
+        pass
+
     async def _on_saga_completed(self, saga: Saga):
         duration = time.monotonic() - getattr(saga, "_start_time", 0)
         saga_completed_total.labels(saga_type=self.saga_type).inc()
@@ -395,19 +404,37 @@ class InstrumentedSagaOrchestrator(SagaOrchestrator):
         ).observe(duration)
         await super()._on_saga_completed(saga)
 
-    async def handle_step_failed(self, saga_id: str, step_name: str, error: str):
+    async def _on_compensation_started(self, saga: Saga):
         saga_compensating_total.labels(saga_type=self.saga_type).inc()
-        await super().handle_step_failed(saga_id, step_name, error)
+        await super()._on_compensation_started(saga)
 
-    async def report_stuck(self, threshold: timedelta = timedelta(minutes=10)):
+    async def report_stuck(
+        self,
+        compensating_threshold: timedelta = timedelta(minutes=10),
+        pending_threshold: Optional[timedelta] = None,
+    ):
         """Call periodically to publish stuck-saga counts for alerting.
+
+        Uses `compensating_threshold` for COMPENSATING sagas and `pending_threshold`
+        for PENDING sagas (defaulting past the longest configured step SLA in
+        `STEP_TIMEOUTS`, or `compensating_threshold` if none is defined) so healthy
+        long-running steps such as `create_shipment` (15 min) are not flagged.
 
         Requires `saga_store.count_in_state(saga_type, state, older_than)`.
         """
-        cutoff = datetime.utcnow() - threshold
-        for state in (SagaState.COMPENSATING, SagaState.PENDING):
+        if pending_threshold is None:
+            step_timeouts = getattr(self, "STEP_TIMEOUTS", None) or {}
+            max_step_sla = max(step_timeouts.values(), default=timedelta(0))
+            pending_threshold = max(compensating_threshold, max_step_sla + timedelta(minutes=5))
+
+        now = datetime.utcnow()
+        thresholds = {
+            SagaState.COMPENSATING: compensating_threshold,
+            SagaState.PENDING: pending_threshold,
+        }
+        for state, threshold in thresholds.items():
             count = await self.saga_store.count_in_state(
-                self.saga_type, state, older_than=cutoff
+                self.saga_type, state, older_than=now - threshold
             )
             saga_stuck_gauge.labels(
                 saga_type=self.saga_type, state=state.value
@@ -424,10 +451,10 @@ class InstrumentedSagaOrchestrator(SagaOrchestrator):
 
 ### Stuck Saga Detection Query (Prometheus)
 
-Flag sagas that have been in COMPENSATING or PENDING for more than 10 minutes:
+Flag sagas that exceed their state threshold (10 minutes in COMPENSATING, or past the applicable step SLA in PENDING):
 
 ```promql
-# Alert: saga stuck in COMPENSATING or PENDING for > 10 min
+# Alert: saga stuck in COMPENSATING (> 10 min) or PENDING (> step SLA)
 saga_stuck_count > 0
 
 # Alert: saga completion rate drops below 95%
