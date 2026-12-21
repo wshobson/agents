@@ -53,7 +53,7 @@ Detailed pattern documentation lives in `references/details.md`. Read that file 
 **Workflow Violations**:
 
 - Using `datetime.now()` instead of `workflow.now()`
-- Threading or async operations in workflow code
+- Threading or blocking calls in workflow code (workflows are `async def`)
 - Calling external APIs directly from workflow
 - Non-deterministic logic in workflows
 
