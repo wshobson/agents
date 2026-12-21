@@ -89,9 +89,11 @@ def parse_frontmatter(content: str) -> tuple[dict, str]:
                 in_list = False
                 continue
             if _SINGLE_QUOTED_SCALAR_RE.fullmatch(val):
-                val = val[1:-1].replace("''", "'")
-            else:
-                val = val.strip('"')
+                # A single-quoted scalar is always a string, even when it holds `[` or nothing.
+                fields[current_key] = val[1:-1].replace("''", "'")
+                in_list = False
+                continue
+            val = val.strip('"')
             if val == "[":
                 fields[current_key] = []
                 in_list = True

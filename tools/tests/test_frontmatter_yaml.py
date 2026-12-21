@@ -116,6 +116,11 @@ class TestParseFrontmatterSingleQuotes:
         fm, _ = parse_frontmatter("""---\ndescription: '"quoted"'\n---\nbody""")
         assert fm["description"] == '"quoted"'
 
+    @pytest.mark.parametrize("inner", ["[", "[a, b]"])
+    def test_single_quoted_bracket_value_stays_a_string(self, inner: str):
+        fm, _ = parse_frontmatter(f"---\ndescription: '{inner}'\n---\nbody")
+        assert fm["description"] == inner
+
     @pytest.mark.parametrize(
         "raw",
         [
