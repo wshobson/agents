@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 
 import pytest
+from temporalio import workflow as sdk_workflow
 
 _PLUGIN = Path(__file__).resolve().parents[2] / "plugins/backend-development"
 _AGENT_DOC = _PLUGIN / "agents/temporal-python-pro.md"
@@ -81,13 +82,18 @@ def test_determinism_rules_allow_asyncio_locks() -> None:
     banned = [line for line in text.splitlines() if line.startswith("- No threading")]
     assert banned, "missing the determinism rule that bans threading"
     for line in banned:
-        assert "asyncio" in line, (
-            "The SDK allows asyncio.Lock and asyncio.Semaphore inside workflows, so the rule "
-            f"has to say so: {line!r}"
+        lowered = line.lower()
+        assert "asyncio.lock" in lowered and "asyncio.semaphore" in lowered, (
+            f"The rule has to name the primitives the SDK allows: {line!r}"
+        )
+        assert "fine" in lowered or "allowed" in lowered, (
+            f"The rule has to grant the permission, not only mention the names: {line!r}"
+        )
+        assert "banned" not in lowered and "prohibited" not in lowered, (
+            f"The rule must not ban the primitives the SDK allows: {line!r}"
         )
 
 
 def test_allowlist_matches_the_installed_sdk() -> None:
-    workflow = pytest.importorskip("temporalio.workflow")
-    missing = {name for name in _WORKFLOW_MODULE_API if not hasattr(workflow, name)}
+    missing = {name for name in _WORKFLOW_MODULE_API if not hasattr(sdk_workflow, name)}
     assert not missing, f"allowlisted names absent from the installed SDK: {sorted(missing)}"
