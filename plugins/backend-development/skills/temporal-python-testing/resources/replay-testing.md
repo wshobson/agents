@@ -143,18 +143,20 @@ class GoodWorkflow:
 ### Testing Determinism
 
 ```python
+# Define the workflow at module level. The SDK rejects a workflow class
+# defined inside a function.
+@workflow.defn
+class DeterministicWorkflow:
+    @workflow.run
+    async def run(self, seed: int) -> list[int]:
+        # Use workflow.random() for determinism
+        rng = workflow.random()
+        rng.seed(seed)
+        return [rng.randint(1, 100) for _ in range(10)]
+
 @pytest.mark.asyncio
 async def test_workflow_determinism():
     """Verify workflow produces same output on multiple runs"""
-
-    @workflow.defn
-    class DeterministicWorkflow:
-        @workflow.run
-        async def run(self, seed: int) -> list[int]:
-            # Use workflow.random() for determinism
-            rng = workflow.random()
-            rng.seed(seed)
-            return [rng.randint(1, 100) for _ in range(10)]
 
     env = await WorkflowEnvironment.start_time_skipping()
 
@@ -197,8 +199,8 @@ async def export_workflow_history(workflow_id: str, output_file: str):
     history = await handle.fetch_history()
 
     # Save to file for replay testing
-    with open(output_file, "wb") as f:
-        f.write(history.SerializeToString())
+    with open(output_file, "w") as f:
+        f.write(history.to_json())
 
     print(f"Exported history to {output_file}")
 ```
@@ -206,15 +208,15 @@ async def export_workflow_history(workflow_id: str, output_file: str):
 ### Replaying from File
 
 ```python
+from temporalio.client import WorkflowHistory
 from temporalio.worker import Replayer
-from temporalio.api.history.v1 import History
 
 async def test_replay_from_file():
     """Replay workflow from exported history file"""
 
     # Load history from file
-    with open("workflow_histories/order-123.pb", "rb") as f:
-        history = History.FromString(f.read())
+    with open("workflow_histories/order-123.json") as f:
+        history = WorkflowHistory.from_json("order-123", f.read())
 
     # Replay with current workflow code
     replayer = Replayer(workflows=[OrderWorkflow])
@@ -356,20 +358,22 @@ async def test_replay_all_histories():
 ### Testing Code Evolution
 
 ```python
+# Define the workflow at module level. The SDK rejects a workflow class
+# defined inside a function.
+@workflow.defn
+class EvolvingWorkflow:
+    @workflow.run
+    async def run(self) -> str:
+        # New executions record the patch and take the new path. A history
+        # recorded before the patch replays the old path instead.
+        if workflow.patched("feature-flag"):
+            return "version-2"
+
+        return "version-1"
+
 @pytest.mark.asyncio
 async def test_workflow_patch_compatibility():
     """Test a workflow that puts new behavior behind a patch"""
-
-    @workflow.defn
-    class EvolvingWorkflow:
-        @workflow.run
-        async def run(self) -> str:
-            # New executions record the patch and take the new path. A history
-            # recorded before the patch replays the old path instead.
-            if workflow.patched("feature-flag"):
-                return "version-2"
-
-            return "version-1"
 
     env = await WorkflowEnvironment.start_time_skipping()
 
