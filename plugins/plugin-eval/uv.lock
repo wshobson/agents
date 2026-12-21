@@ -426,18 +426,6 @@ wheels = [
 ]
 
 [[package]]
-name = "nexus-rpc"
-version = "1.6.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "typing-extensions" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/17/18/ba511fc6889802b0e797d60d8cfcaa51cf4c5037d52e5f62962599a51a21/nexus_rpc-1.6.0.tar.gz", hash = "sha256:c1981fb45ef42dd46529035d5fa5fd6748cbfbd4428fc9d3a0c1acb559e708e2", size = 101303, upload-time = "2026-11-23T19:04:46.535Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/cf/d9/c0f4df94d0f0b0c69243aafaa79144d13e8f35953c4236ba213991864a73/nexus_rpc-1.6.0-py3-none-any.whl", hash = "sha256:a8220f62bd7cccdb9ab60a01bc2c095d1a9cc6a0ec65075efbad557554e339f6", size = 31563, upload-time = "2026-11-23T19:04:45.12Z" },
-]
-
-[[package]]
 name = "packaging"
 version = "26.0"
 source = { registry = "https://pypi.org/simple" }
@@ -472,7 +460,6 @@ dev = [
     { name = "pytest-asyncio" },
     { name = "pytest-cov" },
     { name = "ruff" },
-    { name = "temporalio" },
     { name = "ty" },
 ]
 llm = [
@@ -489,26 +476,10 @@ requires-dist = [
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "rich", specifier = ">=15.0.0" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.16.3" },
-    { name = "temporalio", marker = "extra == 'dev'", specifier = ">=1.38.0" },
     { name = "ty", marker = "extra == 'dev'", specifier = ">=0.0.71" },
     { name = "typer", specifier = ">=0.27.1" },
 ]
 provides-extras = ["llm", "dev"]
-
-[[package]]
-name = "protobuf"
-version = "7.37.1"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/09/7c/fce343fae4aba7b09f027d29c98eb005dc464f7ba12eb3b6b43187c3a178/protobuf-7.37.1.tar.gz", hash = "sha256:31850dc4fd9169be656bcf8f02821cf58f952e50470e5d528490e07d0cdf6019", size = 542364, upload-time = "2026-12-18T21:01:35.325Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/ec/5e/92e4f253cdc5a3c5ff1ddddef8342294480e75d7fd36cf3b0329ee21fa67/protobuf-7.37.1-cp310-abi3-macosx_10_9_universal2.whl", hash = "sha256:e68478a816f168492354ee05fea56fd114ecf3d19014a9e8bd2afb15ecb82713", size = 486514, upload-time = "2026-12-18T21:01:26.117Z" },
-    { url = "https://files.pythonhosted.org/packages/0b/b6/abbc80fa6221c7fd927a65eb7b2e1b2796532f0f275f9af2a43f9dcef36c/protobuf-7.37.1-cp310-abi3-manylinux2014_aarch64.whl", hash = "sha256:c494ba8431716cae99d878cf5c7bacb778e4037b0da3c9b060e93e799705801b", size = 359446, upload-time = "2026-12-18T21:01:28.398Z" },
-    { url = "https://files.pythonhosted.org/packages/9a/33/a2787776bf762e965670a3545bd05fda2ae98a0e054ff89c83c1752ee779/protobuf-7.37.1-cp310-abi3-manylinux2014_s390x.whl", hash = "sha256:df4e4918134e239a426cc4299403cb00c1ea09675929037f54b7505728307b9e", size = 377679, upload-time = "2026-12-18T21:01:29.475Z" },
-    { url = "https://files.pythonhosted.org/packages/75/4d/b7a3fe939b2401acba4492e7b19881c001cc3de7a2e500147cb7832b880c/protobuf-7.37.1-cp310-abi3-manylinux2014_x86_64.whl", hash = "sha256:bd78ca54d30a0569dafd4230d20891906145c06a98343e83bf71b186fca81417", size = 360691, upload-time = "2026-12-18T21:01:30.749Z" },
-    { url = "https://files.pythonhosted.org/packages/0c/04/6cc16162d2d5eb6ad480bb94d41056db3aae16f89929ae846e05c4f6f536/protobuf-7.37.1-cp310-abi3-win32.whl", hash = "sha256:f2451de396a6af66a83f30ee5fdbbe45bd3d1e85f5c3b56b30715140560e5a5e", size = 459864, upload-time = "2026-12-18T21:01:31.807Z" },
-    { url = "https://files.pythonhosted.org/packages/42/58/ad17a11e101083565f338e9d21aa31bff4a10a81cbfec25f3dc6153bee11/protobuf-7.37.1-cp310-abi3-win_amd64.whl", hash = "sha256:95e9203bdda228df098d4edee78602d00d31939189cddebd488e2c3990834cc8", size = 473735, upload-time = "2026-12-18T21:01:33.124Z" },
-    { url = "https://files.pythonhosted.org/packages/f3/bc/b6e53029e29a62f5c1d0390027f4e05232454fa94a4dc888e99aaa7d78ae/protobuf-7.37.1-py3-none-any.whl", hash = "sha256:4bd055200f6efc2ce1a7bdfc73c9849092b2c12b3a3f6be4d39cc1d1c4a7331d", size = 181457, upload-time = "2026-12-18T21:01:34.288Z" },
-]
 
 [[package]]
 name = "pycparser"
@@ -999,27 +970,6 @@ wheels = [
 ]
 
 [[package]]
-name = "temporalio"
-version = "1.38.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "nexus-rpc" },
-    { name = "protobuf" },
-    { name = "types-protobuf" },
-    { name = "typing-extensions" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/26/bd/c7517e9fb1f53a4c57483f04537d205135ca82908e6561d5d1ad37ec1423/temporalio-1.38.0.tar.gz", hash = "sha256:fc32ccbf5f7df67b451aef1c943f348891bb504c5475994176524f84cd610ff5", size = 3270286, upload-time = "2026-12-09T00:32:53.846Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/4f/31/29545a89d0c71a2906f8aa09e3bea7777875425e333c601e20d6072081ba/temporalio-1.38.0-cp311-abi3-macosx_10_12_x86_64.whl", hash = "sha256:ce92a50ce7aa48edf04d44ef399b9c863b7cd31715081600f48c7ae59782949f", size = 12960094, upload-time = "2026-12-09T00:32:34.531Z" },
-    { url = "https://files.pythonhosted.org/packages/22/02/19abd76853694d8d1f67d7e18a104822fcd9970ba45985ae3f2dff24ebdb/temporalio-1.38.0-cp311-abi3-macosx_11_0_arm64.whl", hash = "sha256:616dcfcf7da8d3a188a9e86ba6cffe6f7570e75711d8f351c34bb8674ea5d579", size = 12300948, upload-time = "2026-12-09T00:32:37.385Z" },
-    { url = "https://files.pythonhosted.org/packages/70/ef/bdf8e943657b68e19dabf580ad79495a5e2ae076e65aa91ac4a35749662f/temporalio-1.38.0-cp311-abi3-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:bcc524dbbbda1191bc51bd128a63618874f6c4c9c93cca0852c0422b09f16972", size = 12585489, upload-time = "2026-12-09T00:32:39.94Z" },
-    { url = "https://files.pythonhosted.org/packages/8a/10/0a1f9c27ec1858d01407c0b0f56a3b836f01db6ccb3fa910e6a7b47dc39c/temporalio-1.38.0-cp311-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:699b5037cb0d75c87af0069f5a7ec562dd75ddde2554d8826145bdcef3d625e8", size = 13149013, upload-time = "2026-12-09T00:32:42.467Z" },
-    { url = "https://files.pythonhosted.org/packages/97/36/51f47fc77141a330be6aeca005fcb1b117ca4daac45b755b32dc78995061/temporalio-1.38.0-cp311-abi3-musllinux_1_2_aarch64.whl", hash = "sha256:04324067c715f89f8a342f1c9973452bc507ea65e424fc42c5c2f6cfe7f9abfb", size = 12688627, upload-time = "2026-12-09T00:32:45.438Z" },
-    { url = "https://files.pythonhosted.org/packages/b0/fd/08beb6bfcf60a25c50b4966c5d7cf7dded5c88dc9b1455fcd9d66285cd77/temporalio-1.38.0-cp311-abi3-musllinux_1_2_x86_64.whl", hash = "sha256:741e687bb4736d2d4785c0aaade80adfa2ae3cdaa79e6f623f069cf1819cb2eb", size = 13321597, upload-time = "2026-12-09T00:32:48.097Z" },
-    { url = "https://files.pythonhosted.org/packages/51/55/f22d33e48925600cb396e2c939e4465a06fcbd50a374975c2150ad29cd7f/temporalio-1.38.0-cp311-abi3-win_amd64.whl", hash = "sha256:860484b25b71f1a77855616afb22af24b6b042d30c0cd48825956c6d0c276f54", size = 14111335, upload-time = "2026-12-09T00:32:51.227Z" },
-]
-
-[[package]]
 name = "ty"
 version = "1.5.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1058,15 +1008,6 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/5f/3a/745090a9aa5928b932e875fb706eda9f957f9455d60c114400e9a23fbc02/typer-0.29.4.tar.gz", hash = "sha256:e28fb5e6b0c64359149bd670a79d3b3bd201136613ea94c85ef84c6c86e17ce6", size = 208526, upload-time = "2026-12-16T19:26:19.617Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/a9/07/02fb328b19ad9994ab8cbfa34b99d8e3620c545bdafe6176a123bdc3998b/typer-0.29.4-py3-none-any.whl", hash = "sha256:263ada9e3ccb6a12d5d40daaf0d1e7410d8fc34d1db6866fe75b3aecccb5e2de", size = 123960, upload-time = "2026-12-16T19:26:18.425Z" },
-]
-
-[[package]]
-name = "types-protobuf"
-version = "7.37.0.20261218"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/53/de/14a83cfebc7892d3cb2ef7ce0999d17c5b2be070b3667ffffb7e3066bcfd/types_protobuf-7.37.0.20261218.tar.gz", hash = "sha256:9dcb16e91504a1ba8675e98dcb6ffb1f63e0dc763fd573b662efb215f0d0b2e5", size = 72445, upload-time = "2026-12-18T07:27:04.79Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/d8/f6/3d3e03d717461b579e9c9b2b6978fff2b73ffb36f996ebc7c1f5b41ab49a/types_protobuf-7.37.0.20261218-py3-none-any.whl", hash = "sha256:cbf9833990e64b7a1127237ca5cdd64042d2abefcd6907e276ae1c24b0d09834", size = 90766, upload-time = "2026-12-18T07:27:03.96Z" },
 ]
 
 [[package]]

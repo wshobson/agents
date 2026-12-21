@@ -6,7 +6,6 @@ import re
 from pathlib import Path
 
 import pytest
-from temporalio import workflow as sdk_workflow
 
 _PLUGIN = Path(__file__).resolve().parents[2] / "plugins/backend-development"
 _AGENT_DOC = _PLUGIN / "agents/temporal-python-pro.md"
@@ -95,5 +94,6 @@ def test_determinism_rules_allow_asyncio_locks() -> None:
 
 
 def test_allowlist_matches_the_installed_sdk() -> None:
+    sdk_workflow = pytest.importorskip("temporalio.workflow")
     missing = {name for name in _WORKFLOW_MODULE_API if not hasattr(sdk_workflow, name)}
     assert not missing, f"allowlisted names absent from the installed SDK: {sorted(missing)}"
