@@ -17,6 +17,9 @@ uv run plugin-eval score path/to/skill --depth quick
 # Static and LLM judge layers, experimental, needs `uv sync --extra llm`
 uv run plugin-eval score path/to/skill --depth standard
 
+# Average three judge runs and report their spread, at 12 judge calls instead of 4
+uv run plugin-eval score path/to/skill --depth standard --judges 3
+
 # All three layers at deep depth (experimental)
 uv run plugin-eval certify path/to/skill
 ```
@@ -27,7 +30,7 @@ uv run plugin-eval certify path/to/skill
    Plugin-level scores and badges, including the ones in the weekly CI report, come from this
    layer alone.
 2. The LLM judge (experimental) makes four model calls and returns four holistic scores from 0
-   to 1.
+   to 1. `--judges N` repeats it N times, at four calls each, and averages the scores.
 3. Monte Carlo (experimental) sends 50 to 100 prompts to the model and records how often it
    replies, how long the replies are, how often it errors, and how many tokens it uses.
 
