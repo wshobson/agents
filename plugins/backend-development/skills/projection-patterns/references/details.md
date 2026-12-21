@@ -8,6 +8,7 @@
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import Dict, Any, Callable, List
+import asyncio
 import asyncpg
 
 @dataclass
@@ -51,6 +52,11 @@ class Projector:
         self.event_store = event_store
         self.checkpoint_store = checkpoint_store
         self.projections: List[Projection] = []
+        self._locks: Dict[str, asyncio.Lock] = {}
+
+    def _lock_for(self, projection: Projection) -> asyncio.Lock:
+        # Single-process lock only; use an external or database lock across processes.
+        return self._locks.setdefault(projection.name, asyncio.Lock())
 
     def register(self, projection: Projection):
         self.projections.append(projection)
@@ -59,7 +65,8 @@ class Projector:
         """Run all projections continuously."""
         while True:
             for projection in self.projections:
-                await self._run_projection(projection, batch_size)
+                async with self._lock_for(projection):
+                    await self._run_projection(projection, batch_size)
             await asyncio.sleep(0.1)
 
     async def _run_projection(self, projection: Projection, batch_size: int) -> int:
@@ -81,13 +88,19 @@ class Projector:
 
     async def rebuild(self, projection: Projection, batch_size: int = 1000):
         """Rebuild a projection from scratch."""
-        await projection.reset()
-        await self.checkpoint_store.delete(projection.name)
-        while await self._run_projection(projection, batch_size=batch_size) > 0:
-            pass
+        if batch_size <= 0:
+            raise ValueError("batch_size must be a positive integer")
+
+        # Delete checkpoint before reset so a failure between the two forces replay
+        # from position 0 instead of leaving an empty model with an old checkpoint.
+        async with self._lock_for(projection):
+            await self.checkpoint_store.delete(projection.name)
+            await projection.reset()
+            while await self._run_projection(projection, batch_size=batch_size) > 0:
+                pass
 ```
 
-> **Idempotency note:** Because `_run_projection` runs `projection.apply(event)` and `checkpoint_store.save(...)` as separate writes, per-entity projections (Templates 2 and 5) guard each write with a per-row `last_position` column. Aggregating projections that update shared rows from many events (such as `DailySalesProjection` in Template 4) should persist the read-model update and checkpoint in the same database transaction.
+> **Idempotency note:** Because `_run_projection` runs `projection.apply(event)` and `checkpoint_store.save(...)` as separate writes, per-entity projections (Templates 2 and 5) guard each write with a per-row `last_position` column. Aggregating projections that update shared rows from many events (such as `DailySalesProjection` in Template 4) should persist the read-model update and checkpoint in the same database transaction. Likewise, for crash-safe rebuilds in production, execute `reset` and checkpoint deletion in the same database transaction when possible, or persist a rebuild marker before resetting across separate stores so recovery completes the full rebuild before normal processing resumes.
 
 ### Template 2: Order Summary Projection
 
@@ -257,7 +270,13 @@ class ProductSearchProjection(Projection):
 
     async def reset(self) -> None:
         if await self.es.indices.exists(index=self.index):
-            await self.es.indices.delete(index=self.index)
+            await self.es.delete_by_query(
+                index=self.index,
+                query={"match_all": {}},
+                refresh=True,
+            )
+        else:
+            await self.es.indices.create(index=self.index)
 
     async def apply(self, event: Event) -> None:
         if event.event_type == "ProductCreated":
