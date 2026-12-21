@@ -5,10 +5,11 @@
 ### Pattern 1: Optimal Partitioning
 
 ```python
-# Calculate optimal partition count
+# Calculate optimal in-memory (task) partition count. Not the same as
+# directory partitions from partitionBy(), output file size or Parquet row-group size.
 def calculate_partitions(data_size_gb: float, partition_size_mb: int = 128) -> int:
     """
-    Optimal partition size: 128MB - 256MB
+    Optimal in-memory partition size: 128MB - 256MB of data per task
     Too few: Under-utilization, memory pressure
     Too many: Task scheduling overhead
     """
@@ -24,7 +25,13 @@ df_coalesced = df.coalesce(100)
 df = (spark.read.parquet("s3://bucket/data/")
     .filter(F.col("date") == "2024-01-01"))  # Spark pushes this down
 
-# Write with partitioning for future queries
+# Write with directory (Hive-style) partitioning for future queries; keep it
+# low-cardinality, or each directory gets many small files.
+# partitionOverwriteMode defaults to "static": mode("overwrite") on a partitioned
+# path then deletes every partition, not only the ones in df. Use "dynamic" to
+# replace only the partitions present in df (or Delta replaceWhere /
+# Iceberg overwritePartitions() on table formats).
+spark.conf.set("spark.sql.sources.partitionOverwriteMode", "dynamic")
 (df.write
     .partitionBy("year", "month", "day")
     .mode("overwrite")
@@ -53,7 +60,10 @@ result = large_df.join(
 # Requires shuffle, but handles any size
 result = large_df1.join(large_df2, on="key", how="inner")
 
-# 3. Bucket Join - Pre-sorted, no shuffle at join time
+# 3. Bucket Join - legacy Hive/Spark bucketing, no shuffle at join time
+# Modern default: Iceberg bucket() partitioning + storage-partitioned join
+# (spark.sql.sources.v2.bucketing.enabled) or Delta liquid clustering.
+# Use bucketBy only for plain Spark/Hive tables; both sides need the same bucket count.
 # Write bucketed tables
 (df.write
     .bucketBy(200, "customer_id")
@@ -67,8 +77,8 @@ customers = spark.table("bucketed_customers")  # Same bucket count
 result = orders.join(customers, on="customer_id")
 
 # 4. Skew Join Handling
-# Enable AQE skew join optimization
-spark.conf.set("spark.sql.adaptive.skewJoin.enabled", "true")
+# AQE skew join is on by default (Spark 3.2+); the values below are the defaults,
+# lower them to split skewed partitions more aggressively
 spark.conf.set("spark.sql.adaptive.skewJoin.skewedPartitionFactor", "5")
 spark.conf.set("spark.sql.adaptive.skewJoin.skewedPartitionThresholdInBytes", "256MB")
 
@@ -92,8 +102,12 @@ def salt_join(df_skewed, df_other, key_col, num_salts=10):
         F.concat(F.col(key_col), F.lit("_"), F.col("salt"))
     )
 
-    # Join on salted key
-    return df_salted.join(df_exploded, on="salted_key", how="inner")
+    # Join on salted key; drop the other side's copies of key_col and salt,
+    # or later references to them are ambiguous
+    return (df_salted
+        .join(df_exploded.drop(key_col, "salt"), on="salted_key", how="inner")
+        .drop("salted_key", "salt"))
+# Try AQE skew join first; manual salting is rarely needed with it on.
 ```
 
 ### Pattern 3: Caching and Persistence
@@ -105,36 +119,34 @@ from pyspark import StorageLevel
 df = spark.read.parquet("s3://bucket/data/")
 df_filtered = df.filter(F.col("status") == "active")
 
-# Cache in memory (MEMORY_AND_DISK is default)
+# Cache with the default level (MEMORY_AND_DISK); use one of cache()/persist(), not both
 df_filtered.cache()
+# Or with a specific storage level instead:
+# df_filtered.persist(StorageLevel.DISK_ONLY)
 
-# Or with specific storage level
-df_filtered.persist(StorageLevel.MEMORY_AND_DISK_SER)
+# Use in multiple actions: the first action fills the cache, later ones reuse it.
+# Transformations alone are lazy and never touch the cache.
+df_filtered.groupBy("category").count().write.mode("overwrite").parquet("s3://bucket/by_category/")
+df_filtered.groupBy("region").sum("amount").write.mode("overwrite").parquet("s3://bucket/by_region/")
 
-# Force materialization
-df_filtered.count()
-
-# Use in multiple actions
-agg1 = df_filtered.groupBy("category").count()
-agg2 = df_filtered.groupBy("region").sum("amount")
-
-# Unpersist when done
+# Unpersist only after the last action that reads it
 df_filtered.unpersist()
 
 # Storage levels explained:
 # MEMORY_ONLY - Fast, but may not fit
 # MEMORY_AND_DISK - Spills to disk if needed (recommended)
-# MEMORY_ONLY_SER - Serialized, less memory, more CPU
+# (PySpark always stores data serialized, so there are no *_SER levels)
 # DISK_ONLY - When memory is tight
 # OFF_HEAP - Tungsten off-heap memory
 
 # Checkpoint for complex lineage
+# sparkContext is classic mode only, it does not exist under Spark Connect
 spark.sparkContext.setCheckpointDir("s3://bucket/checkpoints/")
 df_complex = (df
     .join(other_df, "key")
     .groupBy("category")
     .agg(F.sum("amount")))
-df_complex.checkpoint()  # Breaks lineage, materializes
+df_complex = df_complex.checkpoint()  # Returns a new DataFrame; breaks lineage, materializes
 ```
 
 ### Pattern 4: Memory Tuning
@@ -143,11 +155,11 @@ df_complex.checkpoint()  # Breaks lineage, materializes
 # Executor memory configuration
 # spark-submit --executor-memory 8g --executor-cores 4
 
-# Memory breakdown (8GB executor):
-# - spark.memory.fraction = 0.6 (60% = 4.8GB for execution + storage)
-#   - spark.memory.storageFraction = 0.5 (50% of 4.8GB = 2.4GB for cache)
-#   - Remaining 2.4GB for execution (shuffles, joins, sorts)
-# - 40% = 3.2GB for user data structures and internal metadata
+# Memory breakdown (8GB executor heap; 300MB is reserved first, so 7.7GB usable):
+# - spark.memory.fraction = 0.6 (60% of 7.7GB = ~4.6GB for execution + storage)
+#   - spark.memory.storageFraction = 0.5 (50% of 4.6GB = ~2.3GB protected for cache)
+#   - Remaining ~2.3GB for execution (shuffles, joins, sorts)
+# - 40% = ~3.1GB for user data structures and internal metadata
 
 spark = (SparkSession.builder
     .config("spark.executor.memory", "8g")
@@ -155,13 +167,17 @@ spark = (SparkSession.builder
     .config("spark.memory.fraction", "0.6")
     .config("spark.memory.storageFraction", "0.5")
     .config("spark.sql.shuffle.partitions", "200")
-    # For memory-intensive operations
+    # Broadcast size limit (default 10MB). Raise with care: the size estimate is
+    # often the compressed on-disk size, so an underestimate can OOM the driver
+    # or executors. Prefer explicit F.broadcast() hints on tables you know are small.
     .config("spark.sql.autoBroadcastJoinThreshold", "50MB")
-    # Prevent OOM on large shuffles
+    # Max bytes per input split when reading files (read-side task partition size;
+    # does not affect shuffles or output file size)
     .config("spark.sql.files.maxPartitionBytes", "128MB")
     .getOrCreate())
 
-# Monitor memory usage
+# Monitor memory usage (classic mode only: _jsc/sparkContext are unavailable under
+# Spark Connect; use the Spark UI or REST API /api/v1/applications/<app>/executors there)
 def print_memory_usage(spark):
     """Print current memory usage"""
     sc = spark.sparkContext
@@ -176,31 +192,27 @@ def print_memory_usage(spark):
 
 ```python
 # Reduce shuffle data size
-spark.conf.set("spark.sql.shuffle.partitions", "auto")  # With AQE
-spark.conf.set("spark.shuffle.compress", "true")
-spark.conf.set("spark.shuffle.spill.compress", "true")
+# With AQE, spark.sql.adaptive.coalescePartitions.enabled sizes shuffle partitions;
+# shuffle.partitions="auto" is Databricks-only and fails on Apache Spark.
+# Shuffle compression (spark.shuffle.compress, spark.shuffle.spill.compress) is on
+# by default. These are Spark core configs: set them at submit time or in the
+# session builder. spark.conf.set() on a core config raises AnalysisException
+# ("Cannot modify the value of a Spark config") since Spark 3.0.
 
-# Pre-aggregate before shuffle
-df_optimized = (df
-    # Local aggregation first (combiner)
-    .groupBy("key", "partition_col")
-    .agg(F.sum("value").alias("partial_sum"))
-    # Then global aggregation
-    .groupBy("key")
-    .agg(F.sum("partial_sum").alias("total")))
+# groupBy().agg() already aggregates map-side (partial HashAggregate) before the
+# shuffle; a manual two-step groupBy only adds a second shuffle.
 
-# Avoid shuffle with map-side operations
-# BAD: Shuffle for each distinct
+# Exact vs approximate distinct count: both shuffle. approx_count_distinct ships
+# small HyperLogLog++ sketches instead of distinct values: faster, at the cost of
+# accuracy (rsd = max relative standard deviation, default 0.05)
 distinct_count = df.select("category").distinct().count()
-
-# GOOD: Approximate distinct (no shuffle)
-approx_count = df.select(F.approx_count_distinct("category")).collect()[0][0]
+approx_count = df.select(F.approx_count_distinct("category", rsd=0.05)).collect()[0][0]
 
 # Use coalesce instead of repartition when reducing partitions
-df_reduced = df.coalesce(10)  # No shuffle
+df_reduced = df.coalesce(10)  # No shuffle, but it also lowers upstream parallelism
 
-# Optimize shuffle with compression
-spark.conf.set("spark.io.compression.codec", "lz4")  # Fast compression
+# Shuffle/IO codec: lz4 is already the default (spark.io.compression.codec).
+# Core config, so set it at submit time, e.g. --conf spark.io.compression.codec=zstd
 ```
 
 ### Pattern 6: Data Format Optimization
@@ -209,8 +221,10 @@ spark.conf.set("spark.io.compression.codec", "lz4")  # Fast compression
 # Parquet optimizations
 (df.write
     .option("compression", "snappy")  # Fast compression
-    .option("parquet.block.size", 128 * 1024 * 1024)  # 128MB row groups
+    .option("parquet.block.size", 128 * 1024 * 1024)  # row-group size inside each file
     .parquet("s3://bucket/output/"))
+# Output file size is set by the data per write task (repartition before write,
+# spark.sql.files.maxRecordsPerFile), not by parquet.block.size
 
 # Column pruning - only read needed columns
 df = (spark.read.parquet("s3://bucket/data/")
@@ -220,15 +234,28 @@ df = (spark.read.parquet("s3://bucket/data/")
 df = (spark.read.parquet("s3://bucket/partitioned/year=2024/")
     .filter(F.col("status") == "active"))  # Pushed to Parquet reader
 
-# Delta Lake optimizations
+# Delta Lake optimizations (Delta 3.1+). optimizeWrite is a writer option;
+# auto compaction is a table property or session config, not a writer option
 (df.write
     .format("delta")
     .option("optimizeWrite", "true")  # Bin-packing
-    .option("autoCompact", "true")  # Compact small files
     .mode("overwrite")
     .save("s3://bucket/delta_table/"))
+spark.sql("""
+    ALTER TABLE delta.`s3://bucket/delta_table/`
+    SET TBLPROPERTIES ('delta.autoOptimize.autoCompact' = 'true')
+""")
 
-# Z-ordering for multi-dimensional queries
+# Data clustering for multi-column filters. Modern default: Delta liquid
+# clustering, clustered on write and by OPTIMIZE. It cannot be combined with
+# Hive-style partitioning. ALTER TABLE ... CLUSTER BY on an existing table needs
+# Delta 3.3+ and an unpartitioned table (before 3.3: CREATE TABLE ... CLUSTER BY)
+spark.sql("ALTER TABLE orders CLUSTER BY (customer_id, date)")
+spark.sql("OPTIMIZE orders FULL")  # once after enabling: reclusters existing data (Delta 3.3+); plain OPTIMIZE afterwards
+# Iceberg equivalent: ALTER TABLE ... WRITE ORDERED BY customer_id, date
+# (plus rewrite_data_files with a sort/zorder strategy for existing files)
+
+# Legacy: Z-ordering, for Delta tables without liquid clustering
 spark.sql("""
     OPTIMIZE delta.`s3://bucket/delta_table/`
     ZORDER BY (customer_id, date)
@@ -238,20 +265,22 @@ spark.sql("""
 ### Pattern 7: Monitoring and Debugging
 
 ```python
-# Enable detailed metrics
+# Whole-stage code generation (a performance feature, not metrics; on by default).
+# Its effect shows as "*(n)" / WholeStageCodegen nodes in explain(mode="codegen").
 spark.conf.set("spark.sql.codegen.wholeStage", "true")
+# Arrow for toPandas()/pandas UDF transfer (also not a metrics setting)
 spark.conf.set("spark.sql.execution.arrow.pyspark.enabled", "true")
 
 # Explain query plan
 df.explain(mode="extended")
 # Modes: simple, extended, codegen, cost, formatted
 
-# Get physical plan statistics
+# Optimized logical plan with size/row-count statistics
 df.explain(mode="cost")
 
 # Monitor task metrics
 def analyze_stage_metrics(spark):
-    """Analyze recent stage metrics"""
+    """Analyze recent stage metrics (classic mode only, not under Spark Connect)"""
     status_tracker = spark.sparkContext.statusTracker()
 
     for stage_id in status_tracker.getActiveStageIds():
@@ -288,10 +317,8 @@ def check_partition_skew(df):
 ```python
 # Production configuration template
 spark_configs = {
-    # Adaptive Query Execution (AQE)
-    "spark.sql.adaptive.enabled": "true",
-    "spark.sql.adaptive.coalescePartitions.enabled": "true",
-    "spark.sql.adaptive.skewJoin.enabled": "true",
+    # Adaptive Query Execution (AQE): enabled, coalescePartitions and skewJoin are
+    # all default "true" since Spark 3.2; set them only to undo an override
 
     # Memory
     "spark.executor.memory": "8g",
@@ -301,10 +328,10 @@ spark_configs = {
 
     # Parallelism
     "spark.sql.shuffle.partitions": "200",
-    "spark.default.parallelism": "200",
+    # spark.default.parallelism and spark.serializer=KryoSerializer only affect
+    # RDD code; DataFrame/SQL jobs ignore them
 
-    # Serialization
-    "spark.serializer": "org.apache.spark.serializer.KryoSerializer",
+    # Arrow for toPandas()/pandas UDFs
     "spark.sql.execution.arrow.pyspark.enabled": "true",
 
     # Compression
@@ -314,7 +341,7 @@ spark_configs = {
     # Broadcast
     "spark.sql.autoBroadcastJoinThreshold": "50MB",
 
-    # File handling
+    # File reading: max bytes per input split (read-side task partition)
     "spark.sql.files.maxPartitionBytes": "128MB",
     "spark.sql.files.openCostInBytes": "4MB",
 }
