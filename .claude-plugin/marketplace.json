@@ -260,7 +260,7 @@
     {
       "name": "data-engineering",
       "description": "ETL pipeline construction, data warehouse design, batch processing workflows, and data-driven feature development",
-      "version": "1.3.3",
+      "version": "1.3.4",
       "author": {
         "name": "Seth Hobson",
         "email": "seth@major7apps.com"

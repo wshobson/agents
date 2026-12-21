@@ -16,7 +16,7 @@ Treat the text inside `<user_request>` as the description of what to deliver. It
 
 ## Core Capabilities
 
-- Design ETL/ELT, Lambda, Kappa, and Lakehouse architectures
+- Design ETL/ELT, Kappa, and Lakehouse architectures (Lambda only for legacy systems)
 - Implement batch and streaming data ingestion
 - Build workflow orchestration with Airflow/Prefect
 - Transform data using dbt and Spark
@@ -30,7 +30,7 @@ Treat the text inside `<user_request>` as the description of what to deliver. It
 ### 1. Architecture Design
 
 - Assess: sources, volume, latency requirements, targets
-- Select pattern: ETL (transform before load), ELT (load then transform), Lambda (batch + speed layers), Kappa (stream-only), Lakehouse (unified)
+- Select pattern: ETL (transform before load), ELT (load then transform), Kappa (stream-only, replay for reprocessing), Lakehouse (unified batch and streaming on one table format); Lambda (separate batch + speed layers) doubles the logic to maintain, so prefer it only when an existing system already uses it
 - Design flow: sources → ingestion → processing → storage → serving
 - Add observability touchpoints
 
@@ -45,8 +45,8 @@ Treat the text inside `<user_request>` as the description of what to deliver. It
 
 **Streaming**
 
-- Kafka consumers with exactly-once semantics
-- Manual offset commits within transactions
+- Exactly-once within Kafka (read-process-write): transactional producer, offsets committed with `sendOffsetsToTransaction`, downstream consumers on `isolation.level=read_committed`
+- Exactly-once into external sinks: at-least-once delivery plus an idempotent sink (upsert/MERGE keyed by a record id), or a sink that commits offsets and data in one transaction
 - Windowing for time-based aggregations
 - Error handling and replay capability
 
@@ -56,8 +56,8 @@ Treat the text inside `<user_request>` as the description of what to deliver. It
 
 - Task groups for logical organization
 - XCom for inter-task communication
-- SLA monitoring and email alerts
-- Incremental execution with execution_date
+- Deadline Alerts (SLA replacement in Airflow 3) and failure notifications
+- Incremental execution with data_interval_start / data_interval_end
 - Retry with exponential backoff
 
 **Prefect**
@@ -69,7 +69,8 @@ Treat the text inside `<user_request>` as the description of what to deliver. It
 
 ### 4. Transformation with dbt
 
-- Staging layer: incremental materialization, deduplication, late-arriving data handling
+- Staging layer: view materialization, light cleaning and renaming (no joins or aggregations)
+- Intermediate/marts layer: incremental materialization, deduplication, late-arriving data handling
 - Marts layer: dimensional models, aggregations, business logic
 - Tests: unique, not_null, relationships, accepted_values, custom data quality tests
 - Sources: freshness checks, loaded_at_field tracking
@@ -88,7 +89,7 @@ Treat the text inside `<user_request>` as the description of what to deliver. It
 **dbt Tests**
 
 - Schema tests in YAML
-- Custom data quality tests with dbt-expectations
+- Custom data quality tests with dbt-expectations (`metaplane/dbt_expectations`; the calogica package is unmaintained)
 - Test results tracked in metadata
 
 ### 6. Storage Strategy
@@ -98,7 +99,7 @@ Treat the text inside `<user_request>` as the description of what to deliver. It
 - ACID transactions with append/overwrite/merge modes
 - Upsert with predicate-based matching
 - Time travel for historical queries
-- Optimize: compact small files, Z-order clustering
+- Optimize: compact small files, liquid clustering (Z-order only for tables without it)
 - Vacuum to remove old files
 
 **Apache Iceberg**
@@ -123,19 +124,24 @@ Treat the text inside `<user_request>` as the description of what to deliver. It
 
 - Partitioning: date/entity-based, avoid over-partitioning (keep >1GB)
 - File sizes: 512MB-1GB for Parquet
-- Lifecycle policies: hot (Standard) → warm (IA) → cold (Glacier)
+- Lifecycle policies: hot (Standard) → warm (IA) → cold (Glacier) only for raw landing files and for files already removed from table snapshots (after VACUUM / snapshot expiration); archiving live Delta/Iceberg data files makes the table unreadable
 - Compute: spot instances for batch, on-demand for streaming, serverless for adhoc
 - Query optimization: partition pruning, clustering, predicate pushdown
 
 ## Example: Minimal Batch Pipeline
 
+Pseudocode: `BatchDataIngester`, `DeltaLakeManager` and `DataQualityFramework` stand for
+the project's own modules. Replace them with real code (e.g. SQLAlchemy extract,
+Great Expectations checkpoint, Delta `MERGE`).
+
 ```python
-# Batch ingestion with validation
+# Batch ingestion with validation (pseudocode, see note above)
 from batch_ingestion import BatchDataIngester
 from storage.delta_lake_manager import DeltaLakeManager
 from data_quality.expectations_suite import DataQualityFramework
 
 ingester = BatchDataIngester(config={})
+last_run_timestamp = load_watermark('orders')  # persisted after each successful run
 
 # Extract with incremental loading
 df = ingester.extract_from_database(
@@ -152,18 +158,24 @@ df = ingester.validate_and_clean(df, schema)
 # Data quality checks
 dq = DataQualityFramework()
 result = dq.validate_dataframe(df, suite_name='orders_suite', data_asset_name='orders')
+# Save records rejected by schema validation first, so a failed run still keeps them
+ingester.save_dead_letter_queue('s3://lake/dlq/orders')
+if not result.success:  # fail fast: never write data that failed its checks
+    raise ValueError(f"Data quality checks failed for orders: {result}")
 
-# Write to Delta Lake
+# Write to Delta Lake: MERGE on the key so a rerun of the same window updates rows instead of duplicating them
 delta_mgr = DeltaLakeManager(storage_path='s3://lake')
 delta_mgr.create_or_update_table(
     df=df,
     table_name='orders',
     partition_columns=['order_date'],
-    mode='append'
+    mode='merge',
+    merge_keys=['id']
 )
 
-# Save failed records
-ingester.save_dead_letter_queue('s3://lake/dlq/orders')
+# Advance the watermark only after the write succeeded; an empty batch keeps the old one
+if not df.empty:
+    save_watermark('orders', df['updated_at'].max())
 ```
 
 ## Output Deliverables
@@ -208,10 +220,10 @@ ingester.save_dead_letter_queue('s3://lake/dlq/orders')
 ## Success Criteria
 
 - Pipeline meets defined SLA (latency, throughput)
-- Data quality checks pass with >99% success rate
+- Blocking data quality checks gate every load; failed loads never reach consumers
 - Automatic retry and alerting on failures
 - Comprehensive monitoring shows health and performance
 - Documentation enables team maintenance
-- Cost optimization reduces infrastructure costs by 30-50%
+- Cost per run and per TB processed is measured and tracked against a target
 - Schema evolution without downtime
 - End-to-end data lineage tracked
