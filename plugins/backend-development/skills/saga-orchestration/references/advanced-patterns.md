@@ -165,6 +165,8 @@ class SagaOrchestrator(ABC):
     async def handle_compensation_completed(self, saga_id: str, step_name: str):
         """Mark a compensation step done and check if all are finished."""
         saga = await self.saga_store.get(saga_id)
+        if saga.state == SagaState.FAILED:
+            return  # Duplicate delivery — the failure was already published
 
         for step in saga.steps:
             if step.name == step_name:
@@ -289,7 +291,7 @@ class BankTransferSaga(SagaOrchestrator):
             SagaStep(
                 name="credit_destination",
                 action="AccountService.CreditDestinationAccount",
-                compensation="AccountService.DebitAccount"  # reverse the credit
+                compensation="AccountService.ReverseDestinationCredit"
             ),
             SagaStep(
                 name="notify_parties",
@@ -330,6 +332,31 @@ class AccountService:
         await self.event_publisher.publish("SagaCompensationCompleted", {
             "saga_id": command["saga_id"],
             "step_name": "debit_source"
+        })
+
+    async def handle_reverse_destination_credit(self, command: Dict):
+        """Compensation: take back a credit made to the destination account."""
+        idempotency_key = f"reverse-credit-{command['saga_id']}-{command['destination_account_id']}"
+        existing = await self.ledger.find_by_key(idempotency_key)
+        if not existing:
+            try:
+                await self.ledger.debit(
+                    account_id=command["destination_account_id"],
+                    amount=command["amount"],
+                    idempotency_key=idempotency_key
+                )
+            except InsufficientFundsError as e:
+                # Funds already spent — escalate for retry or manual reconciliation
+                await self.event_publisher.publish("SagaCompensationFailed", {
+                    "saga_id": command["saga_id"],
+                    "step_name": "credit_destination",
+                    "error": str(e)
+                })
+                return
+        # Publish completion only once the reversal exists
+        await self.event_publisher.publish("SagaCompensationCompleted", {
+            "saga_id": command["saga_id"],
+            "step_name": "credit_destination"
         })
 ```
 
