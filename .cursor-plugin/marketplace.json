@@ -13,7 +13,7 @@
     {
       "name": "accessibility-compliance",
       "source": "./plugins/accessibility-compliance",
-      "version": "1.2.5",
+      "version": "1.2.6",
       "description": "WCAG accessibility auditing, compliance validation, UI testing for screen readers, keyboard navigation, and inclusive design",
       "author": {
         "name": "Seth Hobson",
@@ -114,7 +114,7 @@
     {
       "name": "backend-development",
       "source": "./plugins/backend-development",
-      "version": "1.3.5",
+      "version": "1.3.7",
       "description": "Backend API design, GraphQL architecture, workflow orchestration with Temporal, and test-driven backend development",
       "author": {
         "name": "Seth Hobson",
@@ -191,7 +191,7 @@
     {
       "name": "cicd-automation",
       "source": "./plugins/cicd-automation",
-      "version": "1.2.4",
+      "version": "1.2.5",
       "description": "CI/CD pipeline configuration, GitHub Actions/GitLab CI workflow setup, and automated deployment pipeline orchestration",
       "author": {
         "name": "Seth Hobson",
@@ -301,7 +301,7 @@
     {
       "name": "data-engineering",
       "source": "./plugins/data-engineering",
-      "version": "1.3.3",
+      "version": "1.3.4",
       "description": "ETL pipeline construction, data warehouse design, batch processing workflows, and data-driven feature development",
       "author": {
         "name": "Seth Hobson",
@@ -758,7 +758,7 @@
     {
       "name": "plugin-eval",
       "source": "./plugins/plugin-eval",
-      "version": "0.1.6",
+      "version": "0.1.7",
       "description": "Static lint for Claude Code plugins and skills, with experimental LLM scoring for skills"
     },
     {

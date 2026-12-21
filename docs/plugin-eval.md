@@ -78,6 +78,9 @@ uv run plugin-eval score path/to/skill --output json
 uv run plugin-eval score path/to/skill --output markdown
 uv run plugin-eval score path/to/skill --output html
 
+# Average three judge runs and report how far they disagree (12 judge calls, not 4)
+uv run plugin-eval score path/to/skill --depth standard --judges 3
+
 # CI gate: exit code 1 if below threshold
 uv run plugin-eval score path/to/skill --threshold 70
 ```
@@ -91,6 +94,7 @@ uv run plugin-eval score path/to/skill --threshold 70
 | `--verbose` | `false` | Show detailed output |
 | `--concurrency` | `4` | Max concurrent LLM calls (1–20) |
 | `--threshold` | none | Minimum score; exit 1 if below |
+| `--judges` | `1` | LLM judge runs to average per skill (1–5); N judges make 4 × N model calls |
 
 At `standard` depth or deeper, `score`, `certify`, and `compare` print a note on stderr that the judge and Monte Carlo layers are experimental. For a plugin directory, the CLI prints a warning that only the static layer runs instead.
 
@@ -163,7 +167,7 @@ For a plugin directory, the static layer averages the static scores of the plugi
 
 ### Layer 2: LLM judge (experimental)
 
-The judge layer makes four model calls, one to Haiku and three to Sonnet, and it needs `claude-agent-sdk`. It returns four holistic scores from 0 to 1:
+By default, the judge layer makes four model calls, one to Haiku and three to Sonnet. It needs `claude-agent-sdk`. It returns four holistic scores from 0 to 1:
 
 | Dimension               | Model  | Method                                                                                          |
 | ----------------------- | ------ | ----------------------------------------------------------------------------------------------- |
@@ -174,10 +178,28 @@ The judge layer makes four model calls, one to Haiku and three to Sonnet, and it
 
 All 4 assessments run concurrently with semaphore-based throttling. The layer has the following known limits:
 
-- Nobody has validated its scores against human labels. Only one judge runs, because nothing reads the `judges` setting.
+- Nobody has validated its scores against human labels.
 - The three Sonnet calls see only the first 3,000 characters of SKILL.md.
 - The triggering judge writes its own test prompts and grades its own predictions. Nothing checks them against real triggering.
-- Scores change between runs, because each call writes new prompts or tasks.
+- Scores change between runs, because each call writes new prompts or tasks. Use `--judges` to see by how much.
+
+#### More than one judge
+
+One judge runs by default. `--judges N` on `score` or `certify` runs all four assessments N times, up to 5, so the judge layer makes 4 × N model calls. The CLI prints that number on stderr before it starts. Each dimension's score is the mean of the judges that answered.
+
+With two or more judges, the report adds a Judge Agreement table. The JSON output has the same numbers, plus every judge's replies, under `metadata.judges` in the judge layer. This replaces the `triggering`, `orchestration`, `output_quality`, and `scope` metadata keys of a one-judge run.
+
+| Column            | Meaning                                                                                  |
+| ----------------- | ---------------------------------------------------------------------------------------- |
+| Judges Answered   | How many judges gave a usable score. A failed call, unreadable reply, or value outside 0 to 1 doesn't count and isn't averaged in as 0 |
+| Scores            | Each judge's score, with a dash where a judge gave none                                  |
+| Mean              | The score that goes into the composite                                                   |
+| Spread            | Highest score minus lowest                                                               |
+| Pairs Within 0.25 | Share of judge pairs at most one rubric step apart                                       |
+
+Spread and pairs need at least two answers. A dimension that no judge answered is unmeasured, as it is with one judge.
+
+The judges are repeat runs of the same prompts on the same models. A small spread means that the score is repeatable, not that it's right.
 
 ### Layer 3: Monte Carlo simulation (experimental)
 
@@ -209,6 +231,8 @@ The layer has the following known limits:
 | `standard` | Static + Judge                          | Assessed         | 4           |
 | `deep`     | Static + Judge + Monte Carlo (50 runs)  | Certified        | 55          |
 | `thorough` | Static + Judge + Monte Carlo (100 runs) | Certified+       | 105         |
+
+The model calls are for one judge. Each extra judge from `--judges` adds 4.
 
 The confidence label names the depth that ran. It doesn't mean anyone checked the score against human judgment. A plugin directory gets the static layer only and the label Estimated, whatever depth you ask for.
 
@@ -372,6 +396,7 @@ plugins/plugin-eval/
 │   ├── test_engine.py
 │   ├── test_static.py
 │   ├── test_judge.py
+│   ├── test_judges.py
 │   ├── test_monte_carlo.py
 │   ├── test_models.py
 │   ├── test_parser.py
