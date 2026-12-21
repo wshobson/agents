@@ -199,7 +199,8 @@ def _split_body_if_oversized(body: str, cap_bytes: int) -> tuple[str, str | None
 
     Two-stage split:
     1. Walk `## ` section boundaries (skipping headings inside fenced code blocks);
-       accumulate sections into `head` while we fit.
+       accumulate sections into `head` until one does not fit. That section and every
+       later one go to the overflow, so head + overflow read in source order.
     2. If `head` itself still exceeds cap (e.g. the H1 + intro is already huge), hard-cut
        at a UTF-8 codepoint boundary (preferring a newline) to guarantee output ≤ cap
        without dropping multibyte chars.
@@ -220,12 +221,14 @@ def _split_body_if_oversized(body: str, cap_bytes: int) -> tuple[str, str | None
     head = sections[0] if sections else body
     overflow_parts: list[str] = []
     running = head
-    for section in sections[1:]:
+    for index, section in enumerate(sections[1:], start=1):
         candidate = running.rstrip("\n") + "\n\n" + section
         if len(candidate.encode("utf-8")) > effective_cap:
-            overflow_parts.append(section)
-        else:
-            running = candidate
+            # Stop here. Taking a smaller later section into the head would put it
+            # ahead of this one, e.g. a checkpoint before the phase it approves.
+            overflow_parts = sections[index:]
+            break
+        running = candidate
 
     # If running is still over cap (the head/H1 intro itself is too big), UTF-8-safe hard cut.
     if len(running.encode("utf-8")) > effective_cap:
