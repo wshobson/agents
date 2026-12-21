@@ -395,6 +395,24 @@ class InstrumentedSagaOrchestrator(SagaOrchestrator):
         ).observe(duration)
         await super()._on_saga_completed(saga)
 
+    async def handle_step_failed(self, saga_id: str, step_name: str, error: str):
+        saga_compensating_total.labels(saga_type=self.saga_type).inc()
+        await super().handle_step_failed(saga_id, step_name, error)
+
+    async def report_stuck(self, threshold: timedelta = timedelta(minutes=10)):
+        """Call periodically to publish stuck-saga counts for alerting.
+
+        Requires `saga_store.count_in_state(saga_type, state, older_than)`.
+        """
+        cutoff = datetime.utcnow() - threshold
+        for state in (SagaState.COMPENSATING, SagaState.PENDING):
+            count = await self.saga_store.count_in_state(
+                self.saga_type, state, older_than=cutoff
+            )
+            saga_stuck_gauge.labels(
+                saga_type=self.saga_type, state=state.value
+            ).set(count)
+
     async def _on_saga_failed(self, saga: Saga):
         duration = time.monotonic() - getattr(saga, "_start_time", 0)
         saga_failed_total.labels(saga_type=self.saga_type).inc()
@@ -409,8 +427,8 @@ class InstrumentedSagaOrchestrator(SagaOrchestrator):
 Flag sagas that have been in COMPENSATING or PENDING for more than 10 minutes:
 
 ```promql
-# Alert: saga stuck in compensation for > 10 min
-increase(saga_compensating_total[10m]) - increase(saga_failed_total[10m]) > 0
+# Alert: saga stuck in COMPENSATING or PENDING for > 10 min
+saga_stuck_count > 0
 
 # Alert: saga completion rate drops below 95%
 (
