@@ -19,7 +19,7 @@ Patterns for managing distributed transactions and long-running business process
 **What this skill produces:**
 - Saga definition with ordered steps, action commands, and compensation commands
 - Orchestrator or choreography implementation for your chosen pattern
-- Compensation logic for each participant service (idempotent, always-succeeds)
+- Compensation logic for each participant service (idempotent, retryable)
 - Step timeout configuration with per-step deadlines
 - Monitoring setup: state machine metrics, stuck saga detection, DLQ recovery
 
@@ -48,7 +48,7 @@ Moved to `references/details.md`.
 
 ### Do's
 
-- **Make every step idempotent** — Commands may be replayed on broker reconnect
+- **Make every step idempotent** — Use a stable operation ID shared by the action and compensation; fence late forward commands after cancellation
 - **Design compensations carefully** — They are the most critical code path
 - **Use correlation IDs** — The `saga_id` must flow through every event and log
 - **Implement per-step timeouts** — Never wait indefinitely for a participant reply
@@ -69,15 +69,13 @@ Moved to `references/details.md`.
 
 ### Saga stuck in COMPENSATING state
 
-A saga enters compensation but never reaches FAILED. This means a compensation handler is throwing an unhandled exception and never publishing `SagaCompensationCompleted`. Add dead-letter queue (DLQ) handling to compensation consumers and ensure every compensation action publishes a result event even when the underlying operation was already rolled back.
+A saga enters compensation but never reaches FAILED. This means a compensation handler is throwing an unhandled exception and never publishing `SagaCompensationCompleted`. Add dead-letter queue (DLQ) handling to compensation consumers and ensure every compensation action publishes a result event after successful reconciliation, even when the underlying operation was already rolled back.
 
 ```python
 async def handle_release_reservation(self, command: Dict):
-    try:
-        await self.release_reservation(command["original_result"]["reservation_id"])
-    except ReservationNotFoundError:
-        pass  # Already released — treat as success
-    # Always publish completion, regardless of outcome
+    # Atomically release once or fence any delayed reservation, even without a reply.
+    await self.release_or_cancel_reservation(command["operation_id"])
+    # Publish completion only after successful reconciliation
     await self.event_publisher.publish("SagaCompensationCompleted", {
         "saga_id": command["saga_id"],
         "step_name": "reserve_inventory"
@@ -98,7 +96,7 @@ A step like `create_shipment` might take up to 15 minutes during peak load but y
 
 ### Compensation order not matching execution order
 
-When two steps both complete before a failure is detected, compensation must run in strict reverse order or you leave data in an inconsistent state. Verify that `_compensate()` iterates from `current_step - 1` down to `0`, and add an integration test that deliberately fails at each step index to confirm correct rollback order.
+A failed or timed-out step may already have taken effect. Verify that `_compensate()` starts at the dispatched `current_step`, includes that step even without a result, and waits for each compensation acknowledgement before undoing earlier steps. Never compensate undispatched steps. Ignore late or duplicate forward replies after rollback starts. Test failures at each step index, including lost and delayed replies.
 
 ---
 
