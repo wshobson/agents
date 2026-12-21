@@ -833,7 +833,7 @@
       "name": "accessibility-compliance",
       "source": "./plugins/accessibility-compliance",
       "description": "WCAG accessibility auditing, compliance validation, UI testing for screen readers, keyboard navigation, and inclusive design",
-      "version": "1.2.5",
+      "version": "1.2.6",
       "author": {
         "name": "Seth Hobson",
         "email": "seth@major7apps.com"
@@ -859,7 +859,7 @@
       "name": "javascript-typescript",
       "source": "./plugins/javascript-typescript",
       "description": "JavaScript and TypeScript development with ES6+, Node.js, React, and modern web frameworks",
-      "version": "1.2.4",
+      "version": "1.2.5",
       "author": {
         "name": "Seth Hobson",
         "email": "seth@major7apps.com"
@@ -1040,7 +1040,7 @@
     {
       "name": "agent-teams",
       "description": "Orchestrate multi-agent teams for parallel code review, hypothesis-driven debugging, and coordinated feature development using Claude Code's Agent Teams",
-      "version": "1.0.4",
+      "version": "1.0.5",
       "author": {
         "name": "Seth Hobson",
         "email": "seth@major7apps.com"
