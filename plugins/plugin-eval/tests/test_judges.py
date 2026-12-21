@@ -6,6 +6,7 @@ Expected means, spreads, and pair shares are worked out by hand in the comments.
 import asyncio
 import json
 import math
+import re
 from pathlib import Path
 
 import pytest
@@ -292,8 +293,10 @@ class TestEngineAndCli:
         judges = canned()
         result = CliRunner().invoke(app, [command, str(sample_skill_dir), "--judges", value])
         assert result.exit_code == 2
-        # "No such option" also exits 2, so check the message too.
-        assert "Invalid value for '--judges'" in result.stderr
+        # "No such option" also exits 2, so check the message too. Under GitHub Actions
+        # rich colours the option name, so drop the escape codes before matching.
+        stderr = re.sub(r"\x1b\[[0-9;]*m", "", result.stderr)
+        assert "Invalid value for '--judges'" in stderr
         assert judges.calls == []
 
     @pytest.mark.parametrize("value", [0, -1])
