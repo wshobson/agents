@@ -38,6 +38,11 @@ class Projection(ABC):
         """Apply event to the read model."""
         pass
 
+    @abstractmethod
+    async def reset(self) -> None:
+        """Clear read model state before a full rebuild."""
+        pass
+
 
 class Projector:
     """Runs projections from event store."""
@@ -57,9 +62,9 @@ class Projector:
                 await self._run_projection(projection, batch_size)
             await asyncio.sleep(0.1)
 
-    async def _run_projection(self, projection: Projection, batch_size: int):
+    async def _run_projection(self, projection: Projection, batch_size: int) -> int:
         checkpoint = await self.checkpoint_store.get(projection.name)
-        position = checkpoint or 0
+        position = checkpoint if checkpoint is not None else 0
 
         events = await self.event_store.read_all(position, batch_size)
 
@@ -72,12 +77,17 @@ class Projector:
                 event.global_position
             )
 
-    async def rebuild(self, projection: Projection):
+        return len(events)
+
+    async def rebuild(self, projection: Projection, batch_size: int = 1000):
         """Rebuild a projection from scratch."""
+        await projection.reset()
         await self.checkpoint_store.delete(projection.name)
-        # Optionally clear read model tables
-        await self._run_projection(projection, batch_size=1000)
+        while await self._run_projection(projection, batch_size=batch_size) > 0:
+            pass
 ```
+
+> **Idempotency note:** Because `_run_projection` runs `projection.apply(event)` and `checkpoint_store.save(...)` as separate writes, per-entity projections (Templates 2 and 5) guard each write with a per-row `last_position` column. Aggregating projections that update shared rows from many events (such as `DailySalesProjection` in Template 4) should persist the read-model update and checkpoint in the same database transaction.
 
 ### Template 2: Order Summary Projection
 
@@ -102,6 +112,10 @@ class OrderSummaryProjection(Projection):
             "OrderCancelled"
         ]
 
+    async def reset(self) -> None:
+        async with self.pool.acquire() as conn:
+            await conn.execute("TRUNCATE TABLE order_summaries")
+
     async def apply(self, event: Event) -> None:
         handlers = {
             "OrderCreated": self._handle_created,
@@ -121,15 +135,17 @@ class OrderSummaryProjection(Projection):
             await conn.execute(
                 """
                 INSERT INTO order_summaries
-                (order_id, customer_id, status, total_amount, item_count, created_at)
-                VALUES ($1, $2, $3, $4, $5, $6)
+                (order_id, customer_id, status, total_amount, item_count, created_at, last_position)
+                VALUES ($1, $2, $3, $4, $5, $6, $7)
+                ON CONFLICT (order_id) DO NOTHING
                 """,
                 event.data['order_id'],
                 event.data['customer_id'],
                 'pending',
                 0,
                 0,
-                event.data['created_at']
+                event.data['created_at'],
+                event.global_position
             )
 
     async def _handle_item_added(self, event: Event):
@@ -139,11 +155,13 @@ class OrderSummaryProjection(Projection):
                 UPDATE order_summaries
                 SET total_amount = total_amount + $2,
                     item_count = item_count + 1,
+                    last_position = $3,
                     updated_at = NOW()
-                WHERE order_id = $1
+                WHERE order_id = $1 AND last_position < $3
                 """,
                 event.data['order_id'],
-                event.data['price'] * event.data['quantity']
+                event.data['price'] * event.data['quantity'],
+                event.global_position
             )
 
     async def _handle_item_removed(self, event: Event):
@@ -153,11 +171,13 @@ class OrderSummaryProjection(Projection):
                 UPDATE order_summaries
                 SET total_amount = total_amount - $2,
                     item_count = item_count - 1,
+                    last_position = $3,
                     updated_at = NOW()
-                WHERE order_id = $1
+                WHERE order_id = $1 AND last_position < $3
                 """,
                 event.data['order_id'],
-                event.data['price'] * event.data['quantity']
+                event.data['price'] * event.data['quantity'],
+                event.global_position
             )
 
     async def _handle_shipped(self, event: Event):
@@ -167,11 +187,13 @@ class OrderSummaryProjection(Projection):
                 UPDATE order_summaries
                 SET status = 'shipped',
                     shipped_at = $2,
+                    last_position = $3,
                     updated_at = NOW()
-                WHERE order_id = $1
+                WHERE order_id = $1 AND last_position < $3
                 """,
                 event.data['order_id'],
-                event.data['shipped_at']
+                event.data['shipped_at'],
+                event.global_position
             )
 
     async def _handle_completed(self, event: Event):
@@ -181,11 +203,13 @@ class OrderSummaryProjection(Projection):
                 UPDATE order_summaries
                 SET status = 'completed',
                     completed_at = $2,
+                    last_position = $3,
                     updated_at = NOW()
-                WHERE order_id = $1
+                WHERE order_id = $1 AND last_position < $3
                 """,
                 event.data['order_id'],
-                event.data['completed_at']
+                event.data['completed_at'],
+                event.global_position
             )
 
     async def _handle_cancelled(self, event: Event):
@@ -196,12 +220,14 @@ class OrderSummaryProjection(Projection):
                 SET status = 'cancelled',
                     cancelled_at = $2,
                     cancellation_reason = $3,
+                    last_position = $4,
                     updated_at = NOW()
-                WHERE order_id = $1
+                WHERE order_id = $1 AND last_position < $4
                 """,
                 event.data['order_id'],
                 event.data['cancelled_at'],
-                event.data.get('reason')
+                event.data.get('reason'),
+                event.global_position
             )
 ```
 
@@ -228,6 +254,10 @@ class ProductSearchProjection(Projection):
             "ProductPriceChanged",
             "ProductDeleted"
         ]
+
+    async def reset(self) -> None:
+        if await self.es.indices.exists(index=self.index):
+            await self.es.indices.delete(index=self.index)
 
     async def apply(self, event: Event) -> None:
         if event.event_type == "ProductCreated":
@@ -278,7 +308,12 @@ class ProductSearchProjection(Projection):
 
 ```python
 class DailySalesProjection(Projection):
-    """Aggregates sales data by day for reporting."""
+    """Aggregates sales data by day for reporting.
+
+    Note: Because many events update the same daily aggregate row, run `apply()`
+    and the checkpoint update in the same database transaction to guarantee
+    replay idempotency.
+    """
 
     def __init__(self, db_pool: asyncpg.Pool):
         self.pool = db_pool
@@ -289,6 +324,10 @@ class DailySalesProjection(Projection):
 
     def handles(self) -> List[str]:
         return ["OrderCompleted", "OrderRefunded"]
+
+    async def reset(self) -> None:
+        async with self.pool.acquire() as conn:
+            await conn.execute("TRUNCATE TABLE daily_sales")
 
     async def apply(self, event: Event) -> None:
         if event.event_type == "OrderCompleted":
@@ -352,6 +391,12 @@ class CustomerActivityProjection(Projection):
             "CustomerTierChanged"
         ]
 
+    async def reset(self) -> None:
+        async with self.pool.acquire() as conn:
+            await conn.execute(
+                "TRUNCATE TABLE customer_order_history, customer_activity_summary, customers"
+            )
+
     async def apply(self, event: Event) -> None:
         async with self.pool.acquire() as conn:
             async with conn.transaction():
@@ -359,22 +404,26 @@ class CustomerActivityProjection(Projection):
                     # Insert into customers table
                     await conn.execute(
                         """
-                        INSERT INTO customers (customer_id, email, name, tier, created_at)
-                        VALUES ($1, $2, $3, 'bronze', $4)
+                        INSERT INTO customers (customer_id, email, name, tier, created_at, last_position)
+                        VALUES ($1, $2, $3, 'bronze', $4, $5)
+                        ON CONFLICT (customer_id) DO NOTHING
                         """,
                         event.data['customer_id'],
                         event.data['email'],
                         event.data['name'],
-                        event.data['created_at']
+                        event.data['created_at'],
+                        event.global_position
                     )
                     # Initialize activity summary
                     await conn.execute(
                         """
                         INSERT INTO customer_activity_summary
-                        (customer_id, total_orders, total_spent, total_reviews)
-                        VALUES ($1, 0, 0, 0)
+                        (customer_id, total_orders, total_spent, total_reviews, last_position)
+                        VALUES ($1, 0, 0, 0, $2)
+                        ON CONFLICT (customer_id) DO NOTHING
                         """,
-                        event.data['customer_id']
+                        event.data['customer_id'],
+                        event.global_position
                     )
 
                 elif event.event_type == "OrderCompleted":
@@ -384,12 +433,14 @@ class CustomerActivityProjection(Projection):
                         UPDATE customer_activity_summary SET
                             total_orders = total_orders + 1,
                             total_spent = total_spent + $2,
-                            last_order_at = $3
-                        WHERE customer_id = $1
+                            last_order_at = $3,
+                            last_position = $4
+                        WHERE customer_id = $1 AND last_position < $4
                         """,
                         event.data['customer_id'],
                         event.data['total_amount'],
-                        event.data['completed_at']
+                        event.data['completed_at'],
+                        event.global_position
                     )
                     # Insert into order history
                     await conn.execute(
@@ -397,6 +448,7 @@ class CustomerActivityProjection(Projection):
                         INSERT INTO customer_order_history
                         (customer_id, order_id, amount, completed_at)
                         VALUES ($1, $2, $3, $4)
+                        ON CONFLICT (order_id) DO NOTHING
                         """,
                         event.data['customer_id'],
                         event.data['order_id'],
@@ -409,20 +461,23 @@ class CustomerActivityProjection(Projection):
                         """
                         UPDATE customer_activity_summary SET
                             total_reviews = total_reviews + 1,
-                            last_review_at = $2
-                        WHERE customer_id = $1
+                            last_review_at = $2,
+                            last_position = $3
+                        WHERE customer_id = $1 AND last_position < $3
                         """,
                         event.data['customer_id'],
-                        event.data['submitted_at']
+                        event.data['submitted_at'],
+                        event.global_position
                     )
 
                 elif event.event_type == "CustomerTierChanged":
                     await conn.execute(
                         """
-                        UPDATE customers SET tier = $2, updated_at = NOW()
-                        WHERE customer_id = $1
+                        UPDATE customers SET tier = $2, last_position = $3, updated_at = NOW()
+                        WHERE customer_id = $1 AND last_position < $3
                         """,
                         event.data['customer_id'],
-                        event.data['new_tier']
+                        event.data['new_tier'],
+                        event.global_position
                     )
 ```
