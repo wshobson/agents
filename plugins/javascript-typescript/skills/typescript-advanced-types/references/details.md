@@ -122,9 +122,10 @@ class Builder<T, S extends Partial<T> = {}> {
   private constructor(private readonly state: S) {}
 
   // The only way in: the state starts empty, whatever T is. A union T (a discriminated union,
-  // say) is rejected: `RequiredKeys` would only see the keys common to every member.
+  // say) is rejected: `RequiredKeys` would only see the keys common to every member. The
+  // extra argument is typed `never`, so no value can satisfy it.
   static create<T>(
-    ..._unionCheck: [IsUnion<T>] extends [false] ? [] : [error: "T must not be a union"]
+    ..._unionCheck: [IsUnion<T>] extends [false] ? [] : [T_must_not_be_a_union: never]
   ): Builder<T, {}> {
     return new Builder<T, {}>({});
   }
