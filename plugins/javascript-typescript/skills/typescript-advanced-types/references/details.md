@@ -62,20 +62,24 @@ type ExtractParams<T> = T extends { params: infer P } ? P : never;
 type ExtractBody<T> = T extends { body: infer B } ? B : never;
 type ExtractResponse<T> = T extends { response: infer R } ? R : never;
 
-class APIClient<Config extends Record<string, Record<HTTPMethod, any>>> {
+// `params` and `body` are required exactly when the endpoint declares them.
+type RequestOptions<E> = ([ExtractParams<E>] extends [never]
+  ? {}
+  : { params: ExtractParams<E> }) &
+  ([ExtractBody<E>] extends [never] ? {} : { body: ExtractBody<E> });
+
+type RequestArgs<E> = [keyof RequestOptions<E>] extends [never]
+  ? []
+  : [options: RequestOptions<E>];
+
+// Each endpoint declares only the methods it supports.
+type EndpointMap = Record<string, Partial<Record<HTTPMethod, object>>>;
+
+class APIClient<Config extends EndpointMap> {
   async request<Path extends keyof Config, Method extends keyof Config[Path]>(
     path: Path,
     method: Method,
-    ...[options]: ExtractParams<Config[Path][Method]> extends never
-      ? ExtractBody<Config[Path][Method]> extends never
-        ? []
-        : [{ body: ExtractBody<Config[Path][Method]> }]
-      : [
-          {
-            params: ExtractParams<Config[Path][Method]>;
-            body?: ExtractBody<Config[Path][Method]>;
-          },
-        ]
+    ...[options]: RequestArgs<Config[Path][Method]>
   ): Promise<ExtractResponse<Config[Path][Method]>> {
     // Implementation here
     return {} as any;
@@ -102,35 +106,22 @@ const user = await api.request("/users/:id", "GET", {
 ### Pattern 3: Builder Pattern with Type Safety
 
 ```typescript
-type BuilderState<T> = {
-  [K in keyof T]: T[K] | undefined;
-};
-
 type RequiredKeys<T> = {
   [K in keyof T]-?: {} extends Pick<T, K> ? never : K;
 }[keyof T];
 
-type OptionalKeys<T> = {
-  [K in keyof T]-?: {} extends Pick<T, K> ? K : never;
-}[keyof T];
+class Builder<T, S extends Partial<T> = {}> {
+  constructor(private readonly state: S = {} as S) {}
 
-type IsComplete<T, S> =
-  RequiredKeys<T> extends keyof S
-    ? S[RequiredKeys<T>] extends undefined
-      ? false
-      : true
-    : false;
-
-class Builder<T, S extends BuilderState<T> = {}> {
-  private state: S = {} as S;
-
-  set<K extends keyof T>(key: K, value: T[K]): Builder<T, S & Record<K, T[K]>> {
-    this.state[key] = value;
-    return this as any;
+  set<K extends keyof T>(key: K, value: T[K]): Builder<T, S & Pick<T, K>> {
+    return new Builder<T, S & Pick<T, K>>({
+      ...this.state,
+      [key]: value,
+    } as S & Pick<T, K>);
   }
 
-  build(this: IsComplete<T, S> extends true ? this : never): T {
-    return this.state as T;
+  build(this: [RequiredKeys<T>] extends [keyof S] ? this : never): T {
+    return this.state as unknown as T;
   }
 }
 

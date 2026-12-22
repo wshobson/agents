@@ -57,12 +57,13 @@ logLength({ length: 10 }); // OK: object has length
 **Multiple Type Parameters:**
 
 ```typescript
-function merge<T, U>(obj1: T, obj2: U): T & U {
-  return { ...obj1, ...obj2 };
+function merge<T, U>(obj1: T, obj2: U): Omit<T, keyof U> & U {
+  return { ...obj1, ...obj2 } as Omit<T, keyof U> & U;
 }
 
 const merged = merge({ name: "John" }, { age: 30 });
-// Type: { name: string } & { age: number }
+// Type: Omit<{ name: string }, "age"> & { age: number }
+// obj2 overrides obj1: merge({ age: "x" }, { age: 30 }).age is number
 ```
 
 ### 2. Conditional Types
@@ -297,15 +298,17 @@ type AssertEqual<T, U> = [T] extends [U]
     : false
   : false;
 
-type Test1 = AssertEqual<string, string>; // true
-type Test2 = AssertEqual<string, number>; // false
-type Test3 = AssertEqual<string | number, string>; // false
+// Fails to compile unless T is the type `true`
+type Expect<T extends true> = T;
+type Not<T extends boolean> = T extends true ? false : true;
 
-// Expect error helper
-type ExpectError<T extends never> = T;
+type Test1 = Expect<AssertEqual<string, string>>;
+type Test2 = Expect<Not<AssertEqual<string, number>>>;
+type Test3 = Expect<Not<AssertEqual<string | number, string>>>;
 
-// Example usage
-type ShouldError = ExpectError<AssertEqual<string, number>>;
+// Expect error: the assertion is false, so the compiler must reject it
+// @ts-expect-error Expect only accepts `true`
+type ShouldError = Expect<AssertEqual<string, number>>;
 ```
 
 ## Common Pitfalls
