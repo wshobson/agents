@@ -165,17 +165,21 @@ Reuses `html_to_markdown` (and its `bs4` / `markdownify` imports) from the stati
 
 ```python
 from langchain_core.documents import Document
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, sync_playwright
 
 url = "https://example.com"
 with sync_playwright() as p:
     browser = p.chromium.launch()
     try:
         page = browser.new_page()
-        response = page.goto(url, wait_until="networkidle", timeout=30_000)
+        response = page.goto(url, wait_until="domcontentloaded", timeout=30_000)
         if response is None or not response.ok:
             status = response.status if response is not None else "no response"
             raise RuntimeError(f"Failed to load {url}: HTTP {status}")
+        try:
+            page.wait_for_load_state("networkidle", timeout=5_000)
+        except PlaywrightTimeoutError:
+            pass
         markdown = html_to_markdown(page.content())
         source = page.url
     finally:
