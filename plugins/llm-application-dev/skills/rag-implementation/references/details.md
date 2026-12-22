@@ -127,6 +127,62 @@ builder.add_edge("generate", END)
 hyde_rag = builder.compile()
 ```
 
+## Web Documentation Ingestion
+
+Install `httpx>=0.28,<1`, `beautifulsoup4>=4.12,<5`, `markdownify>=1.1,<2`, and
+`langchain-core>=1.0,<2` (Python 3.10+). For JavaScript-rendered pages, also
+install `playwright>=1.50,<2` and run `playwright install chromium`.
+
+### Static Pages (`httpx` + `markdownify`)
+
+```python
+import httpx
+from bs4 import BeautifulSoup
+from langchain_core.documents import Document
+from markdownify import markdownify as md
+
+def html_to_markdown(html: str) -> str:
+    soup = BeautifulSoup(html, "html.parser")
+    for tag in soup(["script", "style", "noscript"]):
+        tag.decompose()
+    return md(str(soup.body or soup), heading_style="ATX").strip()
+
+url = "https://example.com"
+response = httpx.get(url, follow_redirects=True, timeout=30.0)
+response.raise_for_status()
+documents = [
+    Document(
+        page_content=html_to_markdown(response.text),
+        metadata={"source": str(response.url)},
+    )
+]
+```
+
+### JavaScript-Rendered Pages (Playwright)
+
+```python
+from langchain_core.documents import Document
+from playwright.sync_api import sync_playwright
+
+url = "https://example.com"
+with sync_playwright() as p:
+    browser = p.chromium.launch()
+    try:
+        page = browser.new_page()
+        page.goto(url, wait_until="networkidle", timeout=30_000)
+        markdown = html_to_markdown(page.content())
+        source = page.url
+    finally:
+        browser.close()
+
+documents = [Document(page_content=markdown, metadata={"source": source})]
+```
+
+Pass `documents` into `MarkdownHeaderTextSplitter` or `RecursiveCharacterTextSplitter`
+below before indexing. For multi-page JavaScript documentation sites,
+[self-hosted Firecrawl](https://github.com/firecrawl/firecrawl) (AGPL-3.0) is
+another open-source option that returns Markdown directly.
+
 ## Document Chunking Strategies
 
 ### Recursive Character Text Splitter
