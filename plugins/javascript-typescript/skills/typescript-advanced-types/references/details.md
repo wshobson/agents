@@ -113,13 +113,10 @@ const user = await api.request("/users/:id", "GET", {
 // Same helpers as Pattern 2: a union of keys is rejected.
 type IsUnion<T, U = T> = T extends unknown ? ([U] extends [T] ? false : true) : never;
 type NoUnion<T> = [IsUnion<T>] extends [false] ? T : never;
-// One literal key: a wide `string` (possible when T has an index signature) is rejected too.
-type SingleKey<K extends PropertyKey> = {} extends Record<K, 1> ? never : NoUnion<K>;
 
-// Remapping with `as` drops optional keys and index signatures, and keeps the required names.
-type RequiredKeys<T> = keyof {
-  [K in keyof T as {} extends Pick<T, K> ? never : K]: T[K];
-};
+type RequiredKeys<T> = {
+  [K in keyof T]-?: {} extends Pick<T, K> ? never : K;
+}[keyof T];
 
 class Builder<T, S extends Partial<T> = {}> {
   private constructor(private readonly state: S) {}
@@ -133,8 +130,8 @@ class Builder<T, S extends Partial<T> = {}> {
     return new Builder<T, {}>({});
   }
 
-  // `key` must be one literal key: any other would claim or overwrite a field we cannot name.
-  set<K extends keyof T>(key: K & SingleKey<K>, value: T[K]): Builder<T, S & Pick<T, K>> {
+  // `key` must be one literal key: a union would claim a field that was not set.
+  set<K extends keyof T>(key: K & NoUnion<K>, value: T[K]): Builder<T, S & Pick<T, K>> {
     return new Builder<T, S & Pick<T, K>>({
       ...this.state,
       [key]: value,
