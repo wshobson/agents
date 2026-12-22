@@ -53,19 +53,17 @@ type EndpointConfig = {
   };
 };
 
-type ExtractParams<T> = T extends { params: infer P } ? P : never;
-type ExtractBody<T> = T extends { body: infer B } ? B : never;
 type ExtractResponse<T> = T extends { response: infer R } ? R : never;
 
-// `params` and `body` are required exactly when the endpoint declares them.
-type RequestOptions<E> = ([ExtractParams<E>] extends [never]
-  ? {}
-  : { params: ExtractParams<E> }) &
-  ([ExtractBody<E>] extends [never] ? {} : { body: ExtractBody<E> });
+// `params` and `body` as the endpoint declares them: required, optional or absent.
+// Each endpoint describes one set of options, not a union of alternatives.
+type RequestOptions<E> = Pick<E, keyof E & ("params" | "body")>;
 
 type RequestArgs<E> = [keyof RequestOptions<E>] extends [never]
   ? []
-  : [options: RequestOptions<E>];
+  : {} extends RequestOptions<E>
+    ? [options?: RequestOptions<E>]
+    : [options: RequestOptions<E>];
 
 // True when T is a union of two or more members ("/a" | "/b").
 type IsUnion<T, U = T> = T extends unknown ? ([U] extends [T] ? false : true) : never;
@@ -170,6 +168,7 @@ const user = builder
 // The condition is on a naked type parameter (`V`), so it distributes over unions: an optional
 // property is `X | undefined`, and each member is handled on its own.
 // Properties that hold a function or a constructor (`Function` covers both) are kept as they are.
+// Use both types on object types: these rules are for the properties of `T`, not for `T` itself.
 type DeepReadonly<T> = { readonly [P in keyof T]: DeepReadonlyValue<T[P]> };
 type DeepReadonlyValue<V> = V extends Function
   ? V
@@ -465,12 +464,9 @@ type ConfigPath = Path<Config>;
 ## Type Testing
 
 ```typescript
-// Type assertion tests
-type AssertEqual<T, U> = [T] extends [U]
-  ? [U] extends [T]
-    ? true
-    : false
-  : false;
+// True only when T and U are the same type. A plain `T extends U` check would let `any` pass.
+type AssertEqual<T, U> =
+  (<G>() => G extends T ? 1 : 2) extends (<G>() => G extends U ? 1 : 2) ? true : false;
 
 // Fails to compile unless T is the type `true`
 type Expect<T extends true> = T;
@@ -483,4 +479,6 @@ type Test3 = Expect<Not<AssertEqual<string | number, string>>>;
 // Expect error: the assertion is false, so the compiler must reject it
 // @ts-expect-error Expect only accepts `true`
 type ShouldError = Expect<AssertEqual<string, number>>;
+// @ts-expect-error `any` is not `string`
+type AnyIsNotString = Expect<AssertEqual<any, string>>;
 ```
