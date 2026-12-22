@@ -65,7 +65,10 @@ class Projector:
         """Run all projections continuously."""
         while True:
             for projection in self.projections:
-                async with self._lock_for(projection):
+                lock = self._lock_for(projection)
+                if lock.locked():
+                    continue
+                async with lock:
                     await self._run_projection(projection, batch_size)
             await asyncio.sleep(0.1)
 
@@ -91,16 +94,21 @@ class Projector:
         if batch_size <= 0:
             raise ValueError("batch_size must be a positive integer")
 
-        # Delete checkpoint before reset so a failure between the two forces replay
-        # from position 0 instead of leaving an empty model with an old checkpoint.
+        # Reset before deleting the checkpoint so a failed reset cannot trigger a replay
+        # from position 0 on top of stale data. If checkpoint deletion fails after reset,
+        # retry rebuild(), or run both atomically in a single transaction where supported.
         async with self._lock_for(projection):
-            await self.checkpoint_store.delete(projection.name)
             await projection.reset()
+            await self.checkpoint_store.delete(projection.name)
             while await self._run_projection(projection, batch_size=batch_size) > 0:
                 pass
 ```
 
-> **Idempotency note:** Because `_run_projection` runs `projection.apply(event)` and `checkpoint_store.save(...)` as separate writes, per-entity projections (Templates 2 and 5) guard each write with a per-row `last_position` column. Aggregating projections that update shared rows from many events (such as `DailySalesProjection` in Template 4) should persist the read-model update and checkpoint in the same database transaction. Likewise, for crash-safe rebuilds in production, execute `reset` and checkpoint deletion in the same database transaction when possible, or persist a rebuild marker before resetting across separate stores so recovery completes the full rebuild before normal processing resumes.
+> **Idempotency note:** Because `_run_projection` runs `projection.apply(event)` and `checkpoint_store.save(...)` as separate writes, Templates 2, 4, and 5 guard each row write with a per-row `last_position` column when consuming events in `global_position` order. For multi-event or out-of-order scenarios, persist the read-model update and checkpoint in the same database transaction. Required schema constraints:
+> - Read-model tables using the guard must define `last_position BIGINT NOT NULL DEFAULT 0` (if `NULL` is allowed, `last_position < $n` evaluates to unknown and skips all updates).
+> - Required primary/unique keys for `ON CONFLICT` targets: `order_summaries(order_id)`, `daily_sales(date)`, `customers(customer_id)`, `customer_activity_summary(customer_id)`, and `customer_order_history(order_id)`.
+>
+> For crash-safe rebuilds in production, execute `reset` and checkpoint deletion in the same database transaction when possible, or persist a rebuild marker before resetting across separate stores so recovery completes the full rebuild before normal processing resumes.
 
 ### Template 2: Order Summary Projection
 
@@ -270,11 +278,14 @@ class ProductSearchProjection(Projection):
 
     async def reset(self) -> None:
         if await self.es.indices.exists(index=self.index):
-            await self.es.delete_by_query(
+            await self.es.indices.refresh(index=self.index)
+            result = await self.es.delete_by_query(
                 index=self.index,
                 query={"match_all": {}},
                 refresh=True,
             )
+            if result.get("timed_out") or result.get("failures"):
+                raise RuntimeError(f"Failed to clear index {self.index}: {result}")
         else:
             await self.es.indices.create(index=self.index)
 
@@ -317,7 +328,7 @@ class ProductSearchProjection(Projection):
             )
 
         elif event.event_type == "ProductDeleted":
-            await self.es.delete(
+            await self.es.options(ignore_status=[404]).delete(
                 index=self.index,
                 id=event.data['product_id']
             )
@@ -329,9 +340,10 @@ class ProductSearchProjection(Projection):
 class DailySalesProjection(Projection):
     """Aggregates sales data by day for reporting.
 
-    Note: Because many events update the same daily aggregate row, run `apply()`
-    and the checkpoint update in the same database transaction to guarantee
-    replay idempotency.
+    When consuming events in `global_position` order, each row's `last_position`
+    guard prevents duplicate aggregation on replay. For multi-event or
+    out-of-order cases, run `apply()` and the checkpoint update in the same
+    database transaction instead.
     """
 
     def __init__(self, db_pool: asyncpg.Pool):
@@ -359,17 +371,20 @@ class DailySalesProjection(Projection):
         async with self.pool.acquire() as conn:
             await conn.execute(
                 """
-                INSERT INTO daily_sales (date, total_orders, total_revenue, total_items)
-                VALUES ($1, 1, $2, $3)
+                INSERT INTO daily_sales (date, total_orders, total_revenue, total_items, last_position)
+                VALUES ($1, 1, $2, $3, $4)
                 ON CONFLICT (date) DO UPDATE SET
                     total_orders = daily_sales.total_orders + 1,
                     total_revenue = daily_sales.total_revenue + $2,
                     total_items = daily_sales.total_items + $3,
+                    last_position = EXCLUDED.last_position,
                     updated_at = NOW()
+                WHERE daily_sales.last_position < EXCLUDED.last_position
                 """,
                 date,
                 event.data['total_amount'],
-                event.data['item_count']
+                event.data['item_count'],
+                event.global_position
             )
 
     async def _decrement_sales(self, event: Event):
@@ -381,11 +396,13 @@ class DailySalesProjection(Projection):
                     total_orders = total_orders - 1,
                     total_revenue = total_revenue - $2,
                     total_refunds = total_refunds + $2,
+                    last_position = $3,
                     updated_at = NOW()
-                WHERE date = $1
+                WHERE date = $1 AND last_position < $3
                 """,
                 date,
-                event.data['refund_amount']
+                event.data['refund_amount'],
+                event.global_position
             )
 ```
 
