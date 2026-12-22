@@ -645,7 +645,7 @@
     {
       "name": "llm-application-dev",
       "source": "./plugins/llm-application-dev",
-      "version": "2.0.9",
+      "version": "2.0.10",
       "description": "LLM application development with LangGraph, RAG systems, vector search, and AI agent architectures for Claude 4.6 and GPT-5.4",
       "author": {
         "name": "Seth Hobson",
@@ -976,7 +976,7 @@
     {
       "name": "team-collaboration",
       "source": "./plugins/team-collaboration",
-      "version": "1.2.2",
+      "version": "1.2.3",
       "description": "Team workflows, issue management, standup automation, and developer experience optimization",
       "author": {
         "name": "Seth Hobson",

@@ -183,7 +183,7 @@
       "name": "team-collaboration",
       "source": "./plugins/team-collaboration",
       "description": "Team workflows, issue management, standup automation, and developer experience optimization",
-      "version": "1.2.2",
+      "version": "1.2.3",
       "author": {
         "name": "Seth Hobson",
         "email": "seth@major7apps.com"
@@ -195,7 +195,7 @@
     {
       "name": "llm-application-dev",
       "description": "LLM application development with LangGraph, RAG systems, vector search, and AI agent architectures for Claude 4.6 and GPT-5.4",
-      "version": "2.0.9",
+      "version": "2.0.10",
       "author": {
         "name": "Seth Hobson",
         "email": "seth@major7apps.com"
