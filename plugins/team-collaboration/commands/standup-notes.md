@@ -208,17 +208,16 @@ Search vault for completed tasks (last 24-48h):
 ```bash
 # Generate standup notes from Git commits (last 24h)
 git log --author="$(git config user.name)" --since="24 hours ago" \
-  --pretty=format:"%s" --no-merges | \
-  # Parse into accomplishments with AI summarization
+  --pretty=format:"%s" --no-merges
+# Parse into accomplishments with AI summarization
 
 # Query Jira for ticket updates
-jira issues list --assignee currentUser() --status "In Progress,Done" \
-  --updated-after "-2d" | \
-  # Correlate with commits and format
+jira issue list -a"$(jira me)" -s"In Progress" -sDone --updated -2d --plain
+# Correlate with commits and format
 
 # Extract from Obsidian daily notes
-obsidian_get_recent_periodic_notes --period daily --limit 2 | \
-  # Parse completed tasks and meeting notes
+obsidian_get_recent_periodic_notes --period daily --limit 2
+# Parse completed tasks and meeting notes
 
 # Combine all sources into structured standup note
 # AI synthesizes into coherent narrative with proper grouping
@@ -543,7 +542,7 @@ git log --author="$(git config user.name)" --since="24 hours ago" --oneline
 # Review commits, note key accomplishments
 
 # 2. Check Jira tickets
-jira issues list --assignee currentUser() --status "In Progress"
+jira issue list -a"$(jira me)" -s"In Progress"
 # Identify today's priorities
 
 # 3. Review Obsidian daily note from yesterday
@@ -705,13 +704,11 @@ COMMITS=$(git log --author="$USER" --since="24 hours ago" \
 
 # 2. Query Jira (requires jira CLI)
 echo "🎫 Fetching Jira tickets..."
-JIRA_DONE=$(jira issues list --assignee currentUser() \
+JIRA_DONE=$(jira issue list -a"$(jira me)" \
   --jql "status CHANGED TO 'Done' DURING (-1d, now())" \
-  --template json)
+  --raw)
 
-JIRA_PROGRESS=$(jira issues list --assignee currentUser() \
-  --jql "status = 'In Progress'" \
-  --template json)
+JIRA_PROGRESS=$(jira issue list -a"$(jira me)" -s"In Progress" --raw)
 
 # 3. Get Obsidian recent changes (via MCP)
 echo "📝 Checking Obsidian vault..."
