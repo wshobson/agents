@@ -129,9 +129,10 @@ hyde_rag = builder.compile()
 
 ## Web Documentation Ingestion
 
-Install `httpx>=0.28,<1`, `beautifulsoup4>=4.12,<5`, `markdownify>=1.1,<2`, and
-`langchain-core>=1.0,<2` (Python 3.10+). For JavaScript-rendered pages, also
-install `playwright>=1.50,<2` and run `playwright install chromium`.
+Install `httpx>=0.28,<1`, `beautifulsoup4>=4.12,<5`, `markdownify>=1.1,<2`,
+`langchain-core>=1.0,<2`, and `langchain-text-splitters>=1.0,<2` (Python 3.10+).
+For JavaScript-rendered pages, also install `playwright>=1.50,<2` and run
+`playwright install chromium`.
 
 ### Static Pages (`httpx` + `markdownify`)
 
@@ -160,6 +161,8 @@ documents = [
 
 ### JavaScript-Rendered Pages (Playwright)
 
+Reuses `html_to_markdown` (and its `bs4` / `markdownify` imports) from the static example above.
+
 ```python
 from langchain_core.documents import Document
 from playwright.sync_api import sync_playwright
@@ -169,7 +172,10 @@ with sync_playwright() as p:
     browser = p.chromium.launch()
     try:
         page = browser.new_page()
-        page.goto(url, wait_until="networkidle", timeout=30_000)
+        response = page.goto(url, wait_until="networkidle", timeout=30_000)
+        if response is None or not response.ok:
+            status = response.status if response is not None else "no response"
+            raise RuntimeError(f"Failed to load {url}: HTTP {status}")
         markdown = html_to_markdown(page.content())
         source = page.url
     finally:
@@ -178,10 +184,11 @@ with sync_playwright() as p:
 documents = [Document(page_content=markdown, metadata={"source": source})]
 ```
 
-Pass `documents` into `MarkdownHeaderTextSplitter` or `RecursiveCharacterTextSplitter`
-below before indexing. For multi-page JavaScript documentation sites,
-[self-hosted Firecrawl](https://github.com/firecrawl/firecrawl) (AGPL-3.0) is
-another open-source option that returns Markdown directly.
+Pass `documents` into `RecursiveCharacterTextSplitter.split_documents(documents)`
+below (or split each `doc.page_content` with `MarkdownHeaderTextSplitter.split_text`
+and copy `doc.metadata` onto the returned chunks). For multi-page JavaScript
+documentation sites, [self-hosted Firecrawl](https://github.com/firecrawl/firecrawl)
+(AGPL-3.0) is another open-source option that returns Markdown directly.
 
 ## Document Chunking Strategies
 
