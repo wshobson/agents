@@ -6,7 +6,27 @@
 # protect-mcp as flags. Exit 0 allows the tool call and exit 2 blocks it.
 set -uo pipefail
 
-POLICY="${PROTECT_MCP_POLICY:-./protect.cedar}"
+HOOKS_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
+PROJECT_DIR=$(cd "${CLAUDE_PROJECT_DIR:-.}" 2>/dev/null && pwd -P)
+if [ -z "$PROJECT_DIR" ] || [ -z "$HOOKS_DIR" ]; then
+  echo "protect-mcp: cannot resolve the project or plugin directory, denying (fail-closed)." >&2
+  exit 2
+fi
+
+# The evaluator runs from another directory, so a relative TMPDIR would put
+# Node's cache in the plugin.
+case "${TMPDIR:-/}" in
+  /*) ;;
+  *) export TMPDIR="$PWD/$TMPDIR" ;;
+esac
+
+# A relative path is resolved against the project root, not the current
+# directory: the agent can `cd`, and a default that is not found allows (#914).
+POLICY="${PROTECT_MCP_POLICY:-protect.cedar}"
+case "$POLICY" in
+  /*) ;;
+  *) POLICY="$PROJECT_DIR/$POLICY" ;;
+esac
 if [ ! -f "$POLICY" ]; then
   # A policy that was named and is missing denies: a typo in PROTECT_MCP_POLICY
   # must not turn the gate off. Only the unset default allows, with a warning.
@@ -36,7 +56,9 @@ if [ -z "$tool" ]; then
   exit 2
 fi
 
-npx protect-mcp@0.32.5 evaluate --policy "$POLICY" --tool "$tool" --input "$input"
+# Run the evaluator from the plugin directory: npx looks in the current
+# project's node_modules and .npmrc first, and the agent can write both (#914).
+(cd "$HOOKS_DIR" && npx protect-mcp@0.32.5 evaluate --policy "$POLICY" --tool "$tool" --input "$input")
 rc=$?
 case "$rc" in
   0|2) exit "$rc" ;;

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Exercise the released packages and exact hooks.json commands with throwaway keys.
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, writeFileSync, chmodSync, mkdirSync, existsSync, rmSync, statSync, readdirSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync, chmodSync, mkdirSync, existsSync, rmSync, statSync, readdirSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -115,6 +115,30 @@ process.stdout.write(first.stdout);
       const concurrent = join(work, `${plugin}-concurrent`);
       quiet(hook(event, { PATH: `${fake}:${process.env.PATH}`, HOOK_TEST_REAL_PATH: process.env.PATH, [`${prefix}_RECEIPTS`]: concurrent }));
       assert.equal(readFileSync(join(concurrent, 'receipts.jsonl'), 'utf8').trim().split('\n').length, 2);
+    });
+    // #914: the agent can `cd`, so the default paths must follow the project root.
+    const project = join(work, `${plugin}-project`), sub = join(project, 'sub');
+    mkdirSync(join(sub, 'reltmp'), { recursive: true });
+    const [keyName, receiptsName] = plugin === 'protect-mcp' ? ['protect-mcp.key', 'receipts'] : ['review-governance.key', 'review-receipts'];
+    writeFileSync(join(project, keyName), originalKey, { mode: 0o600 });
+    const fromSub = extra => run('bash', ['-c', command], {
+      cwd: sub, input: JSON.stringify(event),
+      env: { ...env, CLAUDE_PROJECT_DIR: project, [`${prefix}_KEY`]: undefined, [`${prefix}_RECEIPTS`]: undefined, ...extra }
+    });
+    check(`${plugin}: default key and receipts resolve against the project root after a cd`, () => {
+      quiet(fromSub());
+      assert.equal(readFileSync(join(project, receiptsName, 'receipts.jsonl'), 'utf8').trim().split('\n').length, 1);
+      assert.deepEqual(readdirSync(sub), ['reltmp']);
+    });
+    check(`${plugin}: a relative TMPDIR writes nothing into the plugin`, () => {
+      quiet(fromSub({ TMPDIR: 'reltmp' }));
+      assert.equal(existsSync(join(root, 'hooks', 'reltmp')), false);
+    });
+    check(`${plugin}: npx starts in the plugin, not in the project`, () => {
+      const cwdFile = join(work, `${plugin}-npx-cwd`);
+      writeFileSync(join(fake, 'npx'), `#!/bin/sh\npwd -P > "${cwdFile}"\nexit 42\n`);
+      quiet(fromSub({ PATH: `${fake}:${process.env.PATH}` }), 42);
+      assert.equal(readFileSync(cwdFile, 'utf8').trim(), realpathSync(join(root, 'hooks')));
     });
     check(`${plugin}: signing preserves the existing key`, () => assert.equal(readFileSync(key, 'utf8'), originalKey));
   }
