@@ -59,7 +59,7 @@ uv sync --extra dev
 - Core: `pydantic`, `typer`, `rich`, `pyyaml`
 - LLM layers: `claude-agent-sdk`. It runs the `claude` CLI, which bills `ANTHROPIC_API_KEY` when that variable is set and otherwise uses your Claude Code login.
 
-The LLM layers send the skill's text to the model, and that text may be hostile. Each call runs with no tools or MCP servers, and it doesn't load your user or project settings, hooks, plugins, or `CLAUDE.md`. If your settings file holds connection details, such as a Bedrock or proxy setting under `env`, set them as environment variables instead.
+The LLM layers send the skill's text to the model, and that text may be hostile. Each call runs with no tools or MCP servers, and it doesn't load your user or project settings, hooks, plugins, or `CLAUDE.md`. If your settings file holds connection details, such as a Bedrock or proxy setting under `env`, set them as environment variables instead. If you sign in through `apiKeyHelper` in a settings file, set `ANTHROPIC_API_KEY` instead.
 
 ## CLI Commands
 
