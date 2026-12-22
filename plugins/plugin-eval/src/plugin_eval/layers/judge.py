@@ -11,7 +11,7 @@ from itertools import combinations
 from pathlib import Path
 from typing import Any
 
-from plugin_eval.layers._sdk import collect_sdk_output, usage_total_tokens
+from plugin_eval.layers._sdk import collect_sdk_output, isolated_options, usage_total_tokens
 from plugin_eval.models import LayerResult
 from plugin_eval.parser import ParsedSkill, parse_skill
 
@@ -102,10 +102,7 @@ async def query_llm(
     calls even when routing or fallback selects a different model.
     """
     try:
-        from claude_agent_sdk import (  # type: ignore[import-untyped]
-            ClaudeAgentOptions,
-            query,
-        )
+        from claude_agent_sdk import query  # type: ignore[import-untyped]
     except ImportError:
         return {
             "unmeasured": True,
@@ -118,7 +115,7 @@ async def query_llm(
             message
             async for message in query(
                 prompt=full_prompt,
-                options=ClaudeAgentOptions(model=model, allowed_tools=[]),
+                options=isolated_options(model),
             )
         ]
     except Exception as exc:  # noqa: BLE001 — judge is best-effort; degrade to unmeasured
