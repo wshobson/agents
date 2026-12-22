@@ -58,10 +58,14 @@ logLength({ length: 10 }); // OK: object has length
 
 ```typescript
 // `U extends Required<U>`: every key of obj2 must be required. An optional key may be
-// missing at runtime, and then the spread keeps obj1's value, which the return type
-// `Omit<T, keyof U> & U` would hide.
-function merge<T extends object, U extends Required<U>>(obj1: T, obj2: U): Omit<T, keyof U> & U {
-  return { ...obj1, ...obj2 } as Omit<T, keyof U> & U;
+// missing at runtime, and then the spread keeps obj1's value, which `Omit<T, keyof U> & U`
+// would hide.
+// `Merge` is distributive: if obj2 is a union of objects, each branch is merged on its own
+// (`keyof` of a union only has the keys common to all branches).
+type Merge<T, U> = U extends unknown ? Omit<T, keyof U> & U : never;
+
+function merge<T extends object, U extends Required<U>>(obj1: T, obj2: U): Merge<T, U> {
+  return { ...obj1, ...obj2 } as unknown as Merge<T, U>;
 }
 
 const merged = merge({ name: "John" }, { age: 30 });
