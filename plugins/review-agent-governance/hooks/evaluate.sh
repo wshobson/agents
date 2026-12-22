@@ -113,6 +113,11 @@ if [ -n "$FLAG" ] && [ -f "$FLAG" ]; then
       echo "review-agent-governance: cannot create a temporary policy file, denying (fail-closed)." >&2
       exit 2
     }
+    # TMPDIR can be relative, and the evaluator runs from another directory.
+    case "$REMAINING" in
+      /*) ;;
+      *) REMAINING="$PWD/$REMAINING" ;;
+    esac
     trap 'rm -f "$REMAINING"' EXIT
     if ! node "$HOOKS_DIR/strip-review-rules.cjs" "$POLICY" "$HOOKS_DIR/../policies/review-agent-governance.cedar" > "$REMAINING"; then
       echo "review-agent-governance: cannot separate the review rules in $POLICY from its other rules, denying (fail-closed)." >&2

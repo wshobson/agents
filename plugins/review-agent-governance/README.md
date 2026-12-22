@@ -92,8 +92,8 @@ approval window for those. Other limits:
 - A `REVIEW_GOVERNANCE_POLICY` that names a file that does not exist denies
   every tool call, even while an approval window is open: the window waives
   the review rules, not this check. With the variable unset
-  and no `review-governance.cedar` in the project root, every tool call is
-  allowed and the hook prints a warning. A relative path is resolved against
+  and no `review-governance.cedar` in the project root, the policy
+  check is skipped and the hook prints a warning. A relative path is resolved against
   the project root, not the directory the agent is in.
 - A hook that times out or crashes blocks the call only on Claude Code 2.1.295
   or later, which reads `"onFailure": "block"` in `hooks/hooks.json`. Older

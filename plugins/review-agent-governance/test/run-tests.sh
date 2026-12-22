@@ -8,6 +8,7 @@
 set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR" || { echo "FAIL: cannot cd to script dir: $SCRIPT_DIR"; exit 1; }
+unset CLAUDE_PROJECT_DIR  # relative policy paths resolve against it
 POLICY="../policies/review-agent-governance.cedar"
 SCHEMA="../policies/review-agent-governance.cedarschema"
 
@@ -269,6 +270,11 @@ if command -v node >/dev/null 2>&1 && command -v npx >/dev/null 2>&1 && command 
     fi
   done
   rm -r "$PROJ/sub" "$PROJ/review-governance.cedar"
+  mkdir -p "$PROJ/reltmp"; touch "$WORKDIR/approved"
+  out=$(in_project env TMPDIR=reltmp REVIEW_APPROVAL_FLAG="$WORKDIR/approved" bash -c "$PRE_CMD" <<<"$merge_json" 2>&1); rc=$?
+  [ "$rc" -eq 0 ] && pass "an open window works with a relative TMPDIR" || fail "an open window with a relative TMPDIR denied the call (exit $rc)"
+  [ -z "$(ls "$PROJ/reltmp"/review-governance.* 2>/dev/null)" ] && pass "the temporary policy file is removed" || fail "the temporary policy file was left behind"
+  rm -r "$PROJ/reltmp"
   # Claude Code lets a call through when its hook times out or crashes, unless
   # the hook sets onFailure (Claude Code 2.1.295 or later).
   on_failure="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["hooks"]["PreToolUse"][0]["hooks"][0].get("onFailure"))' "$PLUGIN_ROOT/hooks/hooks.json")"
