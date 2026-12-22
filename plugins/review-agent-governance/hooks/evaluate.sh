@@ -25,10 +25,14 @@ PROJECT_DIR=$(review_project_dir)
 APPROVAL_DIR=$(review_approval_dir)
 
 # The agent must not open, extend, or read its own approval window (#873).
-# Deny any tool call that names the approval directory or flag, and any Bash
-# call that names approve.sh. This is string matching and so best-effort; the
-# real boundary is that the flag sits outside the project, where a sandboxed
-# agent cannot write and Write/Edit need a permission prompt.
+# Deny any tool call that names the approval directory or flag. Also deny a
+# command, or a file the agent writes, that names approve.sh or approve-review:
+# running approve.sh opens a window, and so does a nested
+# `claude -p '/review-agent-governance:approve-review'`, whose
+# UserPromptExpansion hook fires as if the user had typed the command. This is
+# string matching and so best-effort; the real boundary is that the flag sits
+# outside the project, where a sandboxed agent cannot write and Write/Edit
+# need a permission prompt.
 needles=("$APPROVAL_DIR")
 canonical_dir=$(cd "$APPROVAL_DIR" 2>/dev/null && pwd -P) && needles+=("$canonical_dir")
 home="${HOME:-}"
@@ -47,14 +51,18 @@ for needle in "${needles[@]}"; do
       ;;
   esac
 done
-if [ "$tool" = "Bash" ]; then
-  case "$input" in
-    *approve.sh*)
-      echo "review-agent-governance: this Bash call names approve.sh. Only the user can open an approval window, with /approve-review; denying." >&2
-      exit 2
-      ;;
-  esac
-fi
+case "$tool" in
+  Bash|Write|Edit|MultiEdit|NotebookEdit)
+    for needle in approve.sh approve-review; do
+      case "$input" in
+        *"$needle"*)
+          echo "review-agent-governance: this $tool call names $needle. Only the user can open an approval window, with /approve-review; denying." >&2
+          exit 2
+          ;;
+      esac
+    done
+    ;;
+esac
 
 if [ -n "$PROJECT_DIR" ] && [ -f "$PROJECT_DIR/.review-approved" ]; then
   echo "review-agent-governance: ignoring $PROJECT_DIR/.review-approved; since 0.3.0 the flag lives outside the project. Open a window with /approve-review and delete the old file." >&2

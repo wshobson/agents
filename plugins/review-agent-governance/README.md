@@ -38,9 +38,12 @@ Two hooks run around every Claude Code tool call:
    never runs, so it gets no receipt.
 
 A third hook, **`UserPromptExpansion`**, opens and closes approval windows.
-It runs only when the user types `/approve-review`, not when the agent calls
-a tool, and it writes the flag outside the project. The window stays open
-until the user types `/approve-review close`. See
+It runs when the user types `/approve-review`, not for the agent's tool
+calls, and it writes the flag outside the project. It also runs in a nested
+`claude -p` session that the agent starts from Bash; see the limits below.
+The window covers the whole project, has no expiry, and is shared by every
+Claude Code session in the project until someone types
+`/approve-review close`. See
 [Opening an approval window](#opening-an-approval-window).
 
 ## What gets gated
@@ -105,12 +108,18 @@ approval window for those. Other limits:
   write to `.GITHUB/workflows/` is not matched.
 - The approval flag is out of the agent's reach only as far as the agent's
   writes are confined to the project: Claude Code's sandbox (opt-in), or
-  permission prompts for Write and Edit outside it. The hook also denies tool calls that
-  name the approval directory, the flag, or `approve.sh`, but that is string
-  matching. Unsandboxed Bash that spells the path another way (a glob, a
-  variable built in pieces) can still write the flag. The match also
-  over-matches: any Bash command containing `approve.sh` is denied, even an
-  unrelated script, and even inside an open window.
+  permission prompts for Write and Edit outside it. The hook also denies tool
+  calls that name the approval directory or the flag, and Bash, Write, Edit,
+  MultiEdit and NotebookEdit calls that name `approve.sh` or
+  `approve-review`, but that is string matching. It covers a script the
+  agent writes and then runs, and a nested
+  `claude -p '/review-agent-governance:approve-review'`, which fires the
+  `UserPromptExpansion` hook as if the user had typed the command. Unsandboxed
+  Bash that spells either name another way (a glob, a variable built in
+  pieces, a prompt read from a file the agent did not write with these tools)
+  can still open a window. The match also over-matches: any such call that
+  contains either name is denied, even an unrelated script or a doc edit, and
+  even inside an open window.
 - The policy file itself sits in the project, so the agent can rewrite or
   delete `./review-governance.cedar`. With `REVIEW_GOVERNANCE_POLICY` unset
   and no policy file, every call is allowed.
@@ -151,15 +160,19 @@ When you type the command, Claude Code runs the plugin's
 project under
 `${XDG_STATE_HOME:-~/.local/state}/review-agent-governance-approvals/`,
 named after a hash of the project path, records the reason, and appends a
-JSON entry under `./review-receipts/approvals/`. The event fires only for a
-command the user types, so the agent cannot open a window by calling a tool.
+JSON entry under `./review-receipts/approvals/`. The event does not fire
+for the agent's tool calls. It does fire in a nested `claude -p` session, so
+an agent with unsandboxed Bash could open a window by starting one; the hook
+denies Bash and file writes that name `approve-review`, which is
+best-effort (see the limits above).
 
 The PreToolUse hook:
 
 - honours the flag only if it is outside the project directory, so a
   `./.review-approved` that the agent writes does nothing;
 - denies any tool call that names the approval directory or the flag, and
-  any Bash call that names `approve.sh`.
+  any Bash, Write, Edit, MultiEdit or NotebookEdit call that names
+  `approve.sh` or `approve-review`.
 
 Set `REVIEW_APPROVAL_DIR` to keep flags somewhere else; give it a
 distinctive name, because the hook matches it in tool input.

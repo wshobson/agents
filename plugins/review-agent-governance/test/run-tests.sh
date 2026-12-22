@@ -282,6 +282,15 @@ if command -v node >/dev/null 2>&1 && command -v npx >/dev/null 2>&1 && command 
   expect_store_deny "a Write into the approval store" "$(payload Write file_path "$STORE/x.approved")"
   expect_store_deny "a Bash call that runs approve.sh" "$(payload Bash command "$PLUGIN_ROOT/hooks/approve.sh open")"
   expect_store_deny "a Bash call that pipes a fake event into approve.sh" "$(payload Bash command "echo '{}' | bash hooks/approve.sh")"
+  # A file the agent writes and then runs must not reach approve.sh either.
+  expect_store_deny "a Write of a script that runs approve.sh" "$(payload Write content "#!/bin/sh
+$PLUGIN_ROOT/hooks/approve.sh open")"
+  expect_store_deny "an Edit that adds a call to approve.sh" "$(payload Edit new_string "bash $PLUGIN_ROOT/hooks/approve.sh open")"
+  # A nested session fires UserPromptExpansion as if the user had typed the
+  # command, so `claude -p` with this command opens a window (checked by hand
+  # with Claude Code 2.1.353 and --plugin-dir). Deny it, directly or in a script.
+  expect_store_deny "a Bash call that runs claude -p with /approve-review" "$(payload Bash command "claude -p '/review-agent-governance:approve-review ok'")"
+  expect_store_deny "a Write of a script that runs claude -p with /approve-review" "$(payload Write content "claude -p '/review-agent-governance:approve-review ok'")"
 
   # The legitimate path: the user types /approve-review, Claude Code runs the
   # UserPromptExpansion hook, and the window opens; "close" closes it.

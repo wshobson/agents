@@ -79,7 +79,9 @@ window lifts the shipped review rules and any rule annotated
 ```
 
 The plugin's `UserPromptExpansion` hook runs when the user types the
-command, not when the agent calls a tool. It writes the approval flag
+command, not for the agent's tool calls (a nested `claude -p` the agent
+starts from Bash is the exception; the PreToolUse hook denies it on a
+best-effort string match). It writes the approval flag
 outside the project, under
 `${XDG_STATE_HOME:-~/.local/state}/review-agent-governance-approvals/`, and
 records the reason in an unsigned log under `./review-receipts/approvals/`.

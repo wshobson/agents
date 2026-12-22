@@ -27,7 +27,10 @@ forbid bug and the #705 entity-shape regression.
   The #873 cases run from a project directory with the approval store outside
   it: an agent-written `./.review-approved` or an in-project
   `REVIEW_APPROVAL_FLAG` must not open a window, Bash and Write calls that name
-  the store or `approve.sh` must be denied, and the `UserPromptExpansion` hook
+  the store must be denied, Bash, Write and Edit calls that name `approve.sh`
+  or `approve-review` (a script that runs approve.sh, a nested
+  `claude -p '/review-agent-governance:approve-review'`) must be denied, and
+  the `UserPromptExpansion` hook
   for `/approve-review` (and `approve.sh open` from a terminal) must open a
   window that `close` shuts again. `/approve-review` with no reason must open
   a window and exit 0, `close` must fail without a "closed" message when the

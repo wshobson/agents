@@ -1,5 +1,5 @@
 ---
-description: "Open or close a review-action approval window. The plugin's UserPromptExpansion hook writes the approval outside the project when the user types this command, so the agent cannot open a window itself. Takes an optional reason, or close."
+description: "Open or close a review-action approval window. The plugin's UserPromptExpansion hook writes the approval outside the project when the user types this command. Takes an optional reason, or close."
 argument-hint: "[reason for approval] | close"
 disable-model-invocation: true
 ---
@@ -67,9 +67,11 @@ records the reason and time, and it is not signed.
 
 ## Important notes
 
-- **This does NOT grant blanket approval.** It opens a window during which
-  the Cedar policy's review-surface rules are lifted: the shipped rules and
-  any rule annotated `@approval("review")`. Every other rule still applies.
+- **The window is wide.** It covers the whole project, has no expiry, and
+  is shared by every Claude Code session in the project until someone closes
+  it. While it is open, the Cedar policy's review-surface rules are lifted
+  for every call in those sessions: the shipped rules and any rule annotated
+  `@approval("review")`. Every other rule still applies.
 - **Every action in the window still gets a signed receipt.** The receipt
   does not record the window or the reason. Only the unsigned approval log
   under `./review-receipts/approvals/` does.

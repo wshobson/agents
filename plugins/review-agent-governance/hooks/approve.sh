@@ -2,8 +2,10 @@
 # Opens or closes the review approval window. Both entry points are human:
 #
 #   - UserPromptExpansion hook: Claude Code runs this, with the event JSON on
-#     stdin, when the user types /approve-review. The event does not fire when
-#     the model calls a tool, so the agent cannot open a window this way.
+#     stdin, when the user types /approve-review. The event does not fire for
+#     the model's tool calls. It does fire in a nested `claude -p` session
+#     that the agent starts from Bash, so evaluate.sh denies commands and
+#     written files that name approve-review; that check is best-effort.
 #   - Terminal: the user runs `approve.sh open [reason]` or `approve.sh close`
 #     from the project root, outside Claude Code.
 #
