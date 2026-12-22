@@ -57,7 +57,7 @@ KNOWN: dict[str, int] = {
     "plugins/ui-design/commands/design-system-setup.md": 2,
 }
 
-_FENCE = re.compile(r"^[ \t>]*(`{3,}|~{3,})[ \t]*([\w+-]*)[^`]*$")
+_FENCE = re.compile(r"^([ \t>]*)(`{3,}|~{3,})[ \t]*([\w+-]*)[^`]*$")
 
 
 def _examples(text: str) -> Iterator[tuple[str, int, str]]:
@@ -69,13 +69,14 @@ def _examples(text: str) -> Iterator[tuple[str, int, str]]:
         i += 1
         if not opening:
             continue
-        fence, label = opening[1], opening[2].lower()
+        quote, fence, label = opening[1].count(">"), opening[2], opening[3].lower()
         closing = re.compile(rf"^[ \t>]*{re.escape(fence[0])}{{{len(fence)},}}[ \t]*$")
         start = i
         while i < len(lines) and not closing.match(lines[i]):
             i += 1
         if label in LANGUAGES:
-            yield LANGUAGES[label], start + 1, textwrap.dedent("\n".join(lines[start:i]))
+            body = [re.sub(rf"^(?:[ \t]*> ?){{{quote}}}", "", line) for line in lines[start:i]]
+            yield LANGUAGES[label], start + 1, textwrap.dedent("\n".join(body))
         i += 1
 
 
@@ -93,7 +94,8 @@ def _error(language: str, body: str) -> str | None:
             return error.msg
     elif language == "bash":
         # `<name>` is a placeholder, and `@test "..." {` is how a bats test starts.
-        body = re.sub(r"<[A-Za-z][^<>\n]*>", "X", body)
+        # `<<EOF > file` and `<in.txt >out.txt` aren't placeholders.
+        body = re.sub(r"(?<!<)<[A-Za-z](?:[^<>\n]*[^<>\s])?>", "X", body)
         body = re.sub(r"^@test .*\{$", "_test() {", body, flags=re.M)
         result = subprocess.run(["bash", "-n"], input=body, text=True, capture_output=True)
         if result.returncode:
@@ -152,6 +154,8 @@ def test_broken_example_is_reported(language: str, body: str) -> None:
     [
         ("python", "result = await client.get(url)\nreturn result"),
         ("bash", "ping -c 5 <known-local-target>"),
+        ("bash", "cat <<EOF > a.yaml\ndescription: Don't\nEOF"),
+        ("bash", "while read -r x; do echo; done <in.txt >out.txt"),
         ("bash", '@test "adds" {\n  run add 1 2\n}'),
         ("json", '// turbo.json\n{"tasks": {}}\n\n// nx.json\n{"plugins": []}'),
         ("yaml", 'name: {{ include "app.fullname" . }}'),
@@ -165,3 +169,9 @@ def test_normal_example_is_accepted(language: str, body: str) -> None:
 def test_example_ends_at_the_matching_fence() -> None:
     text = "````python\ns = '''\n```json\n'''\n````\n```sh\nls\n```\n"
     assert list(_examples(text)) == [("python", 2, "s = '''\n```json\n'''"), ("bash", 7, "ls")]
+
+
+def test_quote_marks_are_removed() -> None:
+    assert list(_examples("> ```python\n> if x:\n>     y()\n>\n> ```\n")) == [
+        ("python", 2, "if x:\n    y()\n")
+    ]

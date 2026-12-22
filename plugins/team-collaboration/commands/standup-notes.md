@@ -212,7 +212,8 @@ git log --author="$(git config user.name)" --since="24 hours ago" \
 # Parse into accomplishments with AI summarization
 
 # Query Jira for ticket updates
-jira issue list -a"$(jira me)" -s"In Progress" -sDone --updated -2d --plain
+jira issue list -a"$(jira me)" -s"In Progress" -sDone --updated -2d \
+  --jql "project IS NOT EMPTY" --plain
 # Correlate with commits and format
 
 # Extract from Obsidian daily notes
@@ -542,7 +543,7 @@ git log --author="$(git config user.name)" --since="24 hours ago" --oneline
 # Review commits, note key accomplishments
 
 # 2. Check Jira tickets
-jira issue list -a"$(jira me)" -s"In Progress"
+jira issue list -a"$(jira me)" -s"In Progress" --jql "project IS NOT EMPTY"
 # Identify today's priorities
 
 # 3. Review Obsidian daily note from yesterday
@@ -704,11 +705,13 @@ COMMITS=$(git log --author="$USER" --since="24 hours ago" \
 
 # 2. Query Jira (requires jira CLI)
 echo "🎫 Fetching Jira tickets..."
+# "project IS NOT EMPTY" searches every project. jira exits 1 when nothing matches.
 JIRA_DONE=$(jira issue list -a"$(jira me)" \
-  --jql "status CHANGED TO 'Done' DURING (-1d, now())" \
-  --raw)
+  --jql "project IS NOT EMPTY AND status CHANGED TO 'Done' DURING (-1d, now())" \
+  --raw || echo "[]")
 
-JIRA_PROGRESS=$(jira issue list -a"$(jira me)" -s"In Progress" --raw)
+JIRA_PROGRESS=$(jira issue list -a"$(jira me)" -s"In Progress" \
+  --jql "project IS NOT EMPTY" --raw || echo "[]")
 
 # 3. Get Obsidian recent changes (via MCP)
 echo "📝 Checking Obsidian vault..."
