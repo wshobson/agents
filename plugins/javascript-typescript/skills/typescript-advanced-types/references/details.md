@@ -73,7 +73,7 @@ type IsUnion<T, U = T> = T extends unknown ? ([U] extends [T] ? false : true) : 
 type NoUnion<T> = [IsUnion<T>] extends [false] ? T : never;
 
 // Each endpoint declares only some of the HTTP methods, nothing else.
-type EndpointSpec = { params?: object; body?: object; response: unknown };
+type EndpointSpec = { params?: unknown; body?: unknown; response: unknown };
 type EndpointMap = Record<string, Partial<Record<HTTPMethod, EndpointSpec>>>;
 
 class APIClient<Config extends EndpointMap> {
@@ -114,9 +114,10 @@ const user = await api.request("/users/:id", "GET", {
 type IsUnion<T, U = T> = T extends unknown ? ([U] extends [T] ? false : true) : never;
 type NoUnion<T> = [IsUnion<T>] extends [false] ? T : never;
 
-type RequiredKeys<T> = {
-  [K in keyof T]-?: {} extends Pick<T, K> ? never : K;
-}[keyof T];
+// Remapping with `as` drops optional keys and index signatures, and keeps the required names.
+type RequiredKeys<T> = keyof {
+  [K in keyof T as {} extends Pick<T, K> ? never : K]: T[K];
+};
 
 class Builder<T, S extends Partial<T> = {}> {
   private constructor(private readonly state: S) {}
@@ -138,7 +139,7 @@ class Builder<T, S extends Partial<T> = {}> {
     } as S & Pick<T, K>);
   }
 
-  build(this: [RequiredKeys<T>] extends [keyof S] ? this : never): T {
+  build(this: [RequiredKeys<T>] extends [RequiredKeys<S>] ? this : never): T {
     return this.state as unknown as T;
   }
 }
@@ -167,19 +168,25 @@ const user = builder
 ### Pattern 4: Deep Readonly/Partial
 
 ```typescript
-// The condition sits on `T` itself (a naked type parameter), so it distributes over unions:
-// an optional property is `X | undefined`, and each member is handled on its own.
-type DeepReadonly<T> = T extends (...args: any[]) => unknown
-  ? T
-  : T extends object
-    ? { readonly [P in keyof T]: DeepReadonly<T[P]> }
-    : T;
+// The condition is on a naked type parameter (`V`), so it distributes over unions: an optional
+// property is `X | undefined`, and each member is handled on its own.
+// `Function` also covers constructors: both are kept as they are.
+type DeepReadonly<T> = { readonly [P in keyof T]: DeepReadonlyValue<T[P]> };
+type DeepReadonlyValue<V> = V extends Function
+  ? V
+  : V extends object
+    ? DeepReadonly<V>
+    : V;
 
-type DeepPartial<T> = T extends (...args: any[]) => unknown
-  ? T
-  : T extends object
-    ? { [P in keyof T]?: DeepPartial<T[P]> }
-    : T;
+// Arrays are mapped without `?`, which would make every element `X | undefined`.
+type DeepPartial<T> = { [P in keyof T]?: DeepPartialValue<T[P]> };
+type DeepPartialValue<V> = V extends Function
+  ? V
+  : V extends readonly unknown[]
+    ? { [I in keyof V]: DeepPartialValue<V[I]> }
+    : V extends object
+      ? DeepPartial<V>
+      : V;
 
 interface Config {
   server: {

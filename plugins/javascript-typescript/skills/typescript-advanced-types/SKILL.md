@@ -62,18 +62,22 @@ logLength({ length: 10 }); // OK: object has length
 // (`merge(new Date(), {}).getTime()` compiles and throws). `object` accepts interfaces and type
 // aliases alike, so the limit is the rule above, not something the compiler checks.
 // `U extends Required<U>`: every key of obj2 must be required. An optional key may be
-// missing at runtime, and then the spread keeps obj1's value, which `Omit<T, keyof U> & U`
-// would hide.
-// `Merge` is distributive: if obj2 is a union of objects, each branch is merged on its own
+// missing at runtime, and then the spread keeps obj1's value, which the type would hide.
+// `Merge` is distributive over both arguments: a union of objects is merged branch by branch
 // (`keyof` of a union only has the keys common to all branches).
-type Merge<T, U> = U extends unknown ? Omit<T, keyof U> & U : never;
+// Limit: an index-signature obj2 (`Record<string, X>`) may be empty, so its keys are not guaranteed.
+type Merge<T, U> = T extends unknown
+  ? U extends unknown
+    ? { [K in keyof T as Exclude<K, keyof U>]: T[K] } & U
+    : never
+  : never;
 
 function merge<T extends object, U extends object & Required<U>>(obj1: T, obj2: U): Merge<T, U> {
   return { ...obj1, ...obj2 } as unknown as Merge<T, U>;
 }
 
 const merged = merge({ name: "John" }, { age: 30 });
-// Type: Omit<{ name: string }, "age"> & { age: number }
+// Type: { name: string } & { age: number }
 // obj2 overrides obj1: merge({ age: "x" }, { age: 30 }).age is number
 // merge({ age: "x" }, {} as { age?: number });  // Error: obj2 has an optional key
 // merge(new Date(), {});                          // Compiles, but do not: Date's methods are not copied
