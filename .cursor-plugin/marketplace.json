@@ -156,17 +156,6 @@
       "license": "MIT"
     },
     {
-      "name": "brand-landingpage",
-      "source": "./plugins/brand-landingpage",
-      "version": "1.0.1",
-      "description": "Guides developers from brand discovery through iterative design to deployment-ready HTML via Stitch.",
-      "author": {
-        "name": "Travis D. Elliott",
-        "email": ""
-      },
-      "license": "MIT"
-    },
-    {
       "name": "business-analytics",
       "source": "./plugins/business-analytics",
       "version": "1.2.3",

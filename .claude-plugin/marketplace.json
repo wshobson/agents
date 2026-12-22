@@ -1064,18 +1064,6 @@
       "category": "languages"
     },
     {
-      "name": "brand-landingpage",
-      "source": "./plugins/brand-landingpage",
-      "description": "Guides developers from brand discovery through iterative design to deployment-ready HTML via Stitch.",
-      "version": "1.0.1",
-      "author": {
-        "name": "Travis D. Elliott",
-        "url": "https://github.com/travis-d-elliott"
-      },
-      "license": "MIT",
-      "category": "creative"
-    },
-    {
       "name": "plugin-eval",
       "source": "./plugins/plugin-eval",
       "description": "Static lint for Claude Code plugins and skills, with experimental LLM scoring for skills",

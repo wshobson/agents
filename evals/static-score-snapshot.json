@@ -374,21 +374,6 @@
       "token_efficiency": 0.8967213114754098
     }
   },
-  "brand-landingpage/brand-landingpage": {
-    "badge": "silver",
-    "composite": 74.89047097480832,
-    "digest": "c86e96ef5dcc95a861f2732f31ee82473c10867ed7e5d0b7feec7b5458568e36",
-    "static_score": 0.7393156626506023,
-    "sub_scores": {
-      "ecosystem_coherence": 0.5,
-      "frontmatter_quality": 0.6199999999999999,
-      "harness_portability": 1.0,
-      "orchestration_wiring": 0.9,
-      "progressive_disclosure": 0.75,
-      "structural_completeness": 0.49999999999999994,
-      "token_efficiency": 0.9879518072289156
-    }
-  },
   "business-analytics/data-storytelling": {
     "badge": "bronze",
     "composite": 67.35312306740879,
