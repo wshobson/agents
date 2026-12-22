@@ -57,13 +57,17 @@ logLength({ length: 10 }); // OK: object has length
 **Multiple Type Parameters:**
 
 ```typescript
-function merge<T, U>(obj1: T, obj2: U): Omit<T, keyof U> & U {
+// `U extends Required<U>`: every key of obj2 must be required. An optional key may be
+// missing at runtime, and then the spread keeps obj1's value, which the return type
+// `Omit<T, keyof U> & U` would hide.
+function merge<T extends object, U extends Required<U>>(obj1: T, obj2: U): Omit<T, keyof U> & U {
   return { ...obj1, ...obj2 } as Omit<T, keyof U> & U;
 }
 
 const merged = merge({ name: "John" }, { age: 30 });
 // Type: Omit<{ name: string }, "age"> & { age: number }
 // obj2 overrides obj1: merge({ age: "x" }, { age: 30 }).age is number
+// merge({ age: "x" }, {} as { age?: number });  // Error: obj2 has an optional key
 ```
 
 ### 2. Conditional Types

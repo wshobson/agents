@@ -72,13 +72,22 @@ type RequestArgs<E> = [keyof RequestOptions<E>] extends [never]
   ? []
   : [options: RequestOptions<E>];
 
-// Each endpoint declares only the methods it supports.
-type EndpointMap = Record<string, Partial<Record<HTTPMethod, object>>>;
+// True when T is a union of two or more members ("/a" | "/b").
+type IsUnion<T, U = T> = T extends unknown ? ([U] extends [T] ? false : true) : never;
+// T itself when it is a single literal, never otherwise: a union cannot be passed.
+type NoUnion<T> = [IsUnion<T>] extends [false] ? T : never;
+
+// Each endpoint declares only some of the HTTP methods, nothing else.
+type EndpointSpec = { params?: object; body?: object; response: unknown };
+type EndpointMap = Record<string, Partial<Record<HTTPMethod, EndpointSpec>>>;
 
 class APIClient<Config extends EndpointMap> {
-  async request<Path extends keyof Config, Method extends keyof Config[Path]>(
-    path: Path,
-    method: Method,
+  async request<
+    Path extends keyof Config & string,
+    Method extends keyof Config[Path] & HTTPMethod,
+  >(
+    path: Path & NoUnion<Path>,
+    method: Method & NoUnion<Method>,
     ...[options]: RequestArgs<Config[Path][Method]>
   ): Promise<ExtractResponse<Config[Path][Method]>> {
     // Implementation here
@@ -106,14 +115,24 @@ const user = await api.request("/users/:id", "GET", {
 ### Pattern 3: Builder Pattern with Type Safety
 
 ```typescript
+// Same helpers as Pattern 2: a union of keys is rejected.
+type IsUnion<T, U = T> = T extends unknown ? ([U] extends [T] ? false : true) : never;
+type NoUnion<T> = [IsUnion<T>] extends [false] ? T : never;
+
 type RequiredKeys<T> = {
   [K in keyof T]-?: {} extends Pick<T, K> ? never : K;
 }[keyof T];
 
 class Builder<T, S extends Partial<T> = {}> {
-  constructor(private readonly state: S = {} as S) {}
+  private constructor(private readonly state: S) {}
 
-  set<K extends keyof T>(key: K, value: T[K]): Builder<T, S & Pick<T, K>> {
+  // The only way in: the state starts empty, whatever T is.
+  static create<T>(): Builder<T, {}> {
+    return new Builder<T, {}>({});
+  }
+
+  // `key` must be one literal key: a union would claim a field that was not set.
+  set<K extends keyof T>(key: K & NoUnion<K>, value: T[K]): Builder<T, S & Pick<T, K>> {
     return new Builder<T, S & Pick<T, K>>({
       ...this.state,
       [key]: value,
@@ -132,7 +151,7 @@ interface User {
   age?: number;
 }
 
-const builder = new Builder<User>();
+const builder = Builder.create<User>();
 
 const user = builder
   .set("id", "1")
@@ -143,6 +162,7 @@ const user = builder
 // const incomplete = builder
 //   .set("id", "1")
 //   .build();  // Error: missing required fields
+// new Builder<User, User>();  // Error: the constructor is private, use Builder.create
 ```
 
 ### Pattern 4: Deep Readonly/Partial
