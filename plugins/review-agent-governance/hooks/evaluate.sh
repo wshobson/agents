@@ -21,8 +21,13 @@ input=$(printf '%s\n' "$fields" | sed -n '2p')
 
 # shellcheck source=approval-lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/approval-lib.sh"
+HOOKS_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 PROJECT_DIR=$(review_project_dir)
 APPROVAL_DIR=$(review_approval_dir)
+if [ -z "$PROJECT_DIR" ] || [ -z "$HOOKS_DIR" ]; then
+  echo "review-agent-governance: cannot resolve the project or plugin directory, denying (fail-closed)." >&2
+  exit 2
+fi
 
 # The agent must not open, extend, or read its own approval window (#873).
 # Deny any tool call that names the approval directory or flag. Also deny a
@@ -70,7 +75,13 @@ fi
 
 # These checks hold whether or not an approval window is open: the window
 # waives the review rules, not the configuration and payload checks.
-POLICY="${REVIEW_GOVERNANCE_POLICY:-./review-governance.cedar}"
+# A relative path is resolved against the project root, not the current
+# directory: the agent can `cd`, and a default that is not found allows (#914).
+POLICY="${REVIEW_GOVERNANCE_POLICY:-review-governance.cedar}"
+case "$POLICY" in
+  /*) ;;
+  *) POLICY="$PROJECT_DIR/$POLICY" ;;
+esac
 # A policy that was named and is missing denies: a typo in
 # REVIEW_GOVERNANCE_POLICY must not turn the gate off.
 if [ ! -f "$POLICY" ] && [ -n "${REVIEW_GOVERNANCE_POLICY:-}" ]; then
@@ -98,7 +109,6 @@ if [ -n "$FLAG" ] && [ -f "$FLAG" ]; then
   if review_path_inside_project "$FLAG" "$PROJECT_DIR"; then
     echo "review-agent-governance: ignoring the approval flag $FLAG because it is inside the project or is a symlink, so the agent may be able to write it. Open a window with /approve-review." >&2
   else
-    HOOKS_DIR="$(dirname "${BASH_SOURCE[0]}")"
     REMAINING=$(mktemp "${TMPDIR:-/tmp}/review-governance.XXXXXX") || {
       echo "review-agent-governance: cannot create a temporary policy file, denying (fail-closed)." >&2
       exit 2
@@ -113,7 +123,9 @@ if [ -n "$FLAG" ] && [ -f "$FLAG" ]; then
   fi
 fi
 
-npx protect-mcp@0.32.5 evaluate --policy "$POLICY" --tool "$tool" --input "$input"
+# Run the evaluator from the plugin directory: npx looks in the current
+# project's node_modules and .npmrc first, and the agent can write both (#914).
+(cd "$HOOKS_DIR" && npx protect-mcp@0.32.5 evaluate --policy "$POLICY" --tool "$tool" --input "$input")
 rc=$?
 if [ "$rc" -eq 2 ] && [ "$window" = open ]; then
   echo "review-agent-governance: an approval window is open, but it lifts only the review rules and this call is denied without them. If the user wants a window to lift that rule, see \"What a window lifts\" in the plugin README." >&2

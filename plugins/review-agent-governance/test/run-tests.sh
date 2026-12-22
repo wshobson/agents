@@ -256,6 +256,24 @@ if command -v node >/dev/null 2>&1 && command -v npx >/dev/null 2>&1 && command 
     python3 -c 'import json,sys; print(json.dumps({"hook_event_name": "UserPromptExpansion", "expansion_type": "slash_command", "command_name": sys.argv[1], "command_args": sys.argv[2], "command_source": sys.argv[3], "prompt": "/" + sys.argv[1] + " " + sys.argv[2], "session_id": "test"}))' "$1" "$2" "${3:-plugin}"
   }
 
+  # #914: a `cd` must not hide the policy in the project root. The default
+  # policy allows every call when its file is not found.
+  mkdir -p "$PROJ/sub"; cp "$POLICY_ABS" "$PROJ/review-governance.cedar"
+  for named in "" review-governance.cedar; do
+    out=$(cd "$PROJ/sub" && env -u REVIEW_APPROVAL_FLAG CLAUDE_PLUGIN_ROOT="$PLUGIN_ROOT" CLAUDE_PROJECT_DIR="$PROJ" \
+      REVIEW_APPROVAL_DIR="$STORE" REVIEW_GOVERNANCE_POLICY="$named" bash -c "$PRE_CMD" <<<"$merge_json" 2>&1); rc=$?
+    if [ "$rc" -eq 2 ] && printf '%s' "$out" | grep -q 'cedar_deny'; then
+      pass "a call from a subdirectory is checked against the project policy (${named:-default path})"
+    else
+      fail "a call from a subdirectory skipped the project policy (${named:-default path}, exit $rc)"
+    fi
+  done
+  rm -r "$PROJ/sub" "$PROJ/review-governance.cedar"
+  # Claude Code lets a call through when its hook times out or crashes, unless
+  # the hook sets onFailure (Claude Code 2.1.295 or later).
+  on_failure="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["hooks"]["PreToolUse"][0]["hooks"][0].get("onFailure"))' "$PLUGIN_ROOT/hooks/hooks.json")"
+  [ "$on_failure" = block ] && pass "the PreToolUse hook blocks the call when it fails or times out (#914)" || fail "the PreToolUse hook sets no onFailure: block (#914)"
+
   touch "$PROJ/.review-approved"
   expect_policy_deny "an agent-written ./.review-approved does not open a window (#873)"
   out=$(in_project bash -c "$PRE_CMD" <<<"$merge_json" 2>&1)
