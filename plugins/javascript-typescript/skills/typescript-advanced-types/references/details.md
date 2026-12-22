@@ -113,6 +113,8 @@ const user = await api.request("/users/:id", "GET", {
 // Same helpers as Pattern 2: a union of keys is rejected.
 type IsUnion<T, U = T> = T extends unknown ? ([U] extends [T] ? false : true) : never;
 type NoUnion<T> = [IsUnion<T>] extends [false] ? T : never;
+// One literal key: a wide `string` (possible when T has an index signature) is rejected too.
+type SingleKey<K extends PropertyKey> = {} extends Record<K, 1> ? never : NoUnion<K>;
 
 // Remapping with `as` drops optional keys and index signatures, and keeps the required names.
 type RequiredKeys<T> = keyof {
@@ -131,15 +133,15 @@ class Builder<T, S extends Partial<T> = {}> {
     return new Builder<T, {}>({});
   }
 
-  // `key` must be one literal key: a union would claim a field that was not set.
-  set<K extends keyof T>(key: K & NoUnion<K>, value: T[K]): Builder<T, S & Pick<T, K>> {
+  // `key` must be one literal key: any other would claim or overwrite a field we cannot name.
+  set<K extends keyof T>(key: K & SingleKey<K>, value: T[K]): Builder<T, S & Pick<T, K>> {
     return new Builder<T, S & Pick<T, K>>({
       ...this.state,
       [key]: value,
     } as S & Pick<T, K>);
   }
 
-  build(this: [RequiredKeys<T>] extends [RequiredKeys<S>] ? this : never): T {
+  build(this: [RequiredKeys<T>] extends [keyof S] ? this : never): T {
     return this.state as unknown as T;
   }
 }
@@ -170,7 +172,7 @@ const user = builder
 ```typescript
 // The condition is on a naked type parameter (`V`), so it distributes over unions: an optional
 // property is `X | undefined`, and each member is handled on its own.
-// `Function` also covers constructors: both are kept as they are.
+// Properties that hold a function or a constructor (`Function` covers both) are kept as they are.
 type DeepReadonly<T> = { readonly [P in keyof T]: DeepReadonlyValue<T[P]> };
 type DeepReadonlyValue<V> = V extends Function
   ? V
@@ -178,7 +180,7 @@ type DeepReadonlyValue<V> = V extends Function
     ? DeepReadonly<V>
     : V;
 
-// Arrays are mapped without `?`, which would make every element `X | undefined`.
+// Array and tuple properties are mapped without `?`: elements stay present, tuples keep their length.
 type DeepPartial<T> = { [P in keyof T]?: DeepPartialValue<T[P]> };
 type DeepPartialValue<V> = V extends Function
   ? V

@@ -57,30 +57,31 @@ logLength({ length: 10 }); // OK: object has length
 **Multiple Type Parameters:**
 
 ```typescript
-// Plain data objects only: the spread copies own enumerable properties, not the prototype, so a
-// class instance would keep its fields in the type but lose its methods
-// (`merge(new Date(), {}).getTime()` compiles and throws). `object` accepts interfaces and type
-// aliases alike, so the limit is the rule above, not something the compiler checks.
-// `U extends Required<U>`: every key of obj2 must be required. An optional key may be
-// missing at runtime, and then the spread keeps obj1's value, which the type would hide.
-// `Merge` is distributive over both arguments: a union of objects is merged branch by branch
-// (`keyof` of a union only has the keys common to all branches).
-// Limit: an index-signature obj2 (`Record<string, X>`) may be empty, so its keys are not guaranteed.
+// Plain data objects only: the spread copies own properties, not the prototype, so a class
+// instance would lose its methods. The compiler does not check this.
+// Distributes over both arguments: a union of objects is merged branch by branch.
 type Merge<T, U> = T extends unknown
   ? U extends unknown
     ? { [K in keyof T as Exclude<K, keyof U>]: T[K] } & U
     : never
   : never;
 
-function merge<T extends object, U extends object & Required<U>>(obj1: T, obj2: U): Merge<T, U> {
+// An optional key or an index signature (`Record<string, X>`) may be missing at runtime, and
+// then obj1's value stays. Such an obj2 is rejected: it would need the property named here.
+type KnownKeys<U> = U extends unknown
+  ? { [K in keyof U as {} extends Pick<U, K> ? "obj2 needs known, required keys" : K]-?: U[K] }
+  : never;
+
+function merge<T extends object, U extends object>(obj1: T, obj2: U & KnownKeys<U>): Merge<T, U> {
   return { ...obj1, ...obj2 } as unknown as Merge<T, U>;
 }
 
 const merged = merge({ name: "John" }, { age: 30 });
 // Type: { name: string } & { age: number }
 // obj2 overrides obj1: merge({ age: "x" }, { age: 30 }).age is number
-// merge({ age: "x" }, {} as { age?: number });  // Error: obj2 has an optional key
-// merge(new Date(), {});                          // Compiles, but do not: Date's methods are not copied
+// merge({ age: "x" }, {} as { age?: number });          // Error: optional key
+// merge({ age: 30 }, {} as Record<string, string>);     // Error: index signature
+// merge(new Date(), {}).getTime();                      // Compiles, but throws
 ```
 
 ### 2. Conditional Types
