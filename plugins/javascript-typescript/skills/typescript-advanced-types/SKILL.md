@@ -57,6 +57,10 @@ logLength({ length: 10 }); // OK: object has length
 **Multiple Type Parameters:**
 
 ```typescript
+// Plain data objects only: the spread copies own enumerable properties, so a class instance
+// would keep its fields in the type but lose the methods of its prototype
+// (`merge(new Date(), {}).getTime()` would compile and throw). `Record<string, unknown>`
+// rejects class instances and other non-plain objects.
 // `U extends Required<U>`: every key of obj2 must be required. An optional key may be
 // missing at runtime, and then the spread keeps obj1's value, which `Omit<T, keyof U> & U`
 // would hide.
@@ -64,7 +68,10 @@ logLength({ length: 10 }); // OK: object has length
 // (`keyof` of a union only has the keys common to all branches).
 type Merge<T, U> = U extends unknown ? Omit<T, keyof U> & U : never;
 
-function merge<T extends object, U extends Required<U>>(obj1: T, obj2: U): Merge<T, U> {
+function merge<T extends Record<string, unknown>, U extends Record<string, unknown> & Required<U>>(
+  obj1: T,
+  obj2: U
+): Merge<T, U> {
   return { ...obj1, ...obj2 } as unknown as Merge<T, U>;
 }
 
@@ -72,6 +79,7 @@ const merged = merge({ name: "John" }, { age: 30 });
 // Type: Omit<{ name: string }, "age"> & { age: number }
 // obj2 overrides obj1: merge({ age: "x" }, { age: 30 }).age is number
 // merge({ age: "x" }, {} as { age?: number });  // Error: obj2 has an optional key
+// merge(new Date(), {});                          // Error: not a plain object
 ```
 
 ### 2. Conditional Types

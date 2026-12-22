@@ -12,22 +12,17 @@ type EventMap = {
 };
 
 class TypedEventEmitter<T extends Record<string, any>> {
+  // No prototype: an event named "toString" or "constructor" never finds an inherited member.
   private listeners: {
     [K in keyof T]?: Array<(data: T[K]) => void>;
-  } = {};
+  } = Object.create(null);
 
   on<K extends keyof T>(event: K, callback: (data: T[K]) => void): void {
-    if (!this.listeners[event]) {
-      this.listeners[event] = [];
-    }
-    this.listeners[event]!.push(callback);
+    (this.listeners[event] ??= []).push(callback);
   }
 
   emit<K extends keyof T>(event: K, data: T[K]): void {
-    const callbacks = this.listeners[event];
-    if (callbacks) {
-      callbacks.forEach((callback) => callback(data));
-    }
+    this.listeners[event]?.forEach((callback) => callback(data));
   }
 }
 
@@ -168,21 +163,19 @@ const user = builder
 ### Pattern 4: Deep Readonly/Partial
 
 ```typescript
-type DeepReadonly<T> = {
-  readonly [P in keyof T]: T[P] extends object
-    ? T[P] extends Function
-      ? T[P]
-      : DeepReadonly<T[P]>
-    : T[P];
-};
+// The condition sits on `T` itself (a naked type parameter), so it distributes over unions:
+// an optional property is `X | undefined`, and each member is handled on its own.
+type DeepReadonly<T> = T extends (...args: any[]) => unknown
+  ? T
+  : T extends object
+    ? { readonly [P in keyof T]: DeepReadonly<T[P]> }
+    : T;
 
-type DeepPartial<T> = {
-  [P in keyof T]?: T[P] extends object
-    ? T[P] extends Array<infer U>
-      ? Array<DeepPartial<U>>
-      : DeepPartial<T[P]>
-    : T[P];
-};
+type DeepPartial<T> = T extends (...args: any[]) => unknown
+  ? T
+  : T extends object
+    ? { [P in keyof T]?: DeepPartial<T[P]> }
+    : T;
 
 interface Config {
   server: {
@@ -200,13 +193,14 @@ interface Config {
       max: number;
     };
   };
+  cache?: { ttl: number; hosts: string[] }; // optional properties are handled too
 }
 
 type ReadonlyConfig = DeepReadonly<Config>;
-// All nested properties are readonly
+// All nested properties are readonly, also inside `cache` when it is present
 
 type PartialConfig = DeepPartial<Config>;
-// All nested properties are optional
+// All nested properties are optional, also inside `cache`
 ```
 
 ### Pattern 5: Type-Safe Form Validation
