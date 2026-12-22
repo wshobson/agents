@@ -74,7 +74,7 @@ The repository shares agents, skills, and commands across seven AI coding tools.
 
 - Modular knowledge packages
 - Progressive disclosure architecture
-- Domain-specific expertise across 53 plugins
+- Domain-specific expertise across 52 plugins
 - Spec-compliant (Anthropic Agent Skills Specification)
 
 ## Repository Structure
