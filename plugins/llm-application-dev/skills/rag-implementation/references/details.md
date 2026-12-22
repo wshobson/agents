@@ -127,6 +127,82 @@ builder.add_edge("generate", END)
 hyde_rag = builder.compile()
 ```
 
+## Web Documentation Ingestion
+
+Install `httpx>=0.28,<1`, `beautifulsoup4>=4.12,<5`, `markdownify>=1.1,<2`,
+`langchain-core>=1.0,<2`, and `langchain-text-splitters>=1.0,<2` (Python 3.10+).
+For JavaScript-rendered pages, also install `playwright>=1.50,<2` and run
+`playwright install chromium`.
+
+### Static Pages (`httpx` + `markdownify`)
+
+```python
+import httpx
+from bs4 import BeautifulSoup
+from langchain_core.documents import Document
+from markdownify import markdownify as md
+
+def html_to_markdown(html: str) -> str:
+    soup = BeautifulSoup(html, "html.parser")
+    for tag in soup(["script", "style", "noscript"]):
+        tag.decompose()
+    return md(str(soup.body or soup), heading_style="ATX").strip()
+
+url = "https://example.com"
+response = httpx.get(url, follow_redirects=True, timeout=30.0)
+response.raise_for_status()
+documents = [
+    Document(
+        page_content=html_to_markdown(response.text),
+        metadata={"source": str(response.url)},
+    )
+]
+```
+
+### JavaScript-Rendered Pages (Playwright)
+
+Reuses `html_to_markdown` (and its `bs4` / `markdownify` imports) from the static example above.
+
+```python
+from urllib.parse import urlparse
+
+from langchain_core.documents import Document
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, sync_playwright
+
+url = "https://example.com"
+parsed = urlparse(url)
+if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+    raise ValueError(f"Only http and https URLs are supported: {url}")
+
+with sync_playwright() as p:
+    browser = p.chromium.launch()
+    try:
+        page = browser.new_page()
+        response = page.goto(url, wait_until="domcontentloaded", timeout=30_000)
+        if response is None or not response.ok:
+            status = response.status if response is not None else "no response"
+            raise RuntimeError(f"Failed to load {url}: HTTP {status}")
+        try:
+            page.wait_for_load_state("networkidle", timeout=5_000)
+        except PlaywrightTimeoutError:
+            pass
+        markdown = html_to_markdown(page.content())
+        source = page.url
+    finally:
+        browser.close()
+
+documents = [Document(page_content=markdown, metadata={"source": source})]
+```
+
+Pass `documents` into `RecursiveCharacterTextSplitter.split_documents(documents)`
+below (or split each `doc.page_content` with `MarkdownHeaderTextSplitter.split_text`
+and copy `doc.metadata` onto the returned chunks). Because both examples follow redirects, allow only allowlisted hosts and block
+private or internal network addresses when URLs come from user input. Treat fetched
+pages as untrusted input: text hidden with CSS still ends up in the `Document` and
+can contain instructions aimed at the model. For multi-page JavaScript documentation sites,
+[self-hosted Firecrawl](https://github.com/firecrawl/firecrawl) (AGPL-3.0) is
+another open-source option that returns Markdown directly.
+
 ## Document Chunking Strategies
 
 ### Recursive Character Text Splitter

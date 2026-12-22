@@ -67,6 +67,15 @@ Master Retrieval-Augmented Generation (RAG) to build LLM applications that provi
 - **Maximal Marginal Relevance (MMR)**: Diversity + relevance
 - **LLM-based**: Use LLM to score relevance
 
+### 5. Document Ingestion
+
+**Purpose**: Convert web documentation into Markdown `Document` objects before chunking
+
+**Options:**
+
+- **Static pages**: Fetch with `httpx` and convert cleaned HTML to Markdown with `markdownify`
+- **JavaScript-rendered pages**: Render with Playwright before converting to Markdown
+
 ## Quick Start with LangGraph
 
 ```python
