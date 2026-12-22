@@ -39,7 +39,10 @@ emitter.emit("user:created", { id: "1", name: "John" });
 ### Pattern 2: Type-Safe API Client
 
 ```typescript
+export {}; // makes this file a module, so the top-level `await` below is allowed
+
 type HTTPMethod = "GET" | "POST" | "PUT" | "DELETE";
+type User = { id: string; name: string; email: string };
 
 type EndpointConfig = {
   "/users": {
@@ -81,7 +84,8 @@ class APIClient<Config extends EndpointMap> {
   >(
     path: Path & NoUnion<Path>,
     method: Method & NoUnion<Method>,
-    ...[options]: RequestArgs<Config[Path][Method]>
+    // NonNullable: a method declared as optional (`GET?: ...`) keeps its options.
+    ...[options]: RequestArgs<NonNullable<Config[Path][Method]>>
   ): Promise<ExtractResponse<Config[Path][Method]>> {
     // Implementation here
     return {} as any;
