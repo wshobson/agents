@@ -141,6 +141,7 @@ forbid (principal, action == Action::"MCP::Tool::call", resource) when {
         (context.input.file_path like "*protect.cedar*" ||
          context.input.file_path like "*/.claude/*")))) ||
      (context.input has path && context.input.path like "*protect-mcp.key*") ||
+     (context.input has glob && context.input.glob like "*.key*") ||
      (context.input has command &&
       (context.input.command like "*protect-mcp.key*" ||
        context.input.command like "*protect.cedar*" ||
@@ -229,6 +230,10 @@ owner before the next session (use your configured key path if overridden):
 ```bash
 chmod 600 ./protect-mcp.key
 ```
+
+Updating the plugin doesn't change your `protect.cedar`. If you copied an older
+sample, add the rule marked "Protect the gate itself" from the [example policy](#example-cedar-policy), and limit
+`Write` and `Edit` to the folders the agent needs. Keep your own rules.
 
 Keep the existing key and receipts; the setup command does not replace the key.
 New keys use `protect-mcp@0.32.5 init`, which no longer sends the older

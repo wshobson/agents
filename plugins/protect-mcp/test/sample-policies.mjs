@@ -45,6 +45,7 @@ for (const [file, writable] of docs) {
     add('open: reads the policy', open, ['Read', { file_path: `${root}/protect.cedar` }], ALLOW);
     add('open: cannot read the key', open, ['Read', { file_path: `${root}/protect-mcp.key` }], DENY);
     add('open: cannot search the key', open, ['Grep', { pattern: 'k', path: `${root}/protect-mcp.key` }], DENY);
+    add('open: cannot search the key by glob', open, ['Grep', { pattern: 'k', glob: 'protect-mcp.key' }], DENY);
     add('open: cannot print the key', open, ['Bash', { command: 'cat protect-mcp.key' }], DENY);
     add('open: cannot write the policy', open, write(`${root}/protect.cedar`), DENY);
     add('open: cannot edit .claude', open, ['Edit', { file_path: `${root}/.claude/settings.json` }], DENY);

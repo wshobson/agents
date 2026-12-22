@@ -122,6 +122,7 @@ forbid (principal, action == Action::"MCP::Tool::call", resource) when {
         (context.input.file_path like "*protect.cedar*" ||
          context.input.file_path like "*/.claude/*")))) ||
      (context.input has path && context.input.path like "*protect-mcp.key*") ||
+     (context.input has glob && context.input.glob like "*.key*") ||
      (context.input has command &&
       (context.input.command like "*protect-mcp.key*" ||
        context.input.command like "*protect.cedar*" ||
@@ -221,6 +222,7 @@ forbid (principal, action == Action::"MCP::Tool::call", resource) when {
         (context.input.file_path like "*protect.cedar*" ||
          context.input.file_path like "*/.claude/*")))) ||
      (context.input has path && context.input.path like "*protect-mcp.key*") ||
+     (context.input has glob && context.input.glob like "*.key*") ||
      (context.input has command &&
       (context.input.command like "*protect-mcp.key*" ||
        context.input.command like "*protect.cedar*" ||
@@ -318,6 +320,7 @@ forbid (principal, action == Action::"MCP::Tool::call", resource) when {
         (context.input.file_path like "*protect.cedar*" ||
          context.input.file_path like "*/.claude/*")))) ||
      (context.input has path && context.input.path like "*protect-mcp.key*") ||
+     (context.input has glob && context.input.glob like "*.key*") ||
      (context.input has command &&
       (context.input.command like "*protect-mcp.key*" ||
        context.input.command like "*protect.cedar*" ||
