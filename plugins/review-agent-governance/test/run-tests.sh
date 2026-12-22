@@ -274,6 +274,7 @@ if command -v node >/dev/null 2>&1 && command -v npx >/dev/null 2>&1 && command 
   out=$(in_project env TMPDIR=reltmp REVIEW_APPROVAL_FLAG="$WORKDIR/approved" bash -c "$PRE_CMD" <<<"$merge_json" 2>&1); rc=$?
   [ "$rc" -eq 0 ] && pass "an open window works with a relative TMPDIR" || fail "an open window with a relative TMPDIR denied the call (exit $rc)"
   [ -z "$(ls "$PROJ/reltmp"/review-governance.* 2>/dev/null)" ] && pass "the temporary policy file is removed" || fail "the temporary policy file was left behind"
+  [ ! -e "$PLUGIN_ROOT/hooks/reltmp" ] && pass "a relative TMPDIR writes nothing into the plugin" || fail "a relative TMPDIR wrote files into the plugin's hooks directory"
   rm -r "$PROJ/reltmp"
   # Claude Code lets a call through when its hook times out or crashes, unless
   # the hook sets onFailure (Claude Code 2.1.295 or later).

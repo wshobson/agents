@@ -29,6 +29,13 @@ if [ -z "$PROJECT_DIR" ] || [ -z "$HOOKS_DIR" ]; then
   exit 2
 fi
 
+# The evaluator runs from another directory, so a relative TMPDIR would point
+# the temporary policy file and Node's cache at the wrong place.
+case "${TMPDIR:-/}" in
+  /*) ;;
+  *) export TMPDIR="$PWD/$TMPDIR" ;;
+esac
+
 # The agent must not open, extend, or read its own approval window (#873).
 # Deny any tool call that names the approval directory or flag. Also deny a
 # command, or a file the agent writes, that names approve.sh or approve-review:
@@ -113,11 +120,6 @@ if [ -n "$FLAG" ] && [ -f "$FLAG" ]; then
       echo "review-agent-governance: cannot create a temporary policy file, denying (fail-closed)." >&2
       exit 2
     }
-    # TMPDIR can be relative, and the evaluator runs from another directory.
-    case "$REMAINING" in
-      /*) ;;
-      *) REMAINING="$PWD/$REMAINING" ;;
-    esac
     trap 'rm -f "$REMAINING"' EXIT
     if ! node "$HOOKS_DIR/strip-review-rules.cjs" "$POLICY" "$HOOKS_DIR/../policies/review-agent-governance.cedar" > "$REMAINING"; then
       echo "review-agent-governance: cannot separate the review rules in $POLICY from its other rules, denying (fail-closed)." >&2
