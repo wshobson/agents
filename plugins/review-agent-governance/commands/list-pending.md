@@ -74,8 +74,9 @@ attempt.
 
 - The command reads the session only. It does not read or change
   `./review-receipts/`.
-- A call made while `./.review-approved` exists skips the policy, so it is
-  never blocked and never appears here.
+- An open approval window (`/approve-review`) lifts only the review rules.
+  Other policy rules still deny, and the hook still denies calls that name
+  the approval store or `approve.sh`; list those denials here too.
 
 ## References
 

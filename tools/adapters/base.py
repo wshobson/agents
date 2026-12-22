@@ -34,6 +34,9 @@ def read_plugin_json(plugin_dir: Path) -> dict:
         return {}
 
 
+_SINGLE_QUOTED_SCALAR_RE = re.compile(r"^'(?:[^']|'')*'$")
+
+
 def _is_one_level_mapping_entry(line: str) -> bool:
     """Return whether a line has exactly one frontmatter indentation level."""
     return bool(re.match(r"^(?: {2}|\t)\S", line))
@@ -83,6 +86,11 @@ def parse_frontmatter(content: str) -> tuple[dict, str]:
                     fields[current_key] = []
                 else:
                     fields[current_key] = _split_inline_list(inner)
+                in_list = False
+                continue
+            if _SINGLE_QUOTED_SCALAR_RE.fullmatch(val):
+                # A single-quoted scalar is always a string, even when it holds `[` or nothing.
+                fields[current_key] = val[1:-1].replace("''", "'")
                 in_list = False
                 continue
             val = val.strip('"')
@@ -298,6 +306,25 @@ _YAML_RESERVED_WORDS = frozenset(
 _YAML_IMPLICIT_NUMBER = re.compile(r"^[-+]?\.?[0-9]|^[-+]?\.(?:inf|Inf|INF|nan|NaN|NAN)$")
 
 
+_YAML_CTRL_RE = re.compile(r"[\x00-\x1f\x7f]")
+_YAML_NAMED_ESCAPES = {
+    "\\": "\\\\",
+    '"': '\\"',
+    "\b": "\\b",
+    "\f": "\\f",
+    "\n": "\\n",
+    "\r": "\\r",
+    "\t": "\\t",
+}
+
+
+def quote_yaml_double(value: str) -> str:
+    """Render a string as a YAML double-quoted scalar with control-char escaping."""
+    escaped = "".join(_YAML_NAMED_ESCAPES.get(ch, ch) for ch in value)
+    escaped = _YAML_CTRL_RE.sub(lambda m: f"\\x{ord(m.group(0)):02x}", escaped)
+    return f'"{escaped}"'
+
+
 def yaml_scalar(value: object) -> str:
     """Render a value as a YAML scalar, quoting when needed to avoid ambiguity.
 
@@ -309,28 +336,29 @@ def yaml_scalar(value: object) -> str:
     Quotes when the value:
     - is empty / pure whitespace
     - starts with a YAML special character
-    - contains `:` followed by whitespace (would be interpreted as a key)
+    - ends with `:` or contains `:` followed by whitespace (mapping ambiguity)
     - contains ` #` (would be interpreted as a comment)
+    - contains ASCII control characters (0x00-0x1f, 0x7f), including \\n, \\r, \\t
     - has leading or trailing whitespace
     - starts with a digit (number-like)
     - is an implicit number led by `+` or `.`, such as `+1`, `.5`, `.inf` or `.nan`
     - matches a YAML 1.1 implicit-boolean/null reserved word
     """
-    s = str(value).replace("\n", " ")
+    s = str(value)
     needs_quote = (
         s == ""
         or s != s.strip()
         or s.startswith(_YAML_SPECIAL_LEADS)
+        or s.endswith(":")
         or ": " in s
         or " #" in s
+        or _YAML_CTRL_RE.search(s) is not None
         or s[:1].isdigit()
         or _YAML_IMPLICIT_NUMBER.match(s) is not None
         or s in _YAML_RESERVED_WORDS
     )
     if needs_quote:
-        # Use double quotes; escape embedded double-quotes and backslashes.
-        escaped = s.replace("\\", "\\\\").replace('"', '\\"')
-        return f'"{escaped}"'
+        return quote_yaml_double(s)
     return s
 
 
