@@ -17,6 +17,7 @@ test/
 │   └── posttool-signing-input.json        # Input for receipt signing
 ├── expected/
 │   └── receipt-schema.json                # Expected receipt shape (JSON Schema)
+├── sample-policies.mjs                    # Checks the sample policies in the docs
 ├── run-tests.sh                           # Full round-trip (requires node / npx)
 └── verify-fixtures.sh                     # Static validation (python3 only)
 ```
@@ -32,7 +33,7 @@ test/
 Requires `node` (>= 18), `npx`, and `python3`. Fetches `protect-mcp` and
 `@veritasacta/verify@0.11.1` from npm on first run. The runtime uses
 `protect-mcp@0.32.5`; migration checks also fetch the legacy 0.7.4 signer.
-Runs fourteen test groups:
+Runs fifteen test groups:
 
 | # | Scenario | Expected exit |
 |---|----------|----------------|
@@ -51,6 +52,7 @@ Runs fourteen test groups:
 | 12d to 12g | `hooks.json` PreToolUse after a `cd`, with a relative `TMPDIR`, the directory `npx` starts in, and `onFailure` | regression checks pass |
 | 13 | Both signing hooks: migration, corruption, stdout, and failures | regression checks pass |
 | 14 | Reverse readback: byte boundaries, snapshot, bounded I/O, and cleanup | regression checks pass |
+| 15 | Every sample policy in the docs protects the policy, the signing key and `.claude/` | regression checks pass |
 
 Test 13 runs `hook-migration.mjs` against both plugins' exact `hooks.json`
 commands. It checks tool-only coverage, empty stdout on success and failure,

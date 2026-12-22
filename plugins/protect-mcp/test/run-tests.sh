@@ -310,6 +310,12 @@ echo "=== Test 14: bounded reverse receipt confirmation ==="
 node "$SCRIPT_DIR/hook-readback.mjs"
 check_exit $? 0 "reverse readback regression suite"
 
+# --- Test 15: the sample policies protect the policy and the signing key -------
+echo ""
+echo "=== Test 15: sample policies in the docs ==="
+node "$SCRIPT_DIR/sample-policies.mjs"
+check_exit $? 0 "sample policies protect the policy, the key and .claude/"
+
 # --- Summary ----------------------------------------------------------------
 echo ""
 echo "─────────────────────────────────────────────"
