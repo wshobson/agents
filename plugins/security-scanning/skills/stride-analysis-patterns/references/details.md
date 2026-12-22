@@ -4,7 +4,7 @@
 
 ### Template 1: STRIDE Threat Model Document
 
-```markdown
+````markdown
 # Threat Model: [System Name]
 
 ## 1. System Overview
@@ -138,9 +138,9 @@ K Crit 4 8 12 16
 
 | Rank | Threat | Risk Score | Priority |
 |------|--------|------------|----------|
-| 1 | SQL Injection (T1) | 12 | Critical |
-| 2 | IDOR (E1) | 9 | High |
-| 3 | Credential Stuffing (S3) | 9 | High |
+| 1 | IDOR (E1) | 9 | High |
+| 2 | Credential Stuffing (S3) | 9 | High |
+| 3 | SQL Injection (T1) | 8 | High |
 | 4 | Data Breach (I1) | 8 | High |
 
 ## 5. Recommendations
@@ -159,7 +159,7 @@ K Crit 4 8 12 16
 1. Security awareness training
 2. Penetration testing
 3. Bug bounty program
-```
+````
 
 ### Template 2: STRIDE Analysis Code
 
@@ -389,8 +389,18 @@ class StrideAnalyzer:
 
 ```python
 from dataclasses import dataclass
-from typing import List, Set, Tuple
+from typing import Dict, List, Set, Tuple
 from enum import Enum
+
+
+class StrideCategory(Enum):
+    SPOOFING = "S"
+    TAMPERING = "T"
+    REPUDIATION = "R"
+    INFORMATION_DISCLOSURE = "I"
+    DENIAL_OF_SERVICE = "D"
+    ELEVATION_OF_PRIVILEGE = "E"
+
 
 class ElementType(Enum):
     EXTERNAL_ENTITY = "external"
