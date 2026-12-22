@@ -111,25 +111,6 @@ type StrOrNumArray = ToArray<string | number>;
 // Type: string[] | number[]
 ```
 
-**Nested Conditions:**
-
-```typescript
-type TypeName<T> = T extends string
-  ? "string"
-  : T extends number
-    ? "number"
-    : T extends boolean
-      ? "boolean"
-      : T extends undefined
-        ? "undefined"
-        : T extends Function
-          ? "function"
-          : "object";
-
-type T1 = TypeName<string>; // "string"
-type T2 = TypeName<() => void>; // "function"
-```
-
 ### 3. Mapped Types
 
 **Purpose:** Transform existing types by iterating over their properties.
@@ -218,29 +199,6 @@ type CapitalizedName = Capitalize<"john">; // "John"
 type UncapitalizedName = Uncapitalize<"John">; // "john"
 ```
 
-**Path Building:**
-
-```typescript
-type Path<T> = T extends object
-  ? {
-      [K in keyof T]: K extends string ? `${K}` | `${K}.${Path<T[K]>}` : never;
-    }[keyof T]
-  : never;
-
-interface Config {
-  server: {
-    host: string;
-    port: number;
-  };
-  database: {
-    url: string;
-  };
-}
-
-type ConfigPath = Path<Config>;
-// Type: "server" | "database" | "server.host" | "server.port" | "database.url"
-```
-
 ### 5. Utility Types
 
 **Built-in Utility Types:**
@@ -283,7 +241,7 @@ type PageInfo = Record<"home" | "about", { title: string }>;
 
 ## Detailed worked examples and patterns
 
-Detailed sections (starting with `## Advanced Patterns`) live in `references/details.md`. Read that file when the navigation summary above is insufficient.
+`references/details.md` has the advanced patterns (event emitter, API client, builder, deep types, validation), nested conditions, path building and type testing. Read that file when the summary above is insufficient.
 
 ## Best Practices
 
@@ -297,29 +255,6 @@ Detailed sections (starting with `## Advanced Patterns`) live in `references/det
 8. **Document complex types**: Add JSDoc comments
 9. **Use strict mode**: Enable all strict compiler options
 10. **Test your types**: Use type tests to verify type behavior
-
-## Type Testing
-
-```typescript
-// Type assertion tests
-type AssertEqual<T, U> = [T] extends [U]
-  ? [U] extends [T]
-    ? true
-    : false
-  : false;
-
-// Fails to compile unless T is the type `true`
-type Expect<T extends true> = T;
-type Not<T extends boolean> = T extends true ? false : true;
-
-type Test1 = Expect<AssertEqual<string, string>>;
-type Test2 = Expect<Not<AssertEqual<string, number>>>;
-type Test3 = Expect<Not<AssertEqual<string | number, string>>>;
-
-// Expect error: the assertion is false, so the compiler must reject it
-// @ts-expect-error Expect only accepts `true`
-type ShouldError = Expect<AssertEqual<string, number>>;
-```
 
 ## Common Pitfalls
 
