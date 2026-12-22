@@ -67,9 +67,10 @@ type Merge<T, U> = T extends unknown
   : never;
 
 // An optional key or an index signature (`Record<string, X>`) may be missing at runtime, and
-// then obj1's value stays. Such an obj2 is rejected: it would need the property named here.
+// then obj1's value stays. Such an obj2 is rejected: it would need this private symbol as a key.
+declare const needsKnownKeys: unique symbol;
 type KnownKeys<U> = U extends unknown
-  ? { [K in keyof U as {} extends Pick<U, K> ? "obj2 needs known, required keys" : K]-?: U[K] }
+  ? { [K in keyof U as {} extends Pick<U, K> ? typeof needsKnownKeys : K]-?: U[K] }
   : never;
 
 function merge<T extends object, U extends object>(obj1: T, obj2: U & KnownKeys<U>): Merge<T, U> {
