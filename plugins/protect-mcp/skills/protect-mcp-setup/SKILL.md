@@ -95,6 +95,11 @@ default paths. When `PROTECT_MCP_POLICY` is unset and `./protect.cedar` is missi
 PreToolUse hook prints a warning to stderr and allows the call. When
 `PROTECT_MCP_POLICY` names a file that does not exist, the hook denies the call.
 
+The hooks resolve relative paths against the project root, not the directory the
+agent is in. A PreToolUse hook that times out or crashes blocks the call only on
+Claude Code 2.1.295 or later, which reads `"onFailure": "block"` in
+`hooks/hooks.json`. Older versions let the call through.
+
 ### What each hook does
 
 **PreToolUse** — Runs BEFORE the tool executes. Evaluates the tool call against
@@ -137,22 +142,53 @@ forbid (principal, action == Action::"MCP::Tool::call", resource == Tool::"Bash"
      context.input.command like "*--output*" || context.input.command like "*rm -rf*")
 };
 
-// Writes only inside the project (paths are absolute), never via `..`
+// Writes only in the project's source folder (paths are absolute), never via `..`
 permit (principal, action == Action::"MCP::Tool::call", resource) when {
     (resource == Tool::"Write" || resource == Tool::"Edit") &&
     context has input && context.input has file_path &&
-    context.input.file_path like "/path/to/project/*"
+    context.input.file_path like "/path/to/project/src/*"
 };
 forbid (principal, action == Action::"MCP::Tool::call", resource) when {
     (resource == Tool::"Write" || resource == Tool::"Edit") &&
     context has input && context.input has file_path &&
     (context.input.file_path like "*/../*" || context.input.file_path like "*/..")
 };
+
+// Protect the gate itself: no reading the signing key, and no changing the
+// policy or Claude's settings.
+forbid (principal, action == Action::"MCP::Tool::call", resource) when {
+    context has input &&
+    ((context.input has file_path &&
+      (context.input.file_path like "*protect-mcp.key*" ||
+       (resource != Tool::"Read" &&
+        (context.input.file_path like "*protect.cedar*" ||
+         context.input.file_path like "*/.claude/*")))) ||
+     (context.input has path && context.input.path like "*protect-mcp.key*") ||
+     (context.input has glob && context.input.glob like "*.key*") ||
+     (context.input has command &&
+      (context.input.command like "*protect-mcp.key*" ||
+       context.input.command like "*protect.cedar*" ||
+       context.input.command like "*.claude*")))
+};
 ```
 
 String matching is best-effort: `like` checks the raw string, not a
 resolved path, and an `npm*` permit runs arbitrary code, so it is only as
 safe as the project's scripts.
+
+The sample denies direct reads of `protect-mcp.key` and direct changes to
+`protect.cedar` and `.claude/`. These gaps remain:
+
+- A search over the whole project can still show the contents of the key file.
+- Shell commands are matched as text, so a permitted `cat *.key` still prints the
+  key. A permitted `npm`, `node`, `python` or `make` can read or change any file.
+- `like` is case-sensitive. On a file system that ignores case, another spelling
+  of a name gets past the rule, so permit writes only in the folders the agent
+  needs.
+
+For stronger protection, keep both files outside the project and set
+`PROTECT_MCP_POLICY` and `PROTECT_MCP_KEY` to their absolute paths. Keep the
+file names, because the rule matches on them.
 
 ## Verification
 

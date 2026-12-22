@@ -8,7 +8,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from plugin_eval.layers._sdk import collect_sdk_output, usage_total_tokens
+from plugin_eval.layers._sdk import collect_sdk_output, isolated_options, usage_total_tokens
 from plugin_eval.models import LayerResult
 from plugin_eval.parser import ParsedSkill, parse_skill
 from plugin_eval.stats import (
@@ -79,10 +79,7 @@ async def run_simulation(skill_content: str, prompt: str) -> SimResult:
     try:
         import time
 
-        from claude_agent_sdk import (  # type: ignore[import-untyped]
-            ClaudeAgentOptions,
-            query,
-        )
+        from claude_agent_sdk import query  # type: ignore[import-untyped]
 
         full_prompt = (
             f"You are evaluating a skill. Apply the skill if appropriate.\n\n"
@@ -93,7 +90,7 @@ async def run_simulation(skill_content: str, prompt: str) -> SimResult:
             message
             async for message in query(
                 prompt=full_prompt,
-                options=ClaudeAgentOptions(allowed_tools=[]),
+                options=isolated_options(),
             )
         ]
         duration_ms = int((time.monotonic() - start) * 1000)

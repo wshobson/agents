@@ -13,6 +13,7 @@ set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
+unset CLAUDE_PROJECT_DIR  # relative policy paths resolve against it
 
 # --- Preflight ---------------------------------------------------------------
 
@@ -263,6 +264,40 @@ echo "=== Test 12c: no PROTECT_MCP_POLICY and no ./protect.cedar allows with a w
 check_exit $? 0 "the unset default with no policy file allows"
 if grep -q "every tool call is allowed" "$WORKDIR/default.stderr"; then pass "the unset default warns on stderr"; else fail "the unset default did not warn"; fi
 
+# --- Tests 12d-12g: ways a call could skip the policy check (#914) -------------
+PROJ="$WORKDIR/project"; mkdir -p "$PROJ/sub/reltmp"
+cp fixtures/test-policy.cedar "$PROJ/protect.cedar"
+# Run the PreToolUse hook from a subdirectory of the project: from_sub <fixture> [VAR=value...]
+from_sub() {
+    local fixture="$SCRIPT_DIR/fixtures/$1"; shift
+    (cd "$PROJ/sub" && env -u PROTECT_MCP_POLICY CLAUDE_PLUGIN_ROOT="$PLUGIN_ROOT" CLAUDE_PROJECT_DIR="$PROJ" "$@" \
+        bash -c "$PRE_CMD" < "$fixture" >/dev/null 2>&1)
+}
+
+echo ""
+echo "=== Test 12d: a cd does not hide the policy in the project root ==="
+from_sub pretool-deny-write.json
+check_exit $? 2 "the default policy still denies Write from a subdirectory"
+from_sub pretool-allow-read.json PROTECT_MCP_POLICY=protect.cedar
+check_exit $? 0 "a relative PROTECT_MCP_POLICY is found from a subdirectory"
+
+echo ""
+echo "=== Test 12e: a relative TMPDIR ==="
+from_sub pretool-allow-read.json TMPDIR=reltmp
+check_exit $? 0 "a relative TMPDIR does not break the evaluator"
+if [ ! -e "$PLUGIN_ROOT/hooks/reltmp" ]; then pass "a relative TMPDIR writes nothing into the plugin"; else fail "a relative TMPDIR wrote files into the plugin's hooks directory"; fi
+
+echo ""
+echo "=== Test 12f: npx starts in the plugin, not in the project ==="
+printf '#!/bin/sh\npwd -P > "%s"\nexit 2\n' "$WORKDIR/npx-cwd" > "$FAKE_BIN/npx"
+from_sub pretool-allow-read.json PROTECT_MCP_POLICY="$PROJ/protect.cedar" PATH="$FAKE_BIN:$PATH"
+if [ "$(cat "$WORKDIR/npx-cwd" 2>/dev/null)" = "$(cd "$PLUGIN_ROOT/hooks" && pwd -P)" ]; then pass "npx starts in the plugin's hooks directory"; else fail "npx started in $(cat "$WORKDIR/npx-cwd" 2>/dev/null)"; fi
+
+echo ""
+echo "=== Test 12g: a hook that fails or times out blocks the call ==="
+ON_FAILURE="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["hooks"]["PreToolUse"][0]["hooks"][0].get("onFailure"))' "$PLUGIN_ROOT/hooks/hooks.json")"
+if [ "$ON_FAILURE" = block ]; then pass "PreToolUse sets onFailure: block"; else fail "PreToolUse sets no onFailure: block"; fi
+
 # --- Test 13: released-package migration and signer failure regressions -------
 echo ""
 echo "=== Test 13: signed-hook migration and failure regressions ==="
@@ -274,6 +309,12 @@ echo ""
 echo "=== Test 14: bounded reverse receipt confirmation ==="
 node "$SCRIPT_DIR/hook-readback.mjs"
 check_exit $? 0 "reverse readback regression suite"
+
+# --- Test 15: the sample policies protect the policy and the signing key -------
+echo ""
+echo "=== Test 15: sample policies in the docs ==="
+node "$SCRIPT_DIR/sample-policies.mjs"
+check_exit $? 0 "sample policies protect the policy, the key and .claude/"
 
 # --- Summary ----------------------------------------------------------------
 echo ""

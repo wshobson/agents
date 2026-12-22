@@ -156,17 +156,6 @@
       "license": "MIT"
     },
     {
-      "name": "brand-landingpage",
-      "source": "./plugins/brand-landingpage",
-      "version": "1.0.1",
-      "description": "Guides developers from brand discovery through iterative design to deployment-ready HTML via Stitch.",
-      "author": {
-        "name": "Travis D. Elliott",
-        "email": ""
-      },
-      "license": "MIT"
-    },
-    {
       "name": "business-analytics",
       "source": "./plugins/business-analytics",
       "version": "1.2.3",
@@ -758,7 +747,7 @@
     {
       "name": "plugin-eval",
       "source": "./plugins/plugin-eval",
-      "version": "0.1.7",
+      "version": "0.1.8",
       "description": "Static lint for Claude Code plugins and skills, with experimental LLM scoring for skills"
     },
     {
@@ -776,7 +765,7 @@
     {
       "name": "protect-mcp",
       "source": "./plugins/protect-mcp",
-      "version": "0.2.1",
+      "version": "0.2.3",
       "description": "Cedar policy enforcement + Ed25519 signed receipts for every Claude Code tool call. First cryptographic governance plugin \u2014 receipts independently verifiable offline.",
       "author": {
         "name": "Tom Farley",
@@ -820,7 +809,7 @@
     {
       "name": "review-agent-governance",
       "source": "./plugins/review-agent-governance",
-      "version": "0.3.1",
+      "version": "0.3.2",
       "description": "Require a human approval signal before an AI agent can post PR reviews, comments, merges, or writes to CI config. Cedar-gated, receipt-signed, designed for the Hermes-style failure mode where a review bot posts without oversight.",
       "author": {
         "name": "Tom Farley",
@@ -908,7 +897,7 @@
     {
       "name": "signed-audit-trails",
       "source": "./plugins/signed-audit-trails",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "description": "Teaching skill: signed audit trails for Claude Code tool calls. Cookbook-style walkthrough of Cedar-gated tool calls with Ed25519 receipts, offline verification, and CI/CD integration. Pairs with the protect-mcp plugin.",
       "author": {
         "name": "Tom Farley",
@@ -987,7 +976,7 @@
     {
       "name": "team-collaboration",
       "source": "./plugins/team-collaboration",
-      "version": "1.2.2",
+      "version": "1.2.3",
       "description": "Team workflows, issue management, standup automation, and developer experience optimization",
       "author": {
         "name": "Seth Hobson",

@@ -59,6 +59,8 @@ uv sync --extra dev
 - Core: `pydantic`, `typer`, `rich`, `pyyaml`
 - LLM layers: `claude-agent-sdk`. It runs the `claude` CLI, which bills `ANTHROPIC_API_KEY` when that variable is set and otherwise uses your Claude Code login.
 
+The LLM layers send the skill's text to the model, and that text may be hostile. Each call runs with no tools or MCP servers, and it doesn't load your user or project settings, hooks, plugins, or `CLAUDE.md`. If your settings file holds connection details, such as a Bedrock or proxy setting under `env`, set them as environment variables instead. If you sign in through `apiKeyHelper` in a settings file, set `ANTHROPIC_API_KEY` instead.
+
 ## CLI Commands
 
 ### `score`: evaluate a plugin or skill
@@ -384,6 +386,7 @@ plugins/plugin-eval/
 │   ├── snapshot.py              # Static score snapshot (`make eval-snapshot`)
 │   └── layers/
 │       ├── __init__.py
+│       ├── _sdk.py              # Shared Claude Agent SDK options and output parsing
 │       ├── static.py            # Layer 1: deterministic structural analysis
 │       ├── harness_portability.py  # Portability findings for the static layer
 │       ├── judge.py             # Layer 2: LLM judge (experimental)

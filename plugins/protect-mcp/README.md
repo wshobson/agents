@@ -108,8 +108,8 @@ permit (
     resource == Tool::"Read" || resource == Tool::"Glob" || resource == Tool::"Grep"
 };
 
-// Writes and edits only inside the project. Claude Code passes absolute
-// paths, so match your project's path, not "./*". `like` matches the raw
+// Writes and edits only in the project's source folder. Claude Code passes
+// absolute paths, so match your project's path, not "./*". `like` matches the raw
 // string, so it is not a path containment check: the forbid rejects `..`.
 permit (
     principal,
@@ -118,7 +118,7 @@ permit (
 ) when {
     (resource == Tool::"Write" || resource == Tool::"Edit") &&
     context has input && context.input has file_path &&
-    context.input.file_path like "/path/to/project/*"
+    context.input.file_path like "/path/to/project/src/*"
 };
 
 forbid (
@@ -129,6 +129,23 @@ forbid (
     (resource == Tool::"Write" || resource == Tool::"Edit") &&
     context has input && context.input has file_path &&
     (context.input.file_path like "*/../*" || context.input.file_path like "*/..")
+};
+
+// Protect the gate itself: no reading the signing key, and no changing the
+// policy or Claude's settings.
+forbid (principal, action == Action::"MCP::Tool::call", resource) when {
+    context has input &&
+    ((context.input has file_path &&
+      (context.input.file_path like "*protect-mcp.key*" ||
+       (resource != Tool::"Read" &&
+        (context.input.file_path like "*protect.cedar*" ||
+         context.input.file_path like "*/.claude/*")))) ||
+     (context.input has path && context.input.path like "*protect-mcp.key*") ||
+     (context.input has glob && context.input.glob like "*.key*") ||
+     (context.input has command &&
+      (context.input.command like "*protect-mcp.key*" ||
+       context.input.command like "*protect.cedar*" ||
+       context.input.command like "*.claude*")))
 };
 
 // Never allow destructive shell commands. Substring patterns also catch
@@ -146,6 +163,20 @@ forbid (
      context.input.command like "*shred*")
 };
 ```
+
+The sample denies direct reads of `protect-mcp.key` and direct changes to
+`protect.cedar` and `.claude/`. These gaps remain:
+
+- A search over the whole project can still show the contents of the key file.
+- Shell commands are matched as text, so a permitted `cat *.key` still prints the
+  key. A permitted `npm`, `node`, `python` or `make` can read or change any file.
+- `like` is case-sensitive. On a file system that ignores case, another spelling
+  of a name gets past the rule, so permit writes only in the folders the agent
+  needs.
+
+For stronger protection, keep both files outside the project and set
+`PROTECT_MCP_POLICY` and `PROTECT_MCP_KEY` to their absolute paths. Keep the
+file names, because the rule matches on them.
 
 Ask the `policy-enforcer` agent to help you author policies for your
 project's threat model.
@@ -199,6 +230,10 @@ owner before the next session (use your configured key path if overridden):
 ```bash
 chmod 600 ./protect-mcp.key
 ```
+
+Updating the plugin doesn't change your `protect.cedar`. If you copied an older
+sample, add the rule marked "Protect the gate itself" from the [example policy](#example-cedar-policy), and limit
+`Write` and `Edit` to the folders the agent needs. Keep your own rules.
 
 Keep the existing key and receipts; the setup command does not replace the key.
 New keys use `protect-mcp@0.32.5 init`, which no longer sends the older
