@@ -121,8 +121,11 @@ type RequiredKeys<T> = {
 class Builder<T, S extends Partial<T> = {}> {
   private constructor(private readonly state: S) {}
 
-  // The only way in: the state starts empty, whatever T is.
-  static create<T>(): Builder<T, {}> {
+  // The only way in: the state starts empty, whatever T is. A union T (a discriminated union,
+  // say) is rejected: `RequiredKeys` would only see the keys common to every member.
+  static create<T>(
+    ..._unionCheck: [IsUnion<T>] extends [false] ? [] : [error: "T must not be a union"]
+  ): Builder<T, {}> {
     return new Builder<T, {}>({});
   }
 
