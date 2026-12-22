@@ -106,19 +106,6 @@
       "category": "Coding"
     },
     {
-      "name": "brand-landingpage",
-      "description": "Guides developers from brand discovery through iterative design to deployment-ready HTML via Stitch.",
-      "source": {
-        "source": "local",
-        "path": "./plugins/brand-landingpage"
-      },
-      "policy": {
-        "installation": "AVAILABLE",
-        "authentication": "ON_USE"
-      },
-      "category": "Coding"
-    },
-    {
       "name": "business-analytics",
       "description": "Business metrics analysis, KPI tracking, financial reporting, and data-driven decision making",
       "source": {

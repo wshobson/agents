@@ -1,6 +1,6 @@
 # Agent Skills
 
-Agent Skills provide specialized guidance for AI coding agents using the shared [Agent Skills Specification](https://agentskills.io/specification). The repository includes 186 local skills across 53 plugins, with support for seven coding tools. See the [capability matrix](./harnesses.md) for discovery and installation differences.
+Agent Skills provide specialized guidance for AI coding agents using the shared [Agent Skills Specification](https://agentskills.io/specification). The repository includes 185 local skills across 52 plugins, with support for seven coding tools. See the [capability matrix](./harnesses.md) for discovery and installation differences.
 
 Install a skill on its own into a tool supported by the Agent Skills installers:
 
@@ -428,12 +428,6 @@ Skills provide domain guidance that coding agents can load when relevant. Each s
 | **spark-training-gotchas**   | Preflight and diagnose the ten known failure modes for ML training on DGX Spark         |
 | **spark-memory-thermal-ops** | Manage unified memory and thermals during long-running ML jobs on GB10                  |
 
-### Brand Landingpage (1 skill)
-
-| Skill | Description |
-| --- | --- |
-| **brand-landingpage** | Turn a brand interview into a landing page |
-
 ### File Conversion (1 skill)
 
 | Skill | Description |
@@ -516,7 +510,7 @@ fastapi-templates skill → Supplies production-ready templates
 
 ## Specification Compliance
 
-All 186 skills follow the [Agent Skills Specification](https://agentskills.io/specification):
+All 185 skills follow the [Agent Skills Specification](https://agentskills.io/specification):
 
 - ✓ Required `name` field (hyphen-case)
 - ✓ Required `description` field with "Use when" clause
