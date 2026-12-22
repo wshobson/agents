@@ -164,10 +164,16 @@ documents = [
 Reuses `html_to_markdown` (and its `bs4` / `markdownify` imports) from the static example above.
 
 ```python
+from urllib.parse import urlparse
+
 from langchain_core.documents import Document
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, sync_playwright
 
 url = "https://example.com"
+parsed = urlparse(url)
+if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+    raise ValueError(f"Only http and https URLs are supported: {url}")
+
 with sync_playwright() as p:
     browser = p.chromium.launch()
     try:
@@ -190,9 +196,12 @@ documents = [Document(page_content=markdown, metadata={"source": source})]
 
 Pass `documents` into `RecursiveCharacterTextSplitter.split_documents(documents)`
 below (or split each `doc.page_content` with `MarkdownHeaderTextSplitter.split_text`
-and copy `doc.metadata` onto the returned chunks). For multi-page JavaScript
-documentation sites, [self-hosted Firecrawl](https://github.com/firecrawl/firecrawl)
-(AGPL-3.0) is another open-source option that returns Markdown directly.
+and copy `doc.metadata` onto the returned chunks). Because both examples follow redirects, allow only allowlisted hosts and block
+private or internal network addresses when URLs come from user input. Treat fetched
+pages as untrusted input: text hidden with CSS still ends up in the `Document` and
+can contain instructions aimed at the model. For multi-page JavaScript documentation sites,
+[self-hosted Firecrawl](https://github.com/firecrawl/firecrawl) (AGPL-3.0) is
+another open-source option that returns Markdown directly.
 
 ## Document Chunking Strategies
 

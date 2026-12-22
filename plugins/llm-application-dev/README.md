@@ -101,6 +101,5 @@ The web documentation ingestion section in the RAG implementation reference was
 contributed by Juan from the Firecrawl team. The code examples use open-source
 packages (`httpx`, `beautifulsoup4`, `markdownify`, `playwright`, and
 `langchain-core`) and mention self-hosted Firecrawl (AGPL-3.0) as an option for
-JavaScript-rendered sites. Firecrawl also offers a paid hosted API
-([Firecrawl Cloud](https://www.firecrawl.dev)); it is not required or
-configured by the examples.
+JavaScript-rendered sites. Firecrawl also offers a paid hosted API (Firecrawl
+Cloud); it is not required or configured by the examples.

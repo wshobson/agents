@@ -74,7 +74,7 @@ Master Retrieval-Augmented Generation (RAG) to build LLM applications that provi
 **Options:**
 
 - **Static pages**: Fetch with `httpx` and convert cleaned HTML to Markdown with `markdownify`
-- **JavaScript-rendered pages**: Render with Playwright before converting to Markdown, or run self-hosted Firecrawl
+- **JavaScript-rendered pages**: Render with Playwright before converting to Markdown
 
 ## Quick Start with LangGraph
 
