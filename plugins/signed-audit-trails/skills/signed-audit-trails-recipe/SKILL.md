@@ -67,7 +67,9 @@ echo "/receipts/" >> .gitignore
 Create `./protect.cedar` from the example in
 [`references/cedar-policy.md`](references/cedar-policy.md). It allows read-only
 tools and a short list of Bash commands, denies shell chaining and destructive
-commands, and limits writes to the project with `..` segments denied.
+commands, and limits writes to the project's `src` folder with `..` segments
+denied. It also denies direct reads of the signing key and direct changes to the
+policy and `.claude/`.
 
 ## Step 3: Use Claude Code normally
 

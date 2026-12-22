@@ -49,29 +49,62 @@ forbid (principal, action == Action::"MCP::Tool::call", resource == Tool::"Bash"
      context.input.command like "*--output*")
 };
 
-// Restrict writes to the project (Claude Code passes absolute paths).
+// Restrict writes to the project's source folder (Claude Code passes
+// absolute paths).
 // `like` matches the raw string, so it is not a path containment check:
 // the forbid rejects `..` segments.
 permit (principal, action == Action::"MCP::Tool::call", resource) when {
     (resource == Tool::"Write" || resource == Tool::"Edit") &&
     context has input && context.input has file_path &&
-    context.input.file_path like "/path/to/project/*"
+    context.input.file_path like "/path/to/project/src/*"
 };
 forbid (principal, action == Action::"MCP::Tool::call", resource) when {
     (resource == Tool::"Write" || resource == Tool::"Edit") &&
     context has input && context.input has file_path &&
     (context.input.file_path like "*/../*" || context.input.file_path like "*/..")
 };
+
+// Protect the gate itself: no reading the signing key, and no changing the
+// policy or Claude's settings.
+forbid (principal, action == Action::"MCP::Tool::call", resource) when {
+    context has input &&
+    ((context.input has file_path &&
+      (context.input.file_path like "*protect-mcp.key*" ||
+       (resource != Tool::"Read" &&
+        (context.input.file_path like "*protect.cedar*" ||
+         context.input.file_path like "*/.claude/*")))) ||
+     (context.input has path && context.input.path like "*protect-mcp.key*") ||
+     (context.input has glob && context.input.glob like "*.key*") ||
+     (context.input has command &&
+      (context.input.command like "*protect-mcp.key*" ||
+       context.input.command like "*protect.cedar*" ||
+       context.input.command like "*.claude*")))
+};
 ```
 
-Six rules:
+Seven rules:
 
 - Read-oriented tools always allowed
 - `Bash` allowed for safe command patterns (`git status`, `npm`, etc.)
 - `Bash rm -rf` and similar destructive commands explicitly denied
 - Shell chaining, substitution, redirection, and `--output` explicitly denied
-- Writes allowed only within the project (its path prefix)
+- Writes allowed only in the project's `src` folder (its path prefix)
 - Writes through a `..` path segment explicitly denied
+- Reading the signing key, and changing the policy or `.claude/`, explicitly denied
 
 Cedar `forbid` rules take precedence over `permit` rules, so destructive
 commands cannot be bypassed by a later permissive rule.
+
+The sample denies direct reads of `protect-mcp.key` and direct changes to
+`protect.cedar` and `.claude/`. These gaps remain:
+
+- A search over the whole project can still show the contents of the key file.
+- Shell commands are matched as text, so a permitted `cat *.key` still prints the
+  key. A permitted `npm`, `node`, `python` or `make` can read or change any file.
+- `like` is case-sensitive. On a file system that ignores case, another spelling
+  of a name gets past the rule, so permit writes only in the folders the agent
+  needs.
+
+For stronger protection, keep both files outside the project and set
+`PROTECT_MCP_POLICY` and `PROTECT_MCP_KEY` to their absolute paths. Keep the
+file names, because the rule matches on them.
