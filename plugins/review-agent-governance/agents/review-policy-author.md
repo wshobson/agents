@@ -57,7 +57,9 @@ When writing a review-governance policy:
 
 2. **Extend for the project's specific surfaces.** If the team uses Linear,
    Jira, Notion, or a custom review tool, add `forbid` rules for the CLI
-   commands those tools use.
+   commands those tools use. Annotate each one, and any default rule you
+   edit, with `@approval("review")`: an approval window lifts only unedited
+   default rules and annotated ones.
 
 3. **Do NOT gate read-only operations.** `gh pr view`, `gh issue list`, API
    GETs — all fine for agents to do unattended. The gate is on write /
@@ -89,6 +91,7 @@ When writing a review-governance policy:
 ### Teams that use Linear for issue triage
 
 ```cedar
+@approval("review")
 forbid (
     principal,
     action == Action::"MCP::Tool::call",
@@ -113,8 +116,9 @@ endpoints at the network or proxy layer instead.
 `protect-mcp evaluate` runs every call as the principal `Agent::"unknown"`
 and passes only the tool name and input, so a rule cannot tell a bot account
 from a developer, and there is no `context.human_approved` attribute. The
-approval flag file is the approval mechanism: the hook skips the policy while
-`./.review-approved` exists.
+approval flag file is the approval mechanism: the hook leaves out the review
+rules while the flag that `/approve-review` writes outside the project exists.
+A flag inside the project is ignored, because the agent can write there.
 
 ## Auditing an existing policy
 
