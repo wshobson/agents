@@ -95,6 +95,11 @@ default paths. When `PROTECT_MCP_POLICY` is unset and `./protect.cedar` is missi
 PreToolUse hook prints a warning to stderr and allows the call. When
 `PROTECT_MCP_POLICY` names a file that does not exist, the hook denies the call.
 
+The hooks resolve relative paths against the project root, not the directory the
+agent is in. A PreToolUse hook that times out or crashes blocks the call only on
+Claude Code 2.1.295 or later, which reads `"onFailure": "block"` in
+`hooks/hooks.json`. Older versions let the call through.
+
 ### What each hook does
 
 **PreToolUse** — Runs BEFORE the tool executes. Evaluates the tool call against

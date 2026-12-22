@@ -48,6 +48,7 @@ Runs fourteen test groups:
 | 10 | `hooks.json` PreToolUse on `Write`, payload on stdin | 2 (forbid)  |
 | 11 | `hooks.json` PostToolUse, payload on stdin           | receipt written; exit 0; empty stdout |
 | 12 | `hooks.json` PreToolUse when `npx` cannot run       | 2 (forbid)  |
+| 12d to 12g | `hooks.json` PreToolUse after a `cd`, with a relative `TMPDIR`, the directory `npx` starts in, and `onFailure` | regression checks pass |
 | 13 | Both signing hooks: migration, corruption, stdout, and failures | regression checks pass |
 | 14 | Reverse readback: byte boundaries, snapshot, bounded I/O, and cleanup | regression checks pass |
 
@@ -61,6 +62,8 @@ A signed summary must match a persisted receipt. Real logs exercise tampering, m
 interior deletion and reordering, tail truncation, and migration from legacy
 receipts. Tail truncation and deletion/reordering within an unlinked legacy
 prefix intentionally still verify; these are documented coverage limits.
+It also runs each hook from a project subdirectory and checks that the default
+key and receipts paths follow the project root.
 All keys and logs are temporary and cleaned on exit.
 
 Test 14 runs `hook-readback.mjs` with controlled receipt-shaped fixtures and
