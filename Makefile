@@ -20,7 +20,7 @@ UV_TOOLS := uv run $(EVAL_PROJECT) python
 # ruff and ty config lives. ty skips tools/yt-design-extractor/ because that tool
 # imports optional OCR dependencies installed only by `make install-ocr`.
 RUFF_PATHS := ../../tools/ src/plugin_eval/
-TY_PATHS := ../../tools/adapters/ ../../tools/verified/ ../../tools/generate.py ../../tools/validate_generated.py ../../tools/doc_gardener.py ../../tools/install_opencode.py ../../tools/install_copilot.py ../../tools/install_antigravity.py ../../tools/install_pi.py ../../tools/check_agent_name_collisions.py ../../tools/check_version_bumps.py ../../tools/tests/ src/plugin_eval/
+TY_PATHS := ../../tools/adapters/ ../../tools/verified/ ../../tools/generate.py ../../tools/validate_generated.py ../../tools/doc_gardener.py ../../tools/install_opencode.py ../../tools/install_copilot.py ../../tools/install_antigravity.py ../../tools/install_pi.py ../../tools/check_agent_name_collisions.py ../../tools/check_version_bumps.py ../../tools/check_plugin_safety.py ../../tools/tests/ src/plugin_eval/
 
 .PHONY: help install install-ocr install-easyocr deps check run run-full run-ocr run-transcript clean generate generate-all clean-generated install-opencode uninstall-opencode install-copilot uninstall-copilot install-antigravity uninstall-antigravity install-pi uninstall-pi validate garden check-version-bumps lint format test smoke-test eval-snapshot
 
@@ -207,6 +207,11 @@ garden:
 BASE ?= origin/main
 check-version-bumps:
 	$(UV_TOOLS) tools/check_version_bumps.py --base '$(BASE)'
+
+# Known signs of a malicious or unsafe skill in plugins/ (hidden text, bundled packages,
+# instructions to act without telling the user). CI runs this on every pull request.
+check-safety:
+	$(UV_TOOLS) tools/check_plugin_safety.py
 
 # Code-quality gates. These MUST run from plugins/plugin-eval/, which is where the
 # [tool.ruff] and [tool.ty] config lives and where CI runs them. Running ruff from the
