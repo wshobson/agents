@@ -18,7 +18,7 @@ the rules in [CONTRIBUTING.md](../CONTRIBUTING.md).
 - **Disclose what runs by itself.** Hooks, MCP and LSP servers, monitors, `bin/`
   commands, and pre-approved shell access (`allowed-tools: Bash`) need a reason
   in the PR description. A maintainer adds each one to `REVIEWED` in
-  `tools/check_plugin_safety.py`.
+  `tools/check_plugin_safety.py`, and reviews it again when its content changes.
 
 ## How we check
 

@@ -2,10 +2,10 @@
 # Add the claude-review label to request another review. It is removed afterward.
 #
 # Rebuilt from scratch on 2026-09-13 on the current claude-code-action release.
-# Two things to know when this check is red:
+# Two things to know about this check:
 # 1. The action refuses to run when the PR's copy of this file differs from the
-#    copy on main. A PR that edits this workflow therefore fails this check until
-#    it is merged. That is the action's own safeguard, not a bug in the PR.
+#    copy on main. A PR that edits this workflow therefore gets no review, and the
+#    check still passes. That is the action's own safeguard, not a bug in the PR.
 # 2. The Bun message "Internal error: directory mismatch ... You don't need to do
 #    anything" in the log is noise from the action's runtime and is not the cause
 #    of a failure.

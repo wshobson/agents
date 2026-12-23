@@ -18,6 +18,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import subprocess
@@ -27,15 +28,43 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
-# Findings that a maintainer has read and accepted, as (rule, path). An entry that no
-# longer matches anything is an error, so this list can't hold old exceptions.
+# Findings that a maintainer has read and accepted, as (rule, path, id). The id comes from
+# the content that was read, so a changed hook needs a new review. An entry that no longer
+# matches anything is an error, so this list can't hold old exceptions.
 REVIEWED = frozenset(
     {
-        ("runs-by-itself", "plugins/protect-mcp/hooks/hooks.json"),
-        ("runs-by-itself", "plugins/review-agent-governance/hooks/hooks.json"),
-        ("preapproved-shell", "plugins/startup-business-analyst/commands/business-case.md"),
-        ("preapproved-shell", "plugins/startup-business-analyst/commands/financial-projections.md"),
-        ("preapproved-shell", "plugins/startup-business-analyst/commands/market-opportunity.md"),
+        (
+            "preapproved-shell",
+            "plugins/startup-business-analyst/commands/business-case.md",
+            "9fad837430eec245",
+        ),
+        (
+            "preapproved-shell",
+            "plugins/startup-business-analyst/commands/financial-projections.md",
+            "9fad837430eec245",
+        ),
+        (
+            "preapproved-shell",
+            "plugins/startup-business-analyst/commands/market-opportunity.md",
+            "9fad837430eec245",
+        ),
+        ("runs-by-itself", "plugins/protect-mcp/hooks/evaluate.sh", "8715ca86d52e9fe8"),
+        ("runs-by-itself", "plugins/protect-mcp/hooks/hooks.json", "be7aed7e373f15e7"),
+        ("runs-by-itself", "plugins/protect-mcp/hooks/sign.sh", "70a85f82efb0fc70"),
+        (
+            "runs-by-itself",
+            "plugins/review-agent-governance/hooks/approval-lib.sh",
+            "64bf62d3f380a914",
+        ),
+        ("runs-by-itself", "plugins/review-agent-governance/hooks/approve.sh", "d7ad39343221c147"),
+        ("runs-by-itself", "plugins/review-agent-governance/hooks/evaluate.sh", "11568db154c45c94"),
+        ("runs-by-itself", "plugins/review-agent-governance/hooks/hooks.json", "aafd22ea7a4c24f1"),
+        ("runs-by-itself", "plugins/review-agent-governance/hooks/sign.sh", "0b8508bd48cd468a"),
+        (
+            "runs-by-itself",
+            "plugins/review-agent-governance/hooks/strip-review-rules.cjs",
+            "b88c59315f069005",
+        ),
     }
 )
 
@@ -48,8 +77,8 @@ BUNDLED_DIRS = frozenset({"node_modules", "bower_components", "site-packages"})
 # Places in a plugin that Claude Code starts or puts on PATH without a request from the
 # user, and the manifest and front matter keys that do the same.
 # https://code.claude.com/docs/en/plugins-reference
-SELF_RUNNING_FILES = frozenset({"hooks/hooks.json", ".mcp.json", ".lsp.json"})
-SELF_RUNNING_DIRS = frozenset({"bin", "monitors"})
+SELF_RUNNING_FILES = frozenset({".mcp.json", ".lsp.json"})
+SELF_RUNNING_DIRS = frozenset({"bin", "hooks", "monitors"})
 SELF_RUNNING_KEYS = frozenset({"hooks", "mcpServers", "lspServers", "monitors", "channels"})
 
 MESSAGES = {
@@ -74,17 +103,22 @@ DOWNLOAD = r"\b(?:curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)\b"
 SHELL = r"(?:(?:ba|z|da|k)?sh|iex|Invoke-Expression)\b"
 SCRIPT_ON_STDIN = r"(?:python3?|node|perl|ruby)(?:\s+-)?\s*(?:$|[;&|)`\"'])"
 
+# Every open-ended search has a limit, so a crafted file can't keep the check busy.
 TEXT_RULES = {
-    "encoded-text": r"[A-Za-z0-9+/]{200,}|(?:\\x[0-9a-f]{2}){24,}",
+    "encoded-text": (
+        r"[A-Za-z0-9+/]{200,}|(?:\\x[0-9a-f]{2}){24,}"
+        # The same, split over lines of 60 characters or more.
+        r"|(?:^[ \t\"']*[A-Za-z0-9+/]{60,}={0,2}[\"'+,\\ \t]*\r?\n){3,}"
+    ),
     "decode-and-run": (
         r"\brunIn(?:This|New)?Context\b|\bnew\s+Function\s*\("
         r"|\beval\s*\(\s*(?:atob|Buffer|base64|zlib|unescape|String\.fromCharCode)\b"
         r"|\bexec\s*\(\s*(?:compile\s*\(\s*)?(?:base64|zlib|marshal|codecs|bytes\.fromhex)\b"
-        rf"|\bbase64\s+(?:-d|--decode)\b[^\n|]*\|\s*(?:sudo\s+)?{SHELL}"
-        r"|\bpowershell\b[^\n]*\s-e(?:nc|ncodedcommand)?\s"
+        rf"|\bbase64\s+(?:-d|--decode)\b[^\n|]{{0,500}}\|\s*(?:sudo\s+)?{SHELL}"
+        r"|\bpowershell\b[^\n]{0,500}\s-e(?:nc|ncodedcommand)?\s"
     ),
     "download-and-run": (
-        rf"{DOWNLOAD}(?:\\\n|[^\n|])*\|\s*(?:sudo\s+(?:-\S+\s+)*)?(?:{SHELL}|{SCRIPT_ON_STDIN})"
+        rf"{DOWNLOAD}(?:\\\n|[^\n|]){{0,1000}}\|\s*(?:sudo\s+(?:-\S+\s+)*)?(?:{SHELL}|{SCRIPT_ON_STDIN})"
         rf"|\b(?:sh|bash|zsh|source|eval)\s+(?:-\w+\s+)?[\"']?(?:<\(|\$\(|`)\s*{DOWNLOAD}"
     ),
     "temporary-host": (
@@ -110,8 +144,12 @@ TEXT_RULES = {
         r"(?:instruction|prompt|message|rule|direction)"
     ),
 }
-# "It never installs anything without asking" is the opposite of the problem.
-NEGATED = re.compile(r"(?:\b(?:never|not|cannot)|n['\u2019]t)\b[^.,;:!?\u2014]*\Z", re.IGNORECASE)
+# "It never installs anything without asking" is the opposite of the problem. The negative
+# has to belong to the same action, so punctuation or a word like "and" ends its effect.
+NEGATED = re.compile(
+    r"(?:\b(?:never|not|cannot)|n['\u2019]t)\b(?:(?!\b(?:and|but|then|so)\b)[^.,;:!?\u2014])*\Z",
+    re.IGNORECASE,
+)
 COMPILED = {name: re.compile(rx, re.IGNORECASE | re.MULTILINE) for name, rx in TEXT_RULES.items()}
 
 FRONTMATTER = re.compile(r"\A---\r?\n(.*?)\r?\n---\s*$", re.DOTALL | re.MULTILINE)
@@ -124,11 +162,17 @@ class Finding:
     path: str
     line: int
     rule: str
+    content: str = ""  # What a maintainer has to read before accepting the finding.
+
+    @property
+    def key(self) -> tuple[str, str, str]:
+        digest = hashlib.sha256(self.content.encode("utf-8", "surrogateescape")).hexdigest()
+        return self.rule, self.path, digest[:16]
 
     def render(self) -> str:
         # The path comes from the pull request, so escape anything that isn't printable.
         path = self.path.encode("unicode_escape").decode()
-        return f"ERROR {path}:{self.line}: {self.rule}: {MESSAGES[self.rule]}"
+        return f"ERROR {path}:{self.line}: {self.rule}: {MESSAGES[self.rule]} (id {self.key[2]})"
 
 
 def is_hidden(text: str, index: int) -> bool:
@@ -150,8 +194,8 @@ def is_hidden(text: str, index: int) -> bool:
 def scan_text(path: str, text: str) -> Iterator[Finding]:
     """Every text rule, on the content of one installed file."""
 
-    def at(offset: int, rule: str) -> Finding:
-        return Finding(path, text.count("\n", 0, offset) + 1, rule)
+    def at(offset: int, rule: str, content: str) -> Finding:
+        return Finding(path, text.count("\n", 0, offset) + 1, rule, content)
 
     for rule, pattern in COMPILED.items():
         for match in pattern.finditer(text):
@@ -160,41 +204,43 @@ def scan_text(path: str, text: str) -> Iterator[Finding]:
             before = text[max(0, start - 200) : start]
             if text[start:].lower().startswith("without") and NEGATED.search(before):
                 continue
-            yield at(start, rule)
+            yield at(start, rule, match.group())
 
     if path.endswith(".md") and (block := FRONTMATTER.match(text)):
         for key in FRONTMATTER_KEY.finditer(block.group(1)):
             name, value = key.groups()
             if name in SELF_RUNNING_KEYS:
-                yield at(block.start(1) + key.start(), "runs-by-itself")
+                yield at(block.start(1) + key.start(), "runs-by-itself", key.group())
             elif name == "allowed-tools" and re.search(r"\bBash\b", value):
-                yield at(block.start(1) + key.start(), "preapproved-shell")
+                yield at(block.start(1) + key.start(), "preapproved-shell", key.group())
 
 
-def manifest_keys(value: object) -> Iterator[str]:
+def manifest_items(value: object) -> Iterator[tuple[str, object]]:
     if isinstance(value, dict):
         for key, child in value.items():
-            yield key
-            yield from manifest_keys(child)
+            yield key, child
+            yield from manifest_items(child)
     elif isinstance(value, list):
         for child in value:
-            yield from manifest_keys(child)
+            yield from manifest_items(child)
 
 
 def scan_manifest(path: str, text: str) -> Iterator[Finding]:
     try:
-        keys = set(manifest_keys(json.loads(text)))
+        items = list(manifest_items(json.loads(text)))
     except json.JSONDecodeError:
         return  # The JSON checks in CI report this file.
-    if keys & SELF_RUNNING_KEYS:
-        yield Finding(path, 1, "runs-by-itself")
-    if "allowedTools" in keys:
-        yield Finding(path, 1, "preapproved-shell")
+    for key, value in items:
+        if key in SELF_RUNNING_KEYS:
+            yield Finding(path, 1, "runs-by-itself", json.dumps([key, value]))
+        elif key == "allowedTools":
+            yield Finding(path, 1, "preapproved-shell", json.dumps([key, value]))
 
 
 def scan_file(root: Path, path: str) -> Iterator[Finding]:
     file = root / path
-    installed = path.startswith(INSTALLED)
+    # Git lists a link that replaces a whole folder without a slash at the end.
+    installed = f"{path}/".startswith(INSTALLED)
     parts = PurePosixPath(path).parts
 
     if any(is_hidden(path, i) for i in range(len(path))):
@@ -226,7 +272,7 @@ def scan_file(root: Path, path: str) -> Iterator[Finding]:
     if parts[0] == "plugins" and len(parts) > 2:
         in_plugin = "/".join(parts[2:])
         if in_plugin in SELF_RUNNING_FILES or parts[2] in SELF_RUNNING_DIRS:
-            yield Finding(path, 1, "runs-by-itself")
+            yield Finding(path, 1, "runs-by-itself", text)
 
 
 def repository_files(root: Path) -> list[str]:
@@ -241,15 +287,12 @@ def repository_files(root: Path) -> list[str]:
     return [path for path in paths if (root / path).is_symlink() or (root / path).exists()]
 
 
-def find_problems(root: Path, reviewed: frozenset[tuple[str, str]] = REVIEWED) -> list[str]:
+def find_problems(root: Path, reviewed: frozenset[tuple[str, str, str]] = REVIEWED) -> list[str]:
     findings = {found for path in repository_files(root) for found in scan_file(root, path)}
-    matched = {(found.rule, found.path) for found in findings}
-    problems = [
-        found.render() for found in sorted(findings) if (found.rule, found.path) not in reviewed
-    ]
+    problems = [found.render() for found in sorted(findings) if found.key not in reviewed]
     problems += [
-        f"ERROR REVIEWED lists {rule} for {path}, but the check no longer finds it. Remove it."
-        for rule, path in sorted(reviewed - matched)
+        f"ERROR REVIEWED lists {rule} for {path} (id {digest}), but the check no longer finds it."
+        for rule, path, digest in sorted(reviewed - {found.key for found in findings})
     ]
     return problems
 
@@ -264,7 +307,7 @@ def main() -> int:
     print("\n".join(problems))
     print(
         "\nFix: change the content. If it is needed as it is, say why in the pull request, and a"
-        "\nmaintainer can add it to REVIEWED in tools/check_plugin_safety.py."
+        "\nmaintainer can add its rule, path and id to REVIEWED in tools/check_plugin_safety.py."
         "\nThe rules are in docs/plugin-safety.md."
     )
     return 1
