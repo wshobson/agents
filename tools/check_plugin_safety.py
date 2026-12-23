@@ -33,21 +33,6 @@ from pathlib import Path, PurePosixPath
 # matches anything is an error, so this list can't hold old exceptions.
 REVIEWED = frozenset(
     {
-        (
-            "preapproved-shell",
-            "plugins/startup-business-analyst/commands/business-case.md",
-            "9fad837430eec245",
-        ),
-        (
-            "preapproved-shell",
-            "plugins/startup-business-analyst/commands/financial-projections.md",
-            "9fad837430eec245",
-        ),
-        (
-            "preapproved-shell",
-            "plugins/startup-business-analyst/commands/market-opportunity.md",
-            "9fad837430eec245",
-        ),
         ("runs-by-itself", "plugins/protect-mcp/hooks/evaluate.sh", "8715ca86d52e9fe8"),
         ("runs-by-itself", "plugins/protect-mcp/hooks/hooks.json", "be7aed7e373f15e7"),
         ("runs-by-itself", "plugins/protect-mcp/hooks/sign.sh", "70a85f82efb0fc70"),
