@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import math
 import re
@@ -156,6 +157,8 @@ _DIMENSION_SOURCES: dict[str, tuple[str, str]] = {
     "scope_calibration": ("scope", "score"),
 }
 
+JUDGE_DIMENSIONS = tuple(_DIMENSION_SOURCES)
+
 # Model calls one judge makes: one per assessment.
 CALLS_PER_JUDGE = len(_DIMENSION_SOURCES)
 
@@ -237,9 +240,7 @@ class JudgeAnalyzer:
         # Local to this call so concurrent/repeated analyze_skill invocations on
         # the same analyzer instance never mix or accumulate token counts.
         model_usage: dict[str, int] = {}
-        replies = await asyncio.gather(
-            *(self._ask_judge(skill, model_usage) for _ in range(self.config.judges))
-        )
+        replies, dimensions = await self.ask_panel(skill, model_usage)
 
         raw_scores: dict[str, float | None]
         judge_metadata: dict[str, Any]
@@ -250,10 +251,6 @@ class JudgeAnalyzer:
             }
             judge_metadata = replies[0]
         else:
-            dimensions = {
-                dim: summarize_dimension([_panel_score(reply[source], key) for reply in replies])
-                for dim, (source, key) in _DIMENSION_SOURCES.items()
-            }
             raw_scores = {dim: summary["mean"] for dim, summary in dimensions.items()}
             judge_metadata = {
                 "judges": {
@@ -281,6 +278,25 @@ class JudgeAnalyzer:
             sub_scores=sub_scores,
             metadata=metadata,
         )
+
+    async def ask_panel(
+        self, skill: ParsedSkill, usage_sink: dict[str, int]
+    ) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]]]:
+        """Run every judge on a skill; return their replies and a summary per dimension."""
+        replies = await asyncio.gather(
+            *(self._ask_judge(skill, usage_sink) for _ in range(self.config.judges))
+        )
+        dimensions = {
+            dim: summarize_dimension([_panel_score(reply[source], key) for reply in replies])
+            for dim, (source, key) in _DIMENSION_SOURCES.items()
+        }
+        return replies, dimensions
+
+    async def _query(
+        self, prompt: str, system: str, model: str, usage_sink: dict[str, int] | None
+    ) -> dict:
+        async with self._sem:
+            return await query_llm(prompt, system=system, model=model, usage_sink=usage_sink)
 
     async def _ask_judge(self, skill: ParsedSkill, usage_sink: dict[str, int]) -> dict[str, Any]:
         """One judge: the 4 assessments, run concurrently."""
@@ -333,8 +349,7 @@ Return JSON matching this schema:
   "f1": <float 0-1>
 }}"""
 
-        async with self._sem:
-            return await query_llm(prompt, system=system, model=model, usage_sink=usage_sink)
+        return await self._query(prompt, system, model, usage_sink)
 
     async def assess_orchestration(
         self, skill: Path | ParsedSkill, usage_sink: dict[str, int] | None = None
@@ -368,8 +383,7 @@ Return JSON:
   "evidence": ["<quote or observation>", ...]
 }}"""
 
-        async with self._sem:
-            return await query_llm(prompt, system=system, model=model, usage_sink=usage_sink)
+        return await self._query(prompt, system, model, usage_sink)
 
     async def assess_output_quality(
         self, skill: Path | ParsedSkill, usage_sink: dict[str, int] | None = None
@@ -399,8 +413,7 @@ Return JSON:
   ]
 }}"""
 
-        async with self._sem:
-            return await query_llm(prompt, system=system, model=model, usage_sink=usage_sink)
+        return await self._query(prompt, system, model, usage_sink)
 
     async def assess_scope(
         self, skill: Path | ParsedSkill, usage_sink: dict[str, int] | None = None
@@ -430,5 +443,57 @@ Return JSON:
   "assessment": "<one sentence>"
 }}"""
 
-        async with self._sem:
-            return await query_llm(prompt, system=system, model=model, usage_sink=usage_sink)
+        return await self._query(prompt, system, model, usage_sink)
+
+
+# ---------------------------------------------------------------------------
+# Fingerprint
+# ---------------------------------------------------------------------------
+
+
+class _RequestRecorder(JudgeAnalyzer):
+    """Collects what each assessment would send, without calling a model."""
+
+    def __init__(self) -> None:
+        super().__init__(JudgeConfig())
+        self.requests: list[tuple[str, str, str]] = []
+
+    async def _query(
+        self, prompt: str, system: str, model: str, usage_sink: dict[str, int] | None
+    ) -> dict:
+        self.requests.append((model, system, prompt))
+        return {}
+
+
+def judge_fingerprint() -> str:
+    """Hash the models and full prompts the judge uses, filled in with a made-up skill.
+
+    A calibration report holds for one judge only. Comparing fingerprints shows whether
+    a model, rubric, prompt, or the cut-off for long skills has changed since.
+    """
+    skill = ParsedSkill(
+        path=Path("fingerprint"),
+        name="fingerprint",
+        description="fingerprint description",
+        line_count=1,
+        h2_count=0,
+        h3_count=0,
+        code_block_count=0,
+        code_block_languages=[],
+        has_examples=False,
+        has_troubleshooting=False,
+        has_references=False,
+        has_assets=False,
+        reference_files=[],
+        asset_files=[],
+        total_content_lines=1,
+        must_never_always_count=0,
+        cross_references=[],
+        # Numbered and long, so that moving the cut-off changes the prompt.
+        raw_content=" ".join(str(n) for n in range(20_000)),
+        frontmatter={},
+    )
+    recorder = _RequestRecorder()
+    asyncio.run(recorder._ask_judge(skill, {}))
+    payload = json.dumps([sorted(recorder.requests), _DIMENSION_SOURCES])
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()

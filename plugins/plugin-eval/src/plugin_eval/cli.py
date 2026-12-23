@@ -2,11 +2,19 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import typer
 from rich.console import Console
 
+from plugin_eval.calibration import (
+    DEFAULT_FLOOR,
+    CalibrationError,
+    CalibrationGate,
+    CalibrationRun,
+    format_report,
+)
 from plugin_eval.engine import EvalEngine
 from plugin_eval.layers.judge import CALLS_PER_JUDGE
 from plugin_eval.models import MAX_JUDGES, Depth, EvalConfig
@@ -40,6 +48,12 @@ def _detect_target(path: Path) -> str:
     return "unknown"
 
 
+def _refuse(message: object, code: int = 2) -> typer.Exit:
+    """Print an error as plain text (it may quote file content) and return the exit."""
+    typer.echo(f"Error: {message}", err=True)
+    return typer.Exit(code=code)
+
+
 def _run_score(
     path: Path,
     depth: Depth,
@@ -48,6 +62,7 @@ def _run_score(
     concurrency: int,
     threshold: float | None,
     judges: int = 1,
+    calibration: CalibrationGate | None = None,
 ) -> int:
     """Core scoring logic; returns exit code."""
     if not path.exists():
@@ -61,9 +76,14 @@ def _run_score(
         concurrency=concurrency,
         judges=judges,
     )
-    engine = EvalEngine(config)
+    try:
+        engine = EvalEngine(config, calibration)
+    except CalibrationError as exc:
+        raise _refuse(exc) from exc
 
     target = _detect_target(path)
+    if calibration is not None and (target == "plugin" or depth == Depth.QUICK):
+        typer.echo("note: --calibration has no effect here; only the static layer runs", err=True)
     if judges > 1:
         if target == "plugin" or depth == Depth.QUICK:
             typer.echo("note: --judges has no effect here; only the static layer runs", err=True)
@@ -122,6 +142,17 @@ def _run_score(
                 f"[yellow]warning:[/yellow] some judges gave no usable score for "
                 f"{', '.join(partial)}; those means cover only the judges that answered."
             )
+        checks = (judge_layer.metadata.get("calibration") or {}).get("dimensions", {})
+        withheld = [
+            f"{dim} ({check['status']})"
+            for dim, check in checks.items()
+            if check["status"] != "calibrated" and check["judge_score"] is not None
+        ]
+        if withheld:
+            stderr_console.print(
+                f"[yellow]warning:[/yellow] judge scores left out of the composite for "
+                f"{', '.join(withheld)}; the calibration report doesn't support them."
+            )
 
     if (
         threshold is not None
@@ -144,9 +175,26 @@ def score(
         None, help="Minimum score threshold; exit code 1 if below"
     ),
     judges: int = typer.Option(1, min=1, max=MAX_JUDGES, help=JUDGES_HELP),  # noqa: B008
+    calibration: Path | None = typer.Option(  # noqa: B008
+        None, help="Report from `calibrate`; judge scores it doesn't support are left out"
+    ),
+    calibration_floor: float | None = typer.Option(  # noqa: B008
+        None,
+        help="Lowest 95% lower bound of judge-human agreement to accept, with --calibration "
+        f"(default {DEFAULT_FLOOR})",
+    ),
 ) -> None:
     """Evaluate a plugin or skill directory and report its quality score."""
-    exit_code = _run_score(path, depth, output, verbose, concurrency, threshold, judges)
+    gate = None
+    if calibration is not None:
+        floor = DEFAULT_FLOOR if calibration_floor is None else calibration_floor
+        try:
+            gate = CalibrationGate.load(calibration, floor)
+        except CalibrationError as exc:
+            raise _refuse(exc) from exc
+    elif calibration_floor is not None:
+        raise _refuse("--calibration-floor needs --calibration")
+    exit_code = _run_score(path, depth, output, verbose, concurrency, threshold, judges, gate)
     if exit_code != 0:
         raise typer.Exit(code=exit_code)
 
@@ -164,6 +212,47 @@ def certify(
     exit_code = _run_score(path, Depth.DEEP, output, verbose, concurrency, threshold, judges)
     if exit_code != 0:
         raise typer.Exit(code=exit_code)
+
+
+@app.command()
+def calibrate(
+    labels: Path = typer.Argument(..., help="JSON file of human-reviewed labels"),  # noqa: B008
+    report: Path = typer.Option(..., help="Where to write the calibration report"),  # noqa: B008
+    judges: int = typer.Option(1, min=1, max=MAX_JUDGES, help=JUDGES_HELP),  # noqa: B008
+    concurrency: int = typer.Option(4, min=1, max=20, help="Max concurrent LLM calls"),  # noqa: B008
+) -> None:
+    """Compare the LLM judge with human labels and write a report for `score --calibration`."""
+    # Find an unusable report path now, not after paying for the model calls.
+    writable = os.access(report if report.exists() else report.parent, os.W_OK)
+    if report.is_dir() or not report.parent.is_dir() or not writable:
+        raise _refuse(f"can't write a report to {report}")
+    if report.resolve() == labels.resolve():
+        raise _refuse("--report would overwrite the label file")
+    try:
+        run = CalibrationRun.prepare(labels)
+    except CalibrationError as exc:
+        raise _refuse(exc) from exc
+
+    skills = len(run.skills)
+    typer.echo(
+        f"note: {skills} skill(s) x {judges} judge(s) make "
+        f"{skills * judges * CALLS_PER_JUDGE} judge model calls",
+        err=True,
+    )
+    try:
+        result = run.execute(judges, concurrency)
+    except CalibrationError as exc:
+        raise _refuse(exc, code=1) from exc
+    report.write_text(result.model_dump_json(indent=2) + "\n", encoding="utf-8")
+    typer.echo(format_report(result))
+
+    partial = sum(0 < r.judges_answered < judges for r in result.results)
+    if partial:
+        typer.echo(
+            f"warning: for {partial} label(s) some judges gave no usable score; those means "
+            "cover only the judges that answered",
+            err=True,
+        )
 
 
 @app.command()

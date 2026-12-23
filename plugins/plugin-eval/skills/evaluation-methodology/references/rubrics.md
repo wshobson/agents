@@ -482,3 +482,4 @@ The CLI judge sees only the first 3,000 characters of SKILL.md, so it can miss i
 in the file. Scores can also change between runs and between model versions, because the model
 writes new test prompts and tasks each time. `--judges N` runs the judge up to 5 times, averages
 the scores, and reports the spread. That shows how repeatable a score is, not whether it's right.
+`plugin-eval calibrate` compares the judge with human-reviewed labels, if you have them.

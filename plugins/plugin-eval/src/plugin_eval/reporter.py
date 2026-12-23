@@ -134,6 +134,27 @@ class Reporter:
                 )
             lines.append("")
 
+        # Judge Calibration (only with a calibration report)
+        calibration = judge_layer.metadata.get("calibration") if judge_layer else None
+        if calibration:
+            lines.append("## Judge Calibration")
+            lines.append("")
+            lines.append(
+                "Only calibrated judge scores count toward the overall score "
+                f"(floor {calibration['floor']:g})."
+            )
+            lines.append("")
+            lines.append("| Dimension | Judge Score | Status | Why |")
+            lines.append("|-----------|-------------|--------|-----|")
+            for dim, check in calibration["dimensions"].items():
+                name = dim.replace("_", " ").title()
+                raw = check["judge_score"]
+                lines.append(
+                    f"| {name} | {'—' if raw is None else f'{raw:.3f}'} "
+                    f"| {check['status']} | {check['reason']} |"
+                )
+            lines.append("")
+
         # Dimension Scores
         if result.composite and result.composite.dimensions:
             lines.append("## Dimension Scores")
