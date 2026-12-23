@@ -144,7 +144,7 @@
       "name": "code-refactoring",
       "source": "./plugins/code-refactoring",
       "description": "Code cleanup, refactoring automation, and technical debt management with context restoration",
-      "version": "1.2.4",
+      "version": "1.2.5",
       "author": {
         "name": "Seth Hobson",
         "email": "seth@major7apps.com"
@@ -456,7 +456,7 @@
       "name": "codebase-cleanup",
       "source": "./plugins/codebase-cleanup",
       "description": "Technical debt reduction, dependency updates, and code refactoring automation",
-      "version": "1.2.4",
+      "version": "1.2.5",
       "author": {
         "name": "Seth Hobson",
         "email": "seth@major7apps.com"

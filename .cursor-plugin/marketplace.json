@@ -213,7 +213,7 @@
     {
       "name": "code-refactoring",
       "source": "./plugins/code-refactoring",
-      "version": "1.2.4",
+      "version": "1.2.5",
       "description": "Code cleanup, refactoring automation, and technical debt management with context restoration",
       "author": {
         "name": "Seth Hobson",
@@ -224,7 +224,7 @@
     {
       "name": "codebase-cleanup",
       "source": "./plugins/codebase-cleanup",
-      "version": "1.2.4",
+      "version": "1.2.5",
       "description": "Technical debt reduction, dependency updates, and code refactoring automation",
       "author": {
         "name": "Seth Hobson",
