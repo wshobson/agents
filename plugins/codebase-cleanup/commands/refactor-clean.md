@@ -694,13 +694,33 @@ rules:
     message: Hardcoded password detected
     severity: ERROR
     fix: Use environment variables or secret manager
+```
 
+```yaml
 # CodeQL security analysis
 # .github/workflows/codeql.yml
-- uses: github/codeql-action/analyze@v3
-  with:
-    category: "/language:python"
-    queries: security-extended,security-and-quality
+name: CodeQL
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read # only needed in private repositories
+      security-events: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: python
+          queries: security-extended,security-and-quality
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: "/language:python"
 ```
 
 ### 7. Refactored Implementation
