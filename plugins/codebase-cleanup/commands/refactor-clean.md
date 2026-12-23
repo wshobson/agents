@@ -699,6 +699,7 @@ rules:
 ```yaml
 # CodeQL security analysis
 # .github/workflows/codeql.yml
+# Turn off CodeQL default setup first, or GitHub rejects the results.
 name: CodeQL
 on:
   push:
@@ -717,7 +718,7 @@ jobs:
       - uses: github/codeql-action/init@v4
         with:
           languages: python
-          queries: security-extended,security-and-quality
+          queries: security-and-quality
       - uses: github/codeql-action/analyze@v4
         with:
           category: "/language:python"
