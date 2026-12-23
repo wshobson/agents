@@ -291,6 +291,7 @@ class AnnotationTask:
 ### Inter-Rater Agreement
 
 ```python
+import math
 from sklearn.metrics import cohen_kappa_score
 
 def calculate_agreement(
@@ -300,7 +301,9 @@ def calculate_agreement(
     """Calculate inter-rater agreement."""
     kappa = cohen_kappa_score(rater1_scores, rater2_scores)
 
-    if kappa < 0:
+    if math.isnan(kappa):  # both raters gave every item the same single score
+        interpretation = "Undefined"
+    elif kappa < 0:
         interpretation = "Poor"
     elif kappa < 0.2:
         interpretation = "Slight"
@@ -334,6 +337,7 @@ class ABTest:
     variant_b_name: str = "B"
     variant_a_scores: list[float] = field(default_factory=list)
     variant_b_scores: list[float] = field(default_factory=list)
+    higher_is_better: bool = True  # False for toxicity, latency or cost
 
     def add_result(self, variant: str, score: float):
         """Add evaluation result for a variant."""
@@ -349,6 +353,17 @@ class ABTest:
 
         # T-test
         t_stat, p_value = stats.ttest_ind(a_scores, b_scores)
+        significant = bool(p_value < alpha)  # False when p is NaN (too few scores)
+
+        # Positive when B is better
+        gain = np.mean(b_scores) - np.mean(a_scores)
+        if not self.higher_is_better:
+            gain = -gain
+
+        # Name a winner only when the difference is significant
+        winner = None
+        if significant:
+            winner = self.variant_b_name if gain > 0 else self.variant_a_name
 
         # Effect size (Cohen's d)
         pooled_std = np.sqrt((np.std(a_scores)**2 + np.std(b_scores)**2) / 2)
@@ -358,12 +373,12 @@ class ABTest:
             "variant_a_mean": np.mean(a_scores),
             "variant_b_mean": np.mean(b_scores),
             "difference": np.mean(b_scores) - np.mean(a_scores),
-            "relative_improvement": (np.mean(b_scores) - np.mean(a_scores)) / np.mean(a_scores),
+            "relative_improvement": gain / np.mean(a_scores),
             "p_value": p_value,
-            "statistically_significant": p_value < alpha,
+            "statistically_significant": significant,
             "cohens_d": cohens_d,
             "effect_size": self._interpret_cohens_d(cohens_d),
-            "winner": self.variant_b_name if np.mean(b_scores) > np.mean(a_scores) else self.variant_a_name
+            "winner": winner
         }
 
     @staticmethod
@@ -385,51 +400,61 @@ class ABTest:
 ### Regression Detection
 
 ```python
+import math
 from dataclasses import dataclass
+from typing import Optional
 
 @dataclass
 class RegressionResult:
     metric: str
     baseline: float
-    current: float
-    change: float
-    is_regression: bool
+    current: Optional[float]  # None or NaN: not measured
+    change: Optional[float]  # Relative to the baseline, None if not measured
 
 class RegressionDetector:
-    def __init__(self, baseline_results: dict, threshold: float = 0.05):
+    def __init__(
+        self,
+        baseline_results: dict,
+        threshold: float = 0.05,
+        lower_is_better: frozenset = frozenset()
+    ):
         self.baseline = baseline_results
         self.threshold = threshold
+        self.lower_is_better = lower_is_better
 
     def check_for_regression(self, new_results: dict) -> dict:
-        """Detect if new results show regression."""
+        """Detect if new results show regression. A metric with no score fails too."""
         regressions = []
 
-        for metric in self.baseline.keys():
-            baseline_score = self.baseline[metric]
-            new_score = new_results.get(metric)
+        for metric, baseline in self.baseline.items():
+            current = new_results.get(metric)
 
-            if new_score is None:
+            if current is None or math.isnan(current) or math.isnan(baseline):
+                regressions.append(RegressionResult(metric, baseline, current, None))
                 continue
 
-            # Calculate relative change
-            relative_change = (new_score - baseline_score) / baseline_score
+            change = current - baseline
+            if baseline:
+                change /= abs(baseline)
+            elif change:  # any move away from zero is over the threshold
+                change = math.copysign(math.inf, change)
 
-            # Flag if significant decrease
-            is_regression = relative_change < -self.threshold
-            if is_regression:
-                regressions.append(RegressionResult(
-                    metric=metric,
-                    baseline=baseline_score,
-                    current=new_score,
-                    change=relative_change,
-                    is_regression=True
-                ))
+            worse_by = change if metric in self.lower_is_better else -change
+            if worse_by > self.threshold:
+                regressions.append(RegressionResult(metric, baseline, current, change))
 
         return {
             "has_regression": len(regressions) > 0,
             "regressions": regressions,
-            "summary": f"{len(regressions)} metric(s) regressed"
+            "summary": f"{len(regressions)} metric(s) regressed or not measured"
         }
+
+# Name every metric where a higher score is worse
+detector = RegressionDetector(
+    {"accuracy": 0.90, "toxicity": 0.02},
+    lower_is_better={"toxicity"}
+)
+detector.check_for_regression({"accuracy": 0.91, "toxicity": 0.40})  # toxicity regressed
 ```
 
 ## LangSmith Evaluation Integration
