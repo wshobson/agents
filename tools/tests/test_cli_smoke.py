@@ -589,3 +589,14 @@ class TestMarketplaceAgreement:
             and not re.fullmatch(r"[0-9a-f]{40}", entry["source"].get("sha", ""))
         ]
         assert not unpinned, f"External plugins without a full commit sha: {unpinned}"
+
+    def test_every_skill_install_command_is_pinned_to_a_commit(self):
+        """A skill our plugins tell people to install from another repo can change too."""
+        install = re.compile(r"(?:\bskills(?:@\S+)? add|\bgh skill install) +([\w.-]+/[^\s`]+)")
+        unpinned = [
+            f"{path.relative_to(WORKTREE)}: {source}"
+            for path in sorted((WORKTREE / "plugins").rglob("*.md"))
+            for source in install.findall(path.read_text())
+            if not re.search(r"@[0-9a-f]{40}$", source)
+        ]
+        assert not unpinned, f"Skill installs without a full commit: {unpinned}"

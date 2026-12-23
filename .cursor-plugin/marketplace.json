@@ -667,7 +667,7 @@
     {
       "name": "machine-learning-ops",
       "source": "./plugins/machine-learning-ops",
-      "version": "1.2.3",
+      "version": "1.2.4",
       "description": "ML model training pipelines, hyperparameter tuning, model deployment automation, experiment tracking, and MLOps workflows",
       "author": {
         "name": "Seth Hobson",
@@ -919,7 +919,7 @@
     {
       "name": "social-publishing",
       "source": "./plugins/social-publishing",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "description": "Schedule and publish social media posts across 13 platforms (X, LinkedIn Profile + Page, Instagram Business + Standalone, Facebook Pages, TikTok, Discord, Telegram, YouTube, Reddit, WordPress, Pinterest) via SocialClaw \u2014 one workspace API key covers everything",
       "author": {
         "name": "ndesv21",
