@@ -859,7 +859,7 @@
       "name": "javascript-typescript",
       "source": "./plugins/javascript-typescript",
       "description": "JavaScript and TypeScript development with ES6+, Node.js, React, and modern web frameworks",
-      "version": "1.2.5",
+      "version": "1.2.6",
       "author": {
         "name": "Seth Hobson",
         "email": "seth@major7apps.com"

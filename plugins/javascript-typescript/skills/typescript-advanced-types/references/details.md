@@ -12,22 +12,17 @@ type EventMap = {
 };
 
 class TypedEventEmitter<T extends Record<string, any>> {
+  // No prototype: an event named "toString" or "constructor" never finds an inherited member.
   private listeners: {
     [K in keyof T]?: Array<(data: T[K]) => void>;
-  } = {};
+  } = Object.create(null);
 
   on<K extends keyof T>(event: K, callback: (data: T[K]) => void): void {
-    if (!this.listeners[event]) {
-      this.listeners[event] = [];
-    }
-    this.listeners[event]!.push(callback);
+    (this.listeners[event] ??= []).push(callback);
   }
 
   emit<K extends keyof T>(event: K, data: T[K]): void {
-    const callbacks = this.listeners[event];
-    if (callbacks) {
-      callbacks.forEach((callback) => callback(data));
-    }
+    this.listeners[event]?.forEach((callback) => callback(data));
   }
 }
 
@@ -44,7 +39,10 @@ emitter.emit("user:created", { id: "1", name: "John" });
 ### Pattern 2: Type-Safe API Client
 
 ```typescript
+export {}; // makes this file a module, so the top-level `await` below is allowed
+
 type HTTPMethod = "GET" | "POST" | "PUT" | "DELETE";
+type User = { id: string; name: string; email: string };
 
 type EndpointConfig = {
   "/users": {
@@ -58,24 +56,36 @@ type EndpointConfig = {
   };
 };
 
-type ExtractParams<T> = T extends { params: infer P } ? P : never;
-type ExtractBody<T> = T extends { body: infer B } ? B : never;
 type ExtractResponse<T> = T extends { response: infer R } ? R : never;
 
-class APIClient<Config extends Record<string, Record<HTTPMethod, any>>> {
-  async request<Path extends keyof Config, Method extends keyof Config[Path]>(
-    path: Path,
-    method: Method,
-    ...[options]: ExtractParams<Config[Path][Method]> extends never
-      ? ExtractBody<Config[Path][Method]> extends never
-        ? []
-        : [{ body: ExtractBody<Config[Path][Method]> }]
-      : [
-          {
-            params: ExtractParams<Config[Path][Method]>;
-            body?: ExtractBody<Config[Path][Method]>;
-          },
-        ]
+// `params` and `body` as the endpoint declares them: required, optional or absent.
+// Each endpoint describes one set of options, not a union of alternatives.
+type RequestOptions<E> = Pick<E, keyof E & ("params" | "body")>;
+
+type RequestArgs<E> = [keyof RequestOptions<E>] extends [never]
+  ? []
+  : {} extends RequestOptions<E>
+    ? [options?: RequestOptions<E>]
+    : [options: RequestOptions<E>];
+
+// True when T is a union of two or more members ("/a" | "/b").
+type IsUnion<T, U = T> = T extends unknown ? ([U] extends [T] ? false : true) : never;
+// T itself when it is a single literal, never otherwise: a union cannot be passed.
+type NoUnion<T> = [IsUnion<T>] extends [false] ? T : never;
+
+// Each endpoint declares only some of the HTTP methods, nothing else.
+type EndpointSpec = { params?: unknown; body?: unknown; response: unknown };
+type EndpointMap = Record<string, Partial<Record<HTTPMethod, EndpointSpec>>>;
+
+class APIClient<Config extends EndpointMap> {
+  async request<
+    Path extends keyof Config & string,
+    Method extends keyof Config[Path] & HTTPMethod,
+  >(
+    path: Path & NoUnion<Path>,
+    method: Method & NoUnion<Method>,
+    // NonNullable: a method declared as optional (`GET?: ...`) keeps its options.
+    ...[options]: RequestArgs<NonNullable<Config[Path][Method]>>
   ): Promise<ExtractResponse<Config[Path][Method]>> {
     // Implementation here
     return {} as any;
@@ -102,35 +112,36 @@ const user = await api.request("/users/:id", "GET", {
 ### Pattern 3: Builder Pattern with Type Safety
 
 ```typescript
-type BuilderState<T> = {
-  [K in keyof T]: T[K] | undefined;
-};
+// Same helpers as Pattern 2: a union of keys is rejected.
+type IsUnion<T, U = T> = T extends unknown ? ([U] extends [T] ? false : true) : never;
+type NoUnion<T> = [IsUnion<T>] extends [false] ? T : never;
 
 type RequiredKeys<T> = {
   [K in keyof T]-?: {} extends Pick<T, K> ? never : K;
 }[keyof T];
 
-type OptionalKeys<T> = {
-  [K in keyof T]-?: {} extends Pick<T, K> ? K : never;
-}[keyof T];
+class Builder<T, S extends Partial<T> = {}> {
+  private constructor(private readonly state: S) {}
 
-type IsComplete<T, S> =
-  RequiredKeys<T> extends keyof S
-    ? S[RequiredKeys<T>] extends undefined
-      ? false
-      : true
-    : false;
-
-class Builder<T, S extends BuilderState<T> = {}> {
-  private state: S = {} as S;
-
-  set<K extends keyof T>(key: K, value: T[K]): Builder<T, S & Record<K, T[K]>> {
-    this.state[key] = value;
-    return this as any;
+  // The only way in: the state starts empty, whatever T is. A union T (a discriminated union,
+  // say) is rejected: `RequiredKeys` would only see the keys common to every member. The
+  // extra argument is typed `never`, so no value can satisfy it.
+  static create<T>(
+    ..._unionCheck: [IsUnion<T>] extends [false] ? [] : [T_must_not_be_a_union: never]
+  ): Builder<T, {}> {
+    return new Builder<T, {}>({});
   }
 
-  build(this: IsComplete<T, S> extends true ? this : never): T {
-    return this.state as T;
+  // `key` must be one literal key: a union would claim a field that was not set.
+  set<K extends keyof T>(key: K & NoUnion<K>, value: T[K]): Builder<T, S & Pick<T, K>> {
+    return new Builder<T, S & Pick<T, K>>({
+      ...this.state,
+      [key]: value,
+    } as S & Pick<T, K>);
+  }
+
+  build(this: [RequiredKeys<T>] extends [keyof S] ? this : never): T {
+    return this.state as unknown as T;
   }
 }
 
@@ -141,7 +152,7 @@ interface User {
   age?: number;
 }
 
-const builder = new Builder<User>();
+const builder = Builder.create<User>();
 
 const user = builder
   .set("id", "1")
@@ -152,26 +163,32 @@ const user = builder
 // const incomplete = builder
 //   .set("id", "1")
 //   .build();  // Error: missing required fields
+// new Builder<User, User>();  // Error: the constructor is private, use Builder.create
 ```
 
 ### Pattern 4: Deep Readonly/Partial
 
 ```typescript
-type DeepReadonly<T> = {
-  readonly [P in keyof T]: T[P] extends object
-    ? T[P] extends Function
-      ? T[P]
-      : DeepReadonly<T[P]>
-    : T[P];
-};
+// The condition is on a naked type parameter (`V`), so it distributes over unions: an optional
+// property is `X | undefined`, and each member is handled on its own.
+// Properties that hold a function or a constructor (`Function` covers both) are kept as they are.
+// Use both types on object types: these rules are for the properties of `T`, not for `T` itself.
+type DeepReadonly<T> = { readonly [P in keyof T]: DeepReadonlyValue<T[P]> };
+type DeepReadonlyValue<V> = V extends Function
+  ? V
+  : V extends object
+    ? DeepReadonly<V>
+    : V;
 
-type DeepPartial<T> = {
-  [P in keyof T]?: T[P] extends object
-    ? T[P] extends Array<infer U>
-      ? Array<DeepPartial<U>>
-      : DeepPartial<T[P]>
-    : T[P];
-};
+// Array and tuple properties are mapped without `?`: elements stay present, tuples keep their length.
+type DeepPartial<T> = { [P in keyof T]?: DeepPartialValue<T[P]> };
+type DeepPartialValue<V> = V extends Function
+  ? V
+  : V extends readonly unknown[]
+    ? { [I in keyof V]: DeepPartialValue<V[I]> }
+    : V extends object
+      ? DeepPartial<V>
+      : V;
 
 interface Config {
   server: {
@@ -189,13 +206,14 @@ interface Config {
       max: number;
     };
   };
+  cache?: { ttl: number; hosts: string[] }; // optional properties are handled too
 }
 
 type ReadonlyConfig = DeepReadonly<Config>;
-// All nested properties are readonly
+// All nested properties are readonly, also inside `cache` when it is present
 
 type PartialConfig = DeepPartial<Config>;
-// All nested properties are optional
+// All nested properties are optional, also inside `cache`
 ```
 
 ### Pattern 5: Type-Safe Form Validation
@@ -401,4 +419,70 @@ function processValue(value: unknown) {
   // value is now typed as string
   console.log(value.toUpperCase());
 }
+```
+
+## More Conditional and Template Literal Types
+
+**Nested Conditions:**
+
+```typescript
+type TypeName<T> = T extends string
+  ? "string"
+  : T extends number
+    ? "number"
+    : T extends boolean
+      ? "boolean"
+      : T extends undefined
+        ? "undefined"
+        : T extends Function
+          ? "function"
+          : "object";
+
+type T1 = TypeName<string>; // "string"
+type T2 = TypeName<() => void>; // "function"
+```
+
+**Path Building:**
+
+```typescript
+type Path<T> = T extends object
+  ? {
+      [K in keyof T]: K extends string ? `${K}` | `${K}.${Path<T[K]>}` : never;
+    }[keyof T]
+  : never;
+
+interface Config {
+  server: {
+    host: string;
+    port: number;
+  };
+  database: {
+    url: string;
+  };
+}
+
+type ConfigPath = Path<Config>;
+// Type: "server" | "database" | "server.host" | "server.port" | "database.url"
+```
+
+## Type Testing
+
+```typescript
+// True only when T and U are the same type. A plain `T extends U` check would let `any` pass.
+type AssertEqual<T, U> =
+  (<G>() => G extends T ? 1 : 2) extends (<G>() => G extends U ? 1 : 2) ? true : false;
+
+// Fails to compile unless T is the type `true`
+type Expect<T extends true> = T;
+type Not<T extends boolean> = T extends true ? false : true;
+
+type Test1 = Expect<AssertEqual<string, string>>;
+type Test2 = Expect<Not<AssertEqual<string, number>>>;
+type Test3 = Expect<Not<AssertEqual<string | number, string>>>;
+
+// Expect error: the assertion is false, so the compiler must reject it
+// @ts-expect-error Expect only accepts `true`
+type ShouldError = Expect<AssertEqual<string, number>>;
+// @ts-expect-error `any` is not `string`
+type AnyIsNotString = Expect<AssertEqual<any, string>>;
 ```
