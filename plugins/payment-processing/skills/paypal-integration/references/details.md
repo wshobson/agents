@@ -55,7 +55,8 @@ class PayPalClient:
         url = f"{self.base_url}/v2/checkout/orders/{order_id}/capture"
         headers = {
             "Content-Type": "application/json",
-            "Authorization": f"Bearer {self.access_token}"
+            "Authorization": f"Bearer {self.access_token}",
+            "Prefer": "return=representation"  # Include the captured amount
         }
 
         response = requests.post(url, headers=headers)
@@ -79,6 +80,7 @@ class PayPalClient:
 ```python
 from flask import Flask, request
 import requests
+from decimal import Decimal
 from urllib.parse import parse_qs
 
 app = Flask(__name__)
@@ -128,6 +130,18 @@ def handle_payment_completed(ipn_data):
 
     # Check if already processed (prevent duplicates)
     if is_transaction_processed(txn_id):
+        return
+
+    # VERIFIED only means that PayPal sent the message. Check that the payment
+    # went to your account and matches the order (send your order ID as `invoice`).
+    order = get_order(ipn_data.get('invoice'))
+    if (
+        order is None
+        or ipn_data.get('receiver_email') != YOUR_PAYPAL_EMAIL  # lowercase
+        or ipn_data.get('mc_currency') != order.currency
+        or Decimal(mc_gross) != order.total
+    ):
+        print(f"Payment doesn't match an order: {txn_id}")
         return
 
     # Update database

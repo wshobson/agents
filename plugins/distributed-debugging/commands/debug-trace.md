@@ -187,96 +187,24 @@ if (process.env.NODE_ENV === "development") {
 
 ### 2. Remote Debugging Setup
 
-Configure remote debugging capabilities:
+Anyone who can reach the inspector port can run code in the process. Keep the port on `127.0.0.1`, and connect through an SSH tunnel.
 
-**Remote Debug Server**
+**Remote Server**
 
-```javascript
-// remote-debug-server.js
-const inspector = require('inspector');
-const WebSocket = require('ws');
-const http = require('http');
+```bash
+# On the server: the inspector listens on 127.0.0.1:9229 by default
+node --inspect index.js
 
-class RemoteDebugServer {
-    constructor(options = {}) {
-        this.port = options.port || 9229;
-        this.host = options.host || '0.0.0.0';
-        this.wsPort = options.wsPort || 9230;
-        this.sessions = new Map();
-    }
+# Or turn it on in a process that's already running
+kill -USR1 "$APP_PID"
 
-    start() {
-        // Open inspector
-        inspector.open(this.port, this.host, true);
+# On your machine: forward the port, then open chrome://inspect
+ssh -N -L 9229:127.0.0.1:9229 user@server.example.com
+```
 
-        // Create WebSocket server for remote connections
-        this.wss = new WebSocket.Server({ port: this.wsPort });
+**Docker**
 
-        this.wss.on('connection', (ws) => {
-            const sessionId = this.generateSessionId();
-            this.sessions.set(sessionId, ws);
-
-            ws.on('message', (message) => {
-                this.handleDebugCommand(sessionId, message);
-            });
-
-            ws.on('close', () => {
-                this.sessions.delete(sessionId);
-            });
-
-            // Send initial session info
-            ws.send(JSON.stringify({
-                type: 'session',
-                sessionId,
-                debugUrl: `chrome-devtools://devtools/bundled/inspector.html?ws=${this.host}:${this.port}`
-            }));
-        });
-
-        console.log(`Remote debug server listening on ws://${this.host}:${this.wsPort}`);
-    }
-
-    handleDebugCommand(sessionId, message) {
-        const command = JSON.parse(message);
-
-        switch (command.type) {
-            case 'evaluate':
-                this.evaluateExpression(sessionId, command.expression);
-                break;
-            case 'setBreakpoint':
-                this.setBreakpoint(command.file, command.line);
-                break;
-            case 'heapSnapshot':
-                this.takeHeapSnapshot(sessionId);
-                break;
-            case 'profile':
-                this.startProfiling(sessionId, command.duration);
-                break;
-        }
-    }
-
-    evaluateExpression(sessionId, expression) {
-        const session = new inspector.Session();
-        session.connect();
-
-        session.post('Runtime.evaluate', {
-            expression,
-            generatePreview: true,
-            includeCommandLineAPI: true
-        }, (error, result) => {
-            const ws = this.sessions.get(sessionId);
-            if (ws) {
-                ws.send(JSON.stringify({
-                    type: 'evaluateResult',
-                    result: result || error
-                }));
-            }
-        });
-
-        session.disconnect();
-    }
-}
-
-// Docker remote debugging setup
+```dockerfile
 FROM node:18
 RUN apt-get update && apt-get install -y \
     chromium \
@@ -285,8 +213,10 @@ RUN apt-get update && apt-get install -y \
     tcpdump \
     vim
 
-EXPOSE 9229 9230
-ENV NODE_OPTIONS="--inspect=0.0.0.0:9229"
+# Inside the container, the inspector has to listen on 0.0.0.0. Publish the port
+# on 127.0.0.1 only: docker run -p 127.0.0.1:9229:9229 my-app-debug
+# Use Docker 28.3.3 or newer. Older versions can expose it to the local network.
+EXPOSE 9229
 CMD ["node", "--inspect-brk=0.0.0.0:9229", "index.js"]
 ```
 
@@ -340,12 +270,7 @@ class TracingSystem {
             enabled: false, // Too noisy
           },
           "@opentelemetry/instrumentation-http": {
-            requestHook: (span, request) => {
-              span.setAttribute(
-                "http.request.body",
-                JSON.stringify(request.body),
-              );
-            },
+            // Don't record request bodies. They can contain passwords.
             responseHook: (span, response) => {
               span.setAttribute("http.response.size", response.length);
             },
@@ -353,7 +278,6 @@ class TracingSystem {
           "@opentelemetry/instrumentation-express": {
             requestHook: (span, req) => {
               span.setAttribute("user.id", req.user?.id);
-              span.setAttribute("session.id", req.session?.id);
             },
           },
         }),
@@ -1041,11 +965,33 @@ Enable safe production debugging:
 
 ```javascript
 // production-debug.js
+const crypto = require("crypto");
+const { AsyncLocalStorage } = require("async_hooks");
+
+const debugRequests = new AsyncLocalStorage();
+
+// Copy each log line to the debug context of the request that wrote it
+["log", "debug", "info", "warn", "error"].forEach((method) => {
+  const original = console[method];
+  console[method] = (...args) => {
+    const req = debugRequests.getStore();
+    if (req) req.debugContext.log(req.id, method, args[0], args.slice(1));
+    original.apply(console, args);
+  };
+});
+
 class ProductionDebugger {
   constructor(options = {}) {
     this.enabled = process.env.PRODUCTION_DEBUG === "true";
     this.authToken = process.env.DEBUG_AUTH_TOKEN;
     this.allowedIPs = (process.env.DEBUG_ALLOWED_IPS || "").split(",");
+  }
+
+  hasValidToken(token) {
+    // If no token is configured, nobody gets access
+    if (!this.authToken || !token) return false;
+    const hash = (value) => crypto.createHash("sha256").update(value).digest();
+    return crypto.timingSafeEqual(hash(token), hash(this.authToken));
   }
 
   middleware() {
@@ -1058,7 +1004,7 @@ class ProductionDebugger {
       const token = req.headers["x-debug-token"];
       const ip = req.ip || req.connection.remoteAddress;
 
-      if (token !== this.authToken || !this.allowedIPs.includes(ip)) {
+      if (!this.hasValidToken(token) || !this.allowedIPs.includes(ip)) {
         return next();
       }
 
@@ -1067,29 +1013,18 @@ class ProductionDebugger {
 
       // Enable debug mode for this request
       req.debugMode = true;
-      req.debugContext = new DebugContext().create(req.id);
+      req.debugContext = new DebugContext();
+      req.debugContext.create(req.id);
 
-      // Override console for this request
-      const originalConsole = { ...console };
-      ["log", "debug", "info", "warn", "error"].forEach((method) => {
-        console[method] = (...args) => {
-          req.debugContext.log(req.id, method, args[0], args.slice(1));
-          originalConsole[method](...args);
-        };
-      });
-
-      // Restore console on response
       res.on("finish", () => {
-        Object.assign(console, originalConsole);
-
-        // Send debug info if requested
+        // The response is already sent, so write the debug info to the log
         if (req.headers["x-debug-response"] === "true") {
           const debugInfo = req.debugContext.export(req.id);
-          res.setHeader("X-Debug-Info", JSON.stringify(debugInfo));
+          console.log("Debug info", JSON.stringify(debugInfo));
         }
       });
 
-      next();
+      debugRequests.run(req, next);
     };
   }
 }
@@ -1266,16 +1201,25 @@ Create a debug dashboard for monitoring:
             `;
       }
 
+      // Paths and log messages can contain HTML from a request, so add them as text
+      function addCells(entry, values) {
+        for (const value of values) {
+          const cell = document.createElement("span");
+          cell.textContent = value;
+          entry.append(cell, " ");
+        }
+      }
+
       function addTrace(trace) {
         const container = document.getElementById("traces");
         const entry = document.createElement("div");
         entry.className = "log-entry";
-        entry.innerHTML = `
-                <span>${trace.timestamp}</span>
-                <span>${trace.method} ${trace.path}</span>
-                <span>${trace.duration}ms</span>
-                <span>${trace.status}</span>
-            `;
+        addCells(entry, [
+          trace.timestamp,
+          `${trace.method} ${trace.path}`,
+          `${trace.duration}ms`,
+          trace.status,
+        ]);
         container.insertBefore(entry, container.firstChild);
       }
 
@@ -1283,11 +1227,11 @@ Create a debug dashboard for monitoring:
         const container = document.getElementById("logs");
         const entry = document.createElement("div");
         entry.className = `log-entry ${log.level}`;
-        entry.innerHTML = `
-                <span>${log.timestamp}</span>
-                <span>[${log.level.toUpperCase()}]</span>
-                <span>${log.message}</span>
-            `;
+        addCells(entry, [
+          log.timestamp,
+          `[${log.level.toUpperCase()}]`,
+          log.message,
+        ]);
         container.insertBefore(entry, container.firstChild);
 
         // Keep only last 100 logs

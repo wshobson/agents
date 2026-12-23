@@ -227,6 +227,9 @@ export class UserService {
 import { Pool } from "pg";
 import { CreateUserDTO, UpdateUserDTO, UserEntity } from "../types/user.types";
 
+// Column names can't be query parameters, so only allow names from this list
+const UPDATABLE_COLUMNS = ["name", "email"] as const;
+
 export class UserRepository {
   constructor(private db: Pool) {}
 
@@ -259,8 +262,11 @@ export class UserRepository {
   }
 
   async update(id: string, updates: UpdateUserDTO): Promise<UserEntity | null> {
-    const fields = Object.keys(updates);
-    const values = Object.values(updates);
+    const fields = UPDATABLE_COLUMNS.filter(
+      (column) => updates[column] !== undefined,
+    );
+    if (fields.length === 0) return this.findById(id);
+    const values = fields.map((column) => updates[column]);
 
     const setClause = fields
       .map((field, idx) => `${field} = $${idx + 2}`)
