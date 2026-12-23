@@ -299,7 +299,7 @@
     {
       "name": "distributed-debugging",
       "description": "Distributed system tracing and debugging across microservices",
-      "version": "1.2.2",
+      "version": "1.2.3",
       "author": {
         "name": "Seth Hobson",
         "email": "seth@major7apps.com"
@@ -351,7 +351,7 @@
     {
       "name": "kubernetes-operations",
       "description": "Kubernetes manifest generation, networking configuration, security policies, observability setup, GitOps workflows, and auto-scaling",
-      "version": "1.2.4",
+      "version": "1.2.5",
       "author": {
         "name": "Seth Hobson",
         "email": "seth@major7apps.com"
@@ -377,7 +377,7 @@
     {
       "name": "cicd-automation",
       "description": "CI/CD pipeline configuration, GitHub Actions/GitLab CI workflow setup, and automated deployment pipeline orchestration",
-      "version": "1.2.5",
+      "version": "1.2.6",
       "author": {
         "name": "Seth Hobson",
         "email": "seth@major7apps.com"
@@ -507,7 +507,7 @@
     {
       "name": "security-compliance",
       "description": "SOC2, HIPAA, and GDPR compliance validation, secrets scanning, compliance checklists, and regulatory documentation",
-      "version": "1.2.2",
+      "version": "1.2.3",
       "author": {
         "name": "Seth Hobson",
         "email": "seth@major7apps.com"
@@ -781,7 +781,7 @@
       "name": "blockchain-web3",
       "source": "./plugins/blockchain-web3",
       "description": "Smart contract development with Solidity, DeFi protocol implementation, NFT platforms, and Web3 application architecture",
-      "version": "1.2.4",
+      "version": "1.2.5",
       "author": {
         "name": "Seth Hobson",
         "email": "seth@major7apps.com"
@@ -807,7 +807,7 @@
       "name": "payment-processing",
       "source": "./plugins/payment-processing",
       "description": "Payment gateway integration with Stripe, PayPal, checkout flow implementation, subscription billing, and PCI compliance",
-      "version": "1.2.4",
+      "version": "1.2.5",
       "author": {
         "name": "Seth Hobson",
         "email": "seth@major7apps.com"
@@ -846,7 +846,7 @@
       "name": "python-development",
       "source": "./plugins/python-development",
       "description": "Modern Python development with Python 3.12+, Django, FastAPI, async patterns, and production best practices",
-      "version": "1.2.4",
+      "version": "1.2.5",
       "author": {
         "name": "Seth Hobson",
         "email": "seth@major7apps.com"
@@ -859,7 +859,7 @@
       "name": "javascript-typescript",
       "source": "./plugins/javascript-typescript",
       "description": "JavaScript and TypeScript development with ES6+, Node.js, React, and modern web frameworks",
-      "version": "1.2.6",
+      "version": "1.2.7",
       "author": {
         "name": "Seth Hobson",
         "email": "seth@major7apps.com"

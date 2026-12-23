@@ -129,6 +129,18 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
         run: python3 tools/check_version_bumps.py --base "origin/$BASE_REF"
 
+  plugin-safety:
+    name: Plugin safety check
+    # Reads the files of the pull request and never runs them.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5  # v4
+        with:
+          persist-credentials: false
+
+      - name: Check plugins for unsafe content
+        run: python3 tools/check_plugin_safety.py
+
   plugin-eval-tests:
     name: plugin-eval pytest
     runs-on: ubuntu-latest
