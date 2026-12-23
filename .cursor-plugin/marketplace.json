@@ -136,7 +136,7 @@
     {
       "name": "block-no-verify",
       "source": "./plugins/block-no-verify",
-      "version": "1.0.2",
+      "version": "1.0.3",
       "description": "PreToolUse hook that prevents AI agents from using --no-verify, --no-gpg-sign, and other bypass flags that skip git hooks",
       "author": {
         "name": "cskwork",
@@ -886,7 +886,7 @@
     {
       "name": "ship-mate",
       "source": "./plugins/ship-mate",
-      "version": "1.0.4",
+      "version": "1.0.5",
       "description": "Your AI development teammate. Turns a story file into a shipped, reviewed, and tested feature via orchestrator \u2192 architect \u2192 developer \u2192 PR reviewer \u2192 QA \u2192 Playwright.",
       "author": {
         "name": "Pranay Yadav",

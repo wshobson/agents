@@ -60,6 +60,7 @@ If a settings file already exists:
 - Preserve all existing configuration
 - Merge the new hook into the existing `hooks.PreToolUse` array
 - Do not overwrite existing hooks
+- If the file isn't valid JSON, stop and tell the user. Do not replace it
 
 If `--extend` flag is passed with additional flags:
 - Add those flags to the grep pattern (e.g., `--extend "force,force-with-lease"`)
