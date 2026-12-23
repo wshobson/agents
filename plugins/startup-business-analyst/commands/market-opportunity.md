@@ -1,7 +1,7 @@
 ---
 description: "Generate comprehensive market opportunity analysis with TAM/SAM/SOM calculations"
 allowed-tools:
-  ["Read", "Write", "Edit", "Glob", "Grep", "Bash", "WebSearch", "WebFetch"]
+  ["Read", "Write", "Edit", "Glob", "Grep", "WebSearch", "WebFetch"]
 ---
 
 # Market Opportunity Analysis
