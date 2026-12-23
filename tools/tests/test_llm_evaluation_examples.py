@@ -33,6 +33,8 @@ def _detector() -> Any:
         pytest.param({"toxicity": 0.0}, {"toxicity": 0.40}, ["toxicity"], id="rises-from-zero"),
         pytest.param({"log_prob": -1.0}, {"log_prob": -2.0}, ["log_prob"], id="negative-drops"),
         pytest.param({"accuracy": 0.90}, {"accuracy": 0.87}, [], id="within-threshold"),
+        pytest.param({"accuracy": 1.0}, {"accuracy": 0.95}, [], id="at-threshold"),
+        pytest.param({"accuracy": 1.0}, {"accuracy": 0.949}, ["accuracy"], id="over-threshold"),
         pytest.param({"accuracy": 0.90}, {"accuracy": 0.99}, [], id="score-rises"),
         pytest.param({"toxicity": 0.40}, {"toxicity": 0.02}, [], id="toxicity-falls"),
         pytest.param({"toxicity": 0.0}, {"toxicity": 0.0}, [], id="stays-zero"),

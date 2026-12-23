@@ -373,7 +373,7 @@ class ABTest:
             "variant_a_mean": np.mean(a_scores),
             "variant_b_mean": np.mean(b_scores),
             "difference": np.mean(b_scores) - np.mean(a_scores),
-            "relative_improvement": gain / np.mean(a_scores),
+            "relative_improvement": gain / abs(np.mean(a_scores)),
             "p_value": p_value,
             "statistically_significant": significant,
             "cohens_d": cohens_d,
@@ -443,7 +443,7 @@ class RegressionDetector:
                 change = math.copysign(math.inf, change)
 
             worse_by = change if metric in self.lower_is_better else -change
-            if worse_by > self.threshold:
+            if worse_by > self.threshold + 1e-9:  # allow for float rounding
                 regressions.append(RegressionResult(metric, baseline, current, change))
 
         return {
