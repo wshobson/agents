@@ -679,21 +679,23 @@ sonar.security.rating=A
 
 **Security-Focused Refactoring**
 
-```python
+```yaml
 # Use Semgrep for security-aware refactoring
 # .semgrep.yml
 rules:
   - id: sql-injection-risk
-    pattern: execute($QUERY)
-    message: Potential SQL injection
+    languages: [python]
     severity: ERROR
-    fix: Use parameterized queries
+    message: Possible SQL injection. Use a parameterized query.
+    patterns:
+      - pattern: $CURSOR.execute($QUERY, ...)
+      - pattern-not: $CURSOR.execute("...", ...)
 
   - id: hardcoded-secrets
-    pattern: password = "..."
-    message: Hardcoded password detected
+    languages: [python]
     severity: ERROR
-    fix: Use environment variables or secret manager
+    message: Hardcoded password. Use an environment variable or a secret manager.
+    pattern: password = "..."
 ```
 
 ```yaml
