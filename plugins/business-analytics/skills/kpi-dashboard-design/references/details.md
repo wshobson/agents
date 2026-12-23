@@ -183,70 +183,112 @@ Efficiency:
 
 ### SQL for KPI Calculations
 
+PostgreSQL syntax.
+
 ```sql
--- Monthly Recurring Revenue (MRR)
-WITH mrr_calculation AS (
+-- Monthly Recurring Revenue (MRR) at each month end, complete months only.
+-- One row per subscription price period: a plan change ends one row and starts another.
+-- amount = recurring charge per billing interval. Leave out trials and one-time fees.
+-- Don't filter on today's status: that removes churned customers from past months.
+WITH months AS (
+    SELECT generate_series(
+        (SELECT DATE_TRUNC('month', MIN(started_at)) FROM subscriptions),
+        DATE_TRUNC('month', CURRENT_DATE) - INTERVAL '1 month',
+        INTERVAL '1 month'
+    ) AS month
+),
+mrr_calculation AS (
     SELECT
-        DATE_TRUNC('month', billing_date) AS month,
-        SUM(
-            CASE subscription_interval
-                WHEN 'monthly' THEN amount
-                WHEN 'yearly' THEN amount / 12
-                WHEN 'quarterly' THEN amount / 3
+        m.month,
+        COALESCE(SUM(
+            CASE s.subscription_interval
+                WHEN 'monthly' THEN s.amount
+                WHEN 'quarterly' THEN s.amount / 3.0
+                WHEN 'yearly' THEN s.amount / 12.0
             END
-        ) AS mrr
-    FROM subscriptions
-    WHERE status = 'active'
-    GROUP BY DATE_TRUNC('month', billing_date)
+        ), 0) AS mrr
+    FROM months m
+    LEFT JOIN subscriptions s
+        ON s.started_at < m.month + INTERVAL '1 month'
+        AND (s.ended_at IS NULL OR s.ended_at >= m.month + INTERVAL '1 month')
+    GROUP BY m.month
 )
 SELECT
     month,
     mrr,
     LAG(mrr) OVER (ORDER BY month) AS prev_mrr,
-    (mrr - LAG(mrr) OVER (ORDER BY month)) / LAG(mrr) OVER (ORDER BY month) * 100 AS growth_pct
-FROM mrr_calculation;
+    (mrr - LAG(mrr) OVER (ORDER BY month))
+        / NULLIF(LAG(mrr) OVER (ORDER BY month), 0) * 100 AS growth_pct
+FROM mrr_calculation
+ORDER BY month;
 
--- Cohort Retention
+-- Cohort Retention, complete months only.
+-- Count the cohort before joining activity. Counted after grouping by activity month,
+-- the denominator only includes active users and every cell reads 100%.
 WITH cohorts AS (
     SELECT
-        user_id,
+        id AS user_id,
         DATE_TRUNC('month', created_at) AS cohort_month
     FROM users
 ),
-activity AS (
+cohort_months AS (
     SELECT
+        cohort_month,
+        COUNT(*) AS cohort_size,
+        generate_series(
+            cohort_month,
+            DATE_TRUNC('month', CURRENT_DATE) - INTERVAL '1 month',
+            INTERVAL '1 month'
+        ) AS activity_month
+    FROM cohorts
+    GROUP BY cohort_month
+),
+activity AS (
+    SELECT DISTINCT
         user_id,
         DATE_TRUNC('month', event_date) AS activity_month
     FROM user_events
     WHERE event_type = 'active_session'
 )
 SELECT
-    c.cohort_month,
-    EXTRACT(MONTH FROM age(a.activity_month, c.cohort_month)) AS months_since_signup,
-    COUNT(DISTINCT a.user_id) AS active_users,
-    COUNT(DISTINCT a.user_id)::FLOAT / COUNT(DISTINCT c.user_id) * 100 AS retention_rate
-FROM cohorts c
-LEFT JOIN activity a ON c.user_id = a.user_id
-    AND a.activity_month >= c.cohort_month
-GROUP BY c.cohort_month, EXTRACT(MONTH FROM age(a.activity_month, c.cohort_month))
-ORDER BY c.cohort_month, months_since_signup;
+    cm.cohort_month,
+    -- EXTRACT(MONTH FROM age(...)) alone restarts at 0 after a year
+    (EXTRACT(YEAR FROM cm.activity_month) - EXTRACT(YEAR FROM cm.cohort_month)) * 12
+        + EXTRACT(MONTH FROM cm.activity_month) - EXTRACT(MONTH FROM cm.cohort_month)
+        AS months_since_signup,
+    cm.cohort_size,
+    COUNT(a.user_id) AS active_users,
+    100.0 * COUNT(a.user_id) / cm.cohort_size AS retention_rate
+FROM cohort_months cm
+JOIN cohorts c ON c.cohort_month = cm.cohort_month
+LEFT JOIN activity a
+    ON a.user_id = c.user_id
+    AND a.activity_month = cm.activity_month
+GROUP BY cm.cohort_month, cm.activity_month, cm.cohort_size
+ORDER BY cm.cohort_month, cm.activity_month;
 
--- Customer Acquisition Cost (CAC)
+-- Customer Acquisition Cost (CAC), marketing only. Add sales cost for fully loaded CAC.
+-- Total each side per month before joining. Joining spend to individual users
+-- repeats the month's spend for every customer, so CAC comes out as the whole budget.
+WITH spend AS (
+    SELECT month, SUM(spend) AS total_spend
+    FROM marketing_spend
+    GROUP BY month
+),
+new_customers AS (
+    SELECT DATE_TRUNC('month', created_at) AS month, COUNT(*) AS customers_acquired
+    FROM users
+    WHERE source = 'marketing'
+    GROUP BY DATE_TRUNC('month', created_at)
+)
 SELECT
-    DATE_TRUNC('month', acquired_date) AS month,
-    SUM(marketing_spend) / NULLIF(COUNT(new_customers), 0) AS cac,
-    SUM(marketing_spend) AS total_spend,
-    COUNT(new_customers) AS customers_acquired
-FROM (
-    SELECT
-        DATE_TRUNC('month', u.created_at) AS acquired_date,
-        u.id AS new_customers,
-        m.spend AS marketing_spend
-    FROM users u
-    JOIN marketing_spend m ON DATE_TRUNC('month', u.created_at) = m.month
-    WHERE u.source = 'marketing'
-) acquisition
-GROUP BY DATE_TRUNC('month', acquired_date);
+    s.month,
+    s.total_spend * 1.0 / n.customers_acquired AS cac,  -- NULL when nobody was acquired
+    s.total_spend,
+    COALESCE(n.customers_acquired, 0) AS customers_acquired
+FROM spend s
+LEFT JOIN new_customers n ON n.month = s.month
+ORDER BY s.month;
 ```
 
 ### Python Dashboard Code (Streamlit)
@@ -270,13 +312,14 @@ with col2:
     )
 
 # KPI Cards
-def metric_card(label, value, delta, prefix="", suffix=""):
-    delta_color = "green" if delta >= 0 else "red"
-    delta_arrow = "▲" if delta >= 0 else "▼"
+def metric_card(label, value, delta, prefix="", suffix="", decimals=0,
+                delta_suffix="%", lower_is_better=False):
+    # st.metric reads the direction from a leading "-" and draws its own arrow
     st.metric(
         label=label,
-        value=f"{prefix}{value:,.0f}{suffix}",
-        delta=f"{delta_arrow} {abs(delta):.1f}%"
+        value=f"{prefix}{value:,.{decimals}f}{suffix}",
+        delta=f"{delta:+.1f}{delta_suffix}",
+        delta_color="inverse" if lower_is_better else "normal"
     )
 
 col1, col2, col3, col4 = st.columns(4)
@@ -285,9 +328,10 @@ with col1:
 with col2:
     metric_card("Customers", 12450, 15.2)
 with col3:
-    metric_card("NPS Score", 72, 5.0)
+    metric_card("NPS Score", 72, 5.0, delta_suffix=" pts")
 with col4:
-    metric_card("Churn Rate", 4.2, -0.8, suffix="%")
+    metric_card("Churn Rate", 4.2, -0.8, suffix="%", decimals=1,
+                delta_suffix=" pts", lower_is_better=True)
 
 # Charts
 col1, col2 = st.columns(2)
@@ -295,7 +339,7 @@ col1, col2 = st.columns(2)
 with col1:
     st.subheader("Revenue Trend")
     revenue_data = pd.DataFrame({
-        'Month': pd.date_range('2024-01-01', periods=12, freq='M'),
+        'Month': pd.date_range('2024-01-01', periods=12, freq='MS'),
         'Revenue': [180000, 195000, 210000, 225000, 240000, 255000,
                     270000, 285000, 300000, 315000, 330000, 345000]
     })
