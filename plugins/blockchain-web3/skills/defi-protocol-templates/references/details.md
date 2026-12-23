@@ -195,6 +195,11 @@ contract FlashLoanReceiver is IFlashLoanReceiver {
         provider.flashLoan(address(this), amount, params);
     }
 
+    function withdraw(IERC20 asset, uint256 amount) external {
+        require(msg.sender == owner, "Not the owner");
+        require(asset.transfer(owner, amount), "Withdrawal failed");
+    }
+
     function executeOperation(
         address asset,
         uint256 amount,

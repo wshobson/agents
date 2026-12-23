@@ -215,6 +215,7 @@ RUN apt-get update && apt-get install -y \
 
 # Inside the container, the inspector has to listen on 0.0.0.0. Publish the port
 # on 127.0.0.1 only: docker run -p 127.0.0.1:9229:9229 my-app-debug
+# Use Docker 28.3.3 or newer. Older versions can expose it to the local network.
 EXPOSE 9229
 CMD ["node", "--inspect-brk=0.0.0.0:9229", "index.js"]
 ```
@@ -965,6 +966,19 @@ Enable safe production debugging:
 ```javascript
 // production-debug.js
 const crypto = require("crypto");
+const { AsyncLocalStorage } = require("async_hooks");
+
+const debugRequests = new AsyncLocalStorage();
+
+// Copy each log line to the debug context of the request that wrote it
+["log", "debug", "info", "warn", "error"].forEach((method) => {
+  const original = console[method];
+  console[method] = (...args) => {
+    const req = debugRequests.getStore();
+    if (req) req.debugContext.log(req.id, method, args[0], args.slice(1));
+    original.apply(console, args);
+  };
+});
 
 class ProductionDebugger {
   constructor(options = {}) {
@@ -1002,19 +1016,7 @@ class ProductionDebugger {
       req.debugContext = new DebugContext();
       req.debugContext.create(req.id);
 
-      // Override console for this request
-      const originalConsole = { ...console };
-      ["log", "debug", "info", "warn", "error"].forEach((method) => {
-        console[method] = (...args) => {
-          req.debugContext.log(req.id, method, args[0], args.slice(1));
-          originalConsole[method](...args);
-        };
-      });
-
-      // Restore console on response
       res.on("finish", () => {
-        Object.assign(console, originalConsole);
-
         // The response is already sent, so write the debug info to the log
         if (req.headers["x-debug-response"] === "true") {
           const debugInfo = req.debugContext.export(req.id);
@@ -1022,7 +1024,7 @@ class ProductionDebugger {
         }
       });
 
-      next();
+      debugRequests.run(req, next);
     };
   }
 }

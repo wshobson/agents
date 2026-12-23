@@ -79,13 +79,17 @@ Create and capture the order on your server. The buyer can change anything that 
       const order = await response.json();
       return order.id;
     },
-    onApprove: async function(data) {
+    onApprove: async function(data, actions) {
       const response = await fetch('/api/paypal/capture', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({orderID: data.orderID})
       });
       const result = await response.json();
+      // The payment method was declined, so let the buyer pick another one
+      if (result.error?.details?.[0]?.issue === 'INSTRUMENT_DECLINED') {
+        return actions.restart();
+      }
       console.log('Payment ' + result.status);
     }
   }).render('#paypal-button-container');
@@ -103,13 +107,13 @@ def create_paypal_order(product_id):
     """Create a PayPal order with the price from your database."""
     price = get_product_price(product_id)  # Decimal, e.g., Decimal("25.00")
     order = client.create_order(price, currency="USD")
-    save_pending_order(order["id"], price)
+    save_pending_order(order["id"], product_id, price)
     return {"id": order["id"]}
 
 def capture_paypal_order(order_id):
     """Capture a PayPal order and check what was paid."""
-    price = get_pending_order_price(order_id)
-    if price is None:
+    pending = get_pending_order(order_id)
+    if pending is None:
         return {"status": "failed", "error": "Unknown order"}
 
     order = client.capture_order(order_id)
@@ -121,11 +125,17 @@ def capture_paypal_order(order_id):
     if (
         capture["status"] != "COMPLETED"
         or paid["currency_code"] != "USD"
-        or Decimal(paid["value"]) != price
+        or Decimal(paid["value"]) != pending.price
     ):
         return {"status": "failed", "error": "Payment is incomplete or doesn't match the order"}
 
-    return {"status": "success", "transaction_id": capture["id"], "amount": paid["value"]}
+    # Deliver the product you saved, not one that the browser names
+    return {
+        "status": "success",
+        "transaction_id": capture["id"],
+        "product_id": pending.product_id,
+        "amount": paid["value"],
+    }
 ```
 
 ## Detailed patterns and worked examples

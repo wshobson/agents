@@ -12,7 +12,8 @@ metadata:
 rules:
   # List each resource. A wildcard would also give access to Secrets.
   - apiGroups: [""]
-    resources: ["pods", "pods/log", "services", "configmaps", "events"]
+    resources:
+      ["pods", "pods/log", "services", "endpoints", "configmaps", "events", "nodes"]
     verbs: ["get", "list", "watch"]
   - apiGroups: ["apps"]
     resources: ["deployments", "replicasets", "statefulsets", "daemonsets"]

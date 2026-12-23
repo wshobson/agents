@@ -55,7 +55,8 @@ class PayPalClient:
         url = f"{self.base_url}/v2/checkout/orders/{order_id}/capture"
         headers = {
             "Content-Type": "application/json",
-            "Authorization": f"Bearer {self.access_token}"
+            "Authorization": f"Bearer {self.access_token}",
+            "Prefer": "return=representation"  # Include the captured amount
         }
 
         response = requests.post(url, headers=headers)
