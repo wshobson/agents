@@ -114,12 +114,3 @@ User has a queue of incoming task suggestions, wants to rank by "what should thi
 ### Notification triage (offline-batch job)
 
 User wants a daily digest that picks the top 10 from the last 24h queue. Offline-batch pipeline. Source = queue, filters = age/dedup/eligibility, scorer = urgency × user-affinity, selector = top 10, side effect = email send (still async).
-
-## Upstream
-
-This skill is a single-file adapter for the upstream repository, which ships 5 load-on-demand reference docs and 3 runnable example scaffolds (Strapi v5 / Go / Python — every one green on its test suite, 9/9 tests total).
-
-- **Upstream:** https://github.com/mturac/recsys-pipeline-architect
-- **Release:** v0.1.0 (MIT)
-- **References:** interfaces in 4 languages (TS/Go/Python/Rust), multi-action scoring, candidate isolation, filter cookbook (12 patterns), scorer cookbook
-- **Cross-platform install:** `npx skills add mturac/recsys-pipeline-architect`

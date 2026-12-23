@@ -4,7 +4,7 @@ description: >
   Schedule and publish social media posts across 13 platforms (X, LinkedIn, Instagram,
   Facebook Pages, TikTok, Discord, Telegram, YouTube, Reddit, WordPress, Pinterest) via
   the SocialClaw API. Use when the user wants to publish, schedule, or manage social
-  media content programmatically. Requires SOCIALCLAW_API_KEY.
+  media content programmatically. Requires SC_API_KEY.
 license: MIT
 metadata:
   version: "1.0.0"
@@ -51,7 +51,11 @@ npx skills@1.11.0 add ndesv21/socialclaw@2071b1046251633205e894e974202ca54a79278
 npm install socialclaw@0.1.12
 
 # Set your workspace API key
-export SOCIALCLAW_API_KEY=your_key_here
+export SC_API_KEY=your_key_here
+
+# Only for the command line tool, which doesn't read the variable. Skip this on a shared
+# machine: other users can see the key while it runs, and may be able to read the saved copy.
+npx socialclaw@0.1.12 login --api-key "$SC_API_KEY"
 ```
 
 Get a workspace API key at [getsocialclaw.com](https://getsocialclaw.com).
@@ -101,7 +105,7 @@ I'll provide copy for each day.
 
 ## Guidelines
 
-1. **One key, all platforms** — SOCIALCLAW_API_KEY authenticates across all connected accounts
+1. **One key, all platforms** — SC_API_KEY authenticates across all connected accounts
 2. **Platform-native copy** — Adapt tone and format for each platform rather than copy-pasting
 3. **Validate timing** — Always confirm schedule before submission to avoid rate limit errors
 4. **Media reuse** — Upload assets once and reference by ID across multiple posts
