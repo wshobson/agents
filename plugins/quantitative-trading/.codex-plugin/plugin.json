@@ -1,6 +1,6 @@
 {
   "name": "quantitative-trading",
-  "version": "1.2.3",
+  "version": "1.2.4",
   "description": "Quantitative analysis, algorithmic trading strategies, financial modeling, portfolio risk management, and backtesting",
   "skills": "./skills/",
   "author": {
@@ -12,6 +12,7 @@
   "license": "MIT",
   "keywords": [
     "backtesting-frameworks",
+    "forecast-audit",
     "risk-metrics-calculation"
   ],
   "interface": {
