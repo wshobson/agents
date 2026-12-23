@@ -6,6 +6,7 @@ nothing calls a model. Expected numbers are worked out by hand in the comments.
 """
 
 import json
+import os
 import shutil
 from pathlib import Path
 
@@ -221,6 +222,24 @@ class TestStatus:
         assert check([(0.3, 0.56)])[0].too_high == 1
         assert check([(0.56, 0.3)])[0].too_low == 1
 
+    def test_fixed_score_gets_the_same_rounding_allowance_as_the_judge(self):
+        # The labels are 0.5000000015 apart, so 0.25000000075 is within 0.25 + 1e-9 of
+        # both and agrees with all 16. Exactly 0.25 or 0.75 agrees with only eight.
+        humans = [0.0] * 8 + [0.5000000015] * 8
+        agreement, status, _ = check([(h, 0.25000000075) for h in humans])
+        assert agreement.agreed == 16
+        assert agreement.fixed_score_agreed == 16
+        assert agreement.fixed_score == pytest.approx(0.25, abs=2e-9)
+        assert status == "unknown"
+        # 0.45 agrees with both of these, but 0.199999999 + 0.250000001 rounds to just
+        # above what agrees with the lower one.
+        assert check([(0.199999999, 0.45), (0.7, 0.45)])[0].fixed_score_agreed == 2
+        # 0.500000003 apart is too far for any single score.
+        assert check([(0.0, 0.0), (0.500000003, 0.5)])[0].fixed_score_agreed == 1
+
+    def test_fixed_score_stays_an_exact_step_when_the_allowance_gains_nothing(self):
+        assert check([(s, s) for s in SPREAD])[0].fixed_score == 0.75
+
     def test_no_labels_is_unknown(self):
         assert judge_status(None, 0.0) == ("unknown", "no counted human labels")
 
@@ -361,6 +380,31 @@ class TestCalibrate:
         ws.report_path = ws.root / "missing" / "report.json"
         assert ws.calibrate([label]).exit_code == 2
 
+    @pytest.mark.parametrize("alias", ["hard link", "symlink", "other case"])
+    def test_report_that_is_the_label_file_is_refused(self, ws, canned, alias):
+        judge = canned([0.5])
+        label = ws.label(0, 0.5)
+        ws.labels_path.touch()
+        if alias == "hard link":
+            os.link(ws.labels_path, ws.report_path)
+        elif alias == "symlink":
+            ws.report_path.symlink_to(ws.labels_path)
+        else:
+            ws.report_path = ws.root / "LABELS.json"
+            if not ws.report_path.exists():
+                pytest.skip("this file system tells upper and lower case apart")
+        result = ws.calibrate([label])
+        assert json.loads(ws.labels_path.read_text()) == {"labels": [label]}
+        assert result.exit_code == 2
+        assert "would overwrite the label file" in result.stderr
+        assert judge.calls == 0
+
+    def test_existing_report_is_replaced(self, ws, canned):
+        canned([0.5])
+        ws.report_path.write_text("old")
+        assert ws.calibrate([ws.label(0, 0.5)]).exit_code == 0
+        assert ws.report()["dimensions"][ORCHESTRATION]["agreed"] == 1
+
 
 class TestGate:
     def test_calibrated_score_counts_and_the_rest_is_left_out(self, ws, canned):
@@ -372,7 +416,8 @@ class TestGate:
 
         static, judge = result.layers
         assert judge.sub_scores == {ORCHESTRATION: 0.25}
-        assert judge.score == 0.25
+        # The layer keeps the judge's own mean: (0.9 + 0.25 + 0.75 + 0.75) / 4.
+        assert judge.score == pytest.approx(0.6625)
         dimensions = judge.metadata["calibration"]["dimensions"]
         assert dimensions[ORCHESTRATION]["status"] == "calibrated"
         assert dimensions[SCOPE] == {
@@ -437,6 +482,76 @@ class TestGate:
             "| agreed with 16 of 16 labels, lower bound 0.806 |" in lines
         )
         assert "| Scope Calibration | 0.750 | unknown | no counted human labels |" in lines
+
+    @pytest.mark.parametrize(
+        ("judged", "reply", "score", "withheld"),
+        [
+            # Calibrated on orchestration only: (0.9 + 0.2 + 0.75 + 0.75) / 4 = 0.65.
+            (SPREAD, 0.2, 0.65, ["triggering_accuracy", "output_quality", SCOPE]),
+            # Calibrated on nothing: (0.9 + 0.6 + 0.75 + 0.75) / 4 = 0.75.
+            (
+                [0.75] * 16,
+                0.6,
+                0.75,
+                ["triggering_accuracy", ORCHESTRATION, "output_quality", SCOPE],
+            ),
+        ],
+    )
+    def test_withheld_scores_are_not_shown_as_a_low_layer_score(
+        self, ws, canned, judged, reply, score, withheld
+    ):
+        canned(judged)
+        ws.spread_report()
+        canned([reply, reply])
+        layer = json.loads(ws.score("--output", "json").stdout)["layers"][1]
+        assert layer["score"] == pytest.approx(score)
+        assert layer["metadata"]["calibration"]["withheld"] == withheld
+        assert set(layer["sub_scores"]).isdisjoint(withheld)
+        canned([reply])
+        row = f"| judge | {score:.3f} ({len(withheld)} of 4 dimensions withheld) | 0 |"
+        assert row in ws.score().stdout.splitlines()
+
+    @pytest.mark.parametrize(("reply", "raw"), [(True, 1.0), (1.2, 1.2), (-0.1, -0.1)])
+    def test_reply_that_calibrate_would_not_count_is_left_out(self, ws, canned, reply, raw):
+        canned(SPREAD)
+        ws.spread_report()
+        canned([reply])
+        result = ws.score("--output", "json")
+        assert result.exit_code == 0, result.output
+        layer = json.loads(result.stdout)["layers"][1]
+        assert layer["sub_scores"] == {}
+        assert layer["metadata"]["calibration"]["dimensions"][ORCHESTRATION] == {
+            "judge_score": raw,
+            "status": "no answer",
+            "reason": "the judge's reply isn't a score from 0 to 1",
+        }
+        assert "orchestration_fitness (no answer)" in " ".join(result.stderr.split())
+
+    def test_failed_call_is_unmeasured_rather_than_withheld(self, ws, canned):
+        canned(SPREAD)
+        ws.spread_report()
+        canned([FAILED])
+        layer = json.loads(ws.score("--output", "json").stdout)["layers"][1]
+        calibration = layer["metadata"]["calibration"]
+        assert calibration["dimensions"][ORCHESTRATION]["judge_score"] is None
+        assert calibration["dimensions"][ORCHESTRATION]["status"] == "calibrated"
+        assert calibration["withheld"] == ["triggering_accuracy", "output_quality", SCOPE]
+        assert layer["metadata"]["unmeasured"] == [ORCHESTRATION]
+
+    def test_without_the_option_a_single_reply_is_read_as_before(self, ws, canned):
+        canned([True])
+        result = CliRunner().invoke(app, ["score", str(ws.skill(0)), "--output", "json"])
+        layer = json.loads(result.stdout)["layers"][1]
+        assert layer["sub_scores"][ORCHESTRATION] == 1.0
+        assert layer["score"] == pytest.approx(0.85)  # (0.9 + 1 + 0.75 + 0.75) / 4
+
+    def test_panel_keeps_the_mean_of_its_usable_replies(self, ws, canned):
+        canned([[s, s] for s in SPREAD])
+        ws.spread_report("--judges", "2")
+        canned([[0.2, True]])
+        result = ws.score("--judges", "2", "--output", "json")
+        assert result.exit_code == 0, result.output
+        assert json.loads(result.stdout)["layers"][1]["sub_scores"] == {ORCHESTRATION: 0.2}
 
     def test_floor_is_configurable(self, ws, canned):
         canned(SPREAD)

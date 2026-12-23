@@ -106,7 +106,12 @@ class Reporter:
         lines.append("|-------|-------|---------------|")
         for layer in result.layers:
             ap_count = len(layer.anti_patterns)
-            lines.append(f"| {layer.layer} | {layer.score:.3f} | {ap_count} |")
+            score = f"{layer.score:.3f}"
+            withheld = (layer.metadata.get("calibration") or {}).get("withheld")
+            if withheld:
+                measured = len(withheld) + len(layer.sub_scores)
+                score += f" ({len(withheld)} of {measured} dimensions withheld)"
+            lines.append(f"| {layer.layer} | {score} | {ap_count} |")
         lines.append("")
 
         # Judge Agreement (only when more than one judge ran)

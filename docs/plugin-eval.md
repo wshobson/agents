@@ -167,7 +167,7 @@ At the default floor of 0.8, a dimension needs at least 16 labels, and with 16 t
 
 #### Using the report in `score`
 
-With `--calibration`, only `calibrated` judge scores count toward the composite. The report shows the status of each dimension and keeps the judge's raw score. The other layers then decide a dimension that is left out. If no other layer measures it, as with `output_quality` and `scope_calibration` at `standard` depth, it's unmeasured, and the composite can go up or down.
+With `--calibration`, only `calibrated` judge scores count toward the composite. The report shows the status of each dimension and keeps the judge's raw score. The judge's row in the layer breakdown still shows the judge's own mean, with the number of dimensions withheld. A reply that `calibrate` would count as No Answer, such as `true` or 1.2, is left out too, with the status `no answer`. The other layers then decide a dimension that is left out. If no other layer measures it, as with `output_quality` and `scope_calibration` at `standard` depth, it's unmeasured, and the composite can go up or down.
 
 `score` stops with exit code 2, before any model call, if the report was made with a different `--judges` number, or if the judge's models, prompts, or tolerance have changed since. It compares the models that the judge asks for, not the ones that a proxy or fallback may have used.
 

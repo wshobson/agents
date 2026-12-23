@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import math
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -17,10 +18,12 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from plugin_eval.layers.judge import (
+    _DIMENSION_SOURCES,
     JUDGE_DIMENSIONS,
     RUBRIC_STEP,
     JudgeAnalyzer,
     JudgeConfig,
+    _panel_score,
     judge_fingerprint,
 )
 from plugin_eval.models import MAX_JUDGES, LayerResult
@@ -182,6 +185,29 @@ def _agrees(judge: float, human: float) -> bool:
     return abs(judge - human) <= RUBRIC_STEP + 1e-9
 
 
+def _highest_agreeing(human: float) -> float:
+    """Return the highest score up to 1 that still agrees with a label."""
+    # Adding the gap can round to just above or below the limit, so step down to it.
+    score = math.nextafter(human + RUBRIC_STEP + 1e-9, 2.0)
+    while not _agrees(score, human):
+        score = math.nextafter(score, 0.0)
+    return min(score, 1.0)
+
+
+def _best_fixed_score(humans: list[float]) -> tuple[float, int]:
+    """Return the score that agrees with the most labels if always given, and how many.
+
+    The best one sits as far above some label as agreement allows, so trying those is
+    enough. Exact steps come first, so the allowance is used only when it gains a label.
+    """
+    labels = sorted(set(humans), reverse=True)
+    candidates = [min(human + RUBRIC_STEP, 1.0) for human in labels]
+    candidates += [_highest_agreeing(human) for human in labels]
+    counts = {fixed: sum(_agrees(fixed, human) for human in humans) for fixed in candidates}
+    best = max(counts, key=lambda fixed: counts[fixed])  # the first of equals
+    return best, counts[best]
+
+
 def summarize(results: list[LabelResult]) -> dict[str, Agreement]:
     """Count agreement per dimension. Dimensions without labels are left out."""
     summary: dict[str, Agreement] = {}
@@ -194,12 +220,7 @@ def summarize(results: list[LabelResult]) -> dict[str, Agreement]:
         too_high = sum(judge > human and not _agrees(judge, human) for judge, human in answered)
         # A missing answer stays in the total, so a judge can't pass by failing.
         lower, upper = wilson_score_ci(agreed, len(rows))
-        # The best fixed score sits one step above some label, so trying those is enough.
-        humans = [r.human for r in rows]
-        fixed_agreed, fixed_score = max(
-            (sum(_agrees(fixed, human) for human in humans), fixed)
-            for fixed in {min(human + RUBRIC_STEP, 1.0) for human in humans}
-        )
+        fixed_score, fixed_agreed = _best_fixed_score([r.human for r in rows])
         summary[dim] = Agreement(
             labels=len(rows),
             agreed=agreed,
@@ -390,11 +411,25 @@ class CalibrationGate:
             )
 
     def apply(self, judge_result: LayerResult) -> LayerResult:
-        """Drop unsupported sub-scores. Every raw score stays in the metadata."""
+        """Drop unsupported sub-scores and list them as withheld.
+
+        The layer score stays the judge's own mean, and every raw score stays in the
+        metadata. Neither affects the composite, which reads only the sub-scores.
+        """
+        metadata = judge_result.metadata
         dimensions = {}
-        for dim in JUDGE_DIMENSIONS:
+        for dim, (source, key) in _DIMENSION_SOURCES.items():
             status, reason = judge_status(self.report.dimensions.get(dim), self.floor)
             raw = judge_result.sub_scores.get(dim)
+            # A single judge's reply is read leniently, but `calibrate` counts one like
+            # `true` or 1.2 as No Answer. Several judges' replies are already checked.
+            if (
+                status == "calibrated"
+                and raw is not None
+                and "judges" not in metadata
+                and _panel_score(metadata[source], key) is None
+            ):
+                status, reason = "no answer", "the judge's reply isn't a score from 0 to 1"
             dimensions[dim] = {"judge_score": raw, "status": status, "reason": reason}
         kept = {
             dim: score
@@ -403,14 +438,14 @@ class CalibrationGate:
         }
         return judge_result.model_copy(
             update={
-                "score": sum(kept.values()) / len(kept) if kept else 0.0,
                 "sub_scores": kept,
                 "metadata": {
-                    **judge_result.metadata,
+                    **metadata,
                     "calibration": {
                         "floor": self.floor,
                         "report_created": self.report.created,
                         "labels_sha256": self.report.labels_sha256,
+                        "withheld": [d for d in judge_result.sub_scores if d not in kept],
                         "dimensions": dimensions,
                     },
                 },

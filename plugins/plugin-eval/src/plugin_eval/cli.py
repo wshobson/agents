@@ -142,16 +142,14 @@ def _run_score(
                 f"[yellow]warning:[/yellow] some judges gave no usable score for "
                 f"{', '.join(partial)}; those means cover only the judges that answered."
             )
-        checks = (judge_layer.metadata.get("calibration") or {}).get("dimensions", {})
+        gate = judge_layer.metadata.get("calibration") or {}
         withheld = [
-            f"{dim} ({check['status']})"
-            for dim, check in checks.items()
-            if check["status"] != "calibrated" and check["judge_score"] is not None
+            f"{dim} ({gate['dimensions'][dim]['status']})" for dim in gate.get("withheld", [])
         ]
         if withheld:
             stderr_console.print(
                 f"[yellow]warning:[/yellow] judge scores left out of the composite for "
-                f"{', '.join(withheld)}; the calibration report doesn't support them."
+                f"{', '.join(withheld)}; only calibrated scores count."
             )
 
     if (
@@ -226,7 +224,8 @@ def calibrate(
     writable = os.access(report if report.exists() else report.parent, os.W_OK)
     if report.is_dir() or not report.parent.is_dir() or not writable:
         raise _refuse(f"can't write a report to {report}")
-    if report.resolve() == labels.resolve():
+    # samefile also catches hard links and, where case doesn't matter, LABELS.json.
+    if report.exists() and labels.exists() and report.samefile(labels):
         raise _refuse("--report would overwrite the label file")
     try:
         run = CalibrationRun.prepare(labels)
