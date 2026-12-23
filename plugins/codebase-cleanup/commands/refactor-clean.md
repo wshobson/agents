@@ -389,6 +389,7 @@ class MySQLOrderRepository(OrderRepository):
                 "INSERT INTO orders (customer_id, total) VALUES (%s, %s)",
                 (order.customer_id, order.total)
             )
+            conn.commit()
             return cursor.lastrowid
 
 # application/validators.py
@@ -585,10 +586,12 @@ Only PR-Agent runs as a GitHub Action. Check the tool's current setup page befor
 
 **Static Analysis Toolchain**
 
-```python
+```toml
 # pyproject.toml
 [tool.ruff]
 line-length = 100
+
+[tool.ruff.lint]
 select = [
     "E",   # pycodestyle errors
     "W",   # pycodestyle warnings
@@ -609,42 +612,43 @@ strict = true
 warn_unreachable = true
 warn_unused_ignores = true
 
-[tool.coverage]
+[tool.coverage.report]
 fail_under = 80
 ```
 
 ```javascript
-// .eslintrc.json
-{
-  "extends": [
-    "eslint:recommended",
-    "plugin:@typescript-eslint/recommended-type-checked",
-    "plugin:sonarjs/recommended",
-    "plugin:security/recommended"
+// eslint.config.mjs
+import eslint from "@eslint/js";
+import { defineConfig } from "eslint/config";
+import noLoops from "eslint-plugin-no-loops";
+import security from "eslint-plugin-security";
+import sonarjs from "eslint-plugin-sonarjs";
+import tseslint from "typescript-eslint";
+
+export default defineConfig({
+  files: ["**/*.ts", "**/*.tsx"],
+  extends: [
+    eslint.configs.recommended,
+    tseslint.configs.recommendedTypeChecked,
+    sonarjs.configs.recommended,
+    security.configs.recommended,
   ],
-  "plugins": ["sonarjs", "security", "no-loops"],
-  "rules": {
-    "complexity": ["error", 10],
+  plugins: { "no-loops": noLoops },
+  languageOptions: { parserOptions: { projectService: true } },
+  rules: {
+    complexity: ["error", 10],
     "max-lines-per-function": ["error", 20],
     "max-params": ["error", 3],
     "no-loops/no-loops": "warn",
-    "sonarjs/cognitive-complexity": ["error", 15]
-  }
-}
+    "sonarjs/cognitive-complexity": ["error", 15],
+  },
+});
 ```
 
 **Automated Refactoring Suggestions**
 
 ```python
-# Use Sourcery for automatic refactoring suggestions
-# sourcery.yaml
-rules:
-  - id: convert-to-list-comprehension
-  - id: merge-duplicate-blocks
-  - id: use-named-expression
-  - id: inline-immediately-returned-variable
-
-# Example: Sourcery will suggest
+# Sourcery suggests rewrites like this one
 # BEFORE
 result = []
 for item in items:
@@ -657,7 +661,7 @@ result = [item.name for item in items if item.is_active]
 
 **Code Quality Dashboard Configuration**
 
-```yaml
+```properties
 # sonar-project.properties
 sonar.projectKey=my-project
 sonar.sources=src
@@ -669,12 +673,8 @@ sonar.python.coverage.reportPaths=coverage.xml
 sonar.qualitygate.wait=true
 sonar.qualitygate.timeout=300
 
-# Thresholds
-sonar.coverage.threshold=80
-sonar.duplications.threshold=3
-sonar.maintainability.rating=A
-sonar.reliability.rating=A
-sonar.security.rating=A
+# Set the thresholds in the project's quality gate on the server, not in this file.
+# The default gate asks for 80% coverage and at most 3% duplication on new code.
 ```
 
 **Security-Focused Refactoring**
@@ -865,16 +865,18 @@ Include specific optimizations:
 **Algorithm Improvements**
 
 ```python
-# Before: O(n²)
-for item in items:
-    for other in items:
-        if item.id == other.id:
-            # process
+# Before: O(n * m), checks every customer for each order
+for order in orders:
+    for customer in customers:
+        if customer.id == order.customer_id:
+            process(order, customer)
 
-# After: O(n)
-item_map = {item.id: item for item in items}
-for item_id, item in item_map.items():
-    # process
+# After: O(n + m), looks up each customer by ID
+customers_by_id = {customer.id: customer for customer in customers}
+for order in orders:
+    customer = customers_by_id.get(order.customer_id)
+    if customer is not None:
+        process(order, customer)
 ```
 
 **Caching Strategy**
