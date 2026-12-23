@@ -64,8 +64,8 @@ Expected output:
 
 ```json
 {
-  "ok": true,
-  "issues": [],
+  "ok": false,
+  "issues": ["left: missing error for series B, variable y, origin 2025-01-01T00:00:00Z, horizon 7"],
   "runs": [
     {"id":"left","eligible":3,"valid":2,"missing":1,"nonfinite":0,"offSchedule":0,"ownMae":3},
     {"id":"right","eligible":3,"valid":3,"missing":0,"nonfinite":0,"offSchedule":0,"ownMae":2}
