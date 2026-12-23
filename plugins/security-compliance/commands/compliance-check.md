@@ -338,6 +338,8 @@ class MFAEnforcement:
             factors.append(self.verify_totp(user))
         elif user.mfa_method == 'sms':
             factors.append(self.verify_sms_code(user))
+        else:
+            return False  # No second factor is set up, so a password isn't enough
 
         # Factor 3: Biometric (something you are) - optional
         if user.biometric_enabled:

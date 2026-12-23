@@ -10,8 +10,15 @@ kind: ClusterRole
 metadata:
   name: read-only
 rules:
-  - apiGroups: ["", "apps", "batch"]
-    resources: ["*"]
+  # List each resource. A wildcard would also give access to Secrets.
+  - apiGroups: [""]
+    resources: ["pods", "pods/log", "services", "configmaps", "events"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments", "replicasets", "statefulsets", "daemonsets"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["batch"]
+    resources: ["jobs", "cronjobs"]
     verbs: ["get", "list", "watch"]
 ```
 
