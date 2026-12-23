@@ -1,8 +1,12 @@
-"""Check the regression gate shipped in the llm-evaluation reference."""
+"""Check the pairwise judge and regression gate shipped in the llm-evaluation reference."""
 
+import asyncio
+import json
 import math
 import re
+from collections.abc import Callable
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -13,14 +17,80 @@ _REFERENCE = (
 )
 
 
-def _detector() -> Any:
+def _example(heading: str, **names: Any) -> dict[str, Any]:
     match = re.search(
-        r"^### Regression Detection\n\n```python\n(.*?)\n```", _REFERENCE.read_text(), re.M | re.S
+        rf"^### {heading}\n(?:(?!^#).)*?^```python\n(.*?)\n```",
+        _REFERENCE.read_text(),
+        re.M | re.S,
     )
     assert match is not None
-    namespace: dict[str, Any] = {}
+    namespace: dict[str, Any] = dict(names)
     exec(match[1], namespace)
-    return namespace["RegressionDetector"]
+    return namespace
+
+
+def _compare(judge: Callable[[str, str], str], response_a: str, response_b: str) -> Any:
+    """Run the documented comparison. The judge sees only what the prompt lists as A and B."""
+
+    def create(**request: Any) -> SimpleNamespace:
+        prompt = request["messages"][0]["content"]
+        shown = re.search(r"^Response A: (.*?)\n\nResponse B: (.*?)\n\n", prompt, re.M | re.S)
+        assert shown is not None
+        return SimpleNamespace(content=[SimpleNamespace(text=judge(shown[1], shown[2]))])
+
+    client = SimpleNamespace(messages=SimpleNamespace(create=create))
+    example = _example("Pairwise Comparison", Anthropic=lambda: client, json=json)
+    return asyncio.run(example["compare_responses"]("Capital of France?", response_a, response_b))
+
+
+def _verdict(winner: str, confidence: int = 9) -> str:
+    return json.dumps({"winner": winner, "reasoning": "stub", "confidence": confidence})
+
+
+def _fair(a: str, b: str) -> str:
+    if ("Paris" in a) == ("Paris" in b):
+        return _verdict("tie")
+    return _verdict("A", 9) if "Paris" in a else _verdict("B", 6)
+
+
+def _tie_unless_right_is_first(a: str, b: str) -> str:
+    return _verdict("A" if "Paris" in a else "tie")
+
+
+@pytest.mark.parametrize(
+    ("judge", "response_a", "response_b", "winner", "confidence"),
+    [
+        pytest.param(lambda a, b: _verdict("A"), "Lyon", "Paris", "tie", 1, id="always-first"),
+        pytest.param(lambda a, b: _verdict("B"), "Paris", "Lyon", "tie", 1, id="always-second"),
+        pytest.param(_tie_unless_right_is_first, "Paris", "Lyon", "tie", 1, id="win-then-tie"),
+        pytest.param(_tie_unless_right_is_first, "Lyon", "Paris", "tie", 1, id="tie-then-win"),
+        pytest.param(_fair, "Paris", "Lyon", "A", 6, id="fair-right-first"),
+        pytest.param(_fair, "Lyon", "Paris", "B", 6, id="fair-right-second"),
+        pytest.param(_fair, "Paris", "It is Paris", "tie", 9, id="fair-both-right"),
+    ],
+)
+def test_pairwise_win_needs_both_orders(
+    judge: Callable[[str, str], str],
+    response_a: str,
+    response_b: str,
+    winner: str,
+    confidence: int,
+) -> None:
+    result = _compare(judge, response_a, response_b)
+
+    assert (result.winner, result.confidence) == (winner, confidence)
+
+
+@pytest.mark.parametrize("unreadable_when_first", ["Paris", "Lyon"])
+@pytest.mark.parametrize(
+    "reply", ["Both are fine.", _verdict("C")], ids=["not-json", "unknown-winner"]
+)
+def test_unreadable_judge_reply_is_an_error(unreadable_when_first: str, reply: str) -> None:
+    def judge(a: str, b: str) -> str:
+        return reply if a == unreadable_when_first else _verdict("tie")
+
+    with pytest.raises(ValueError):  # JSONDecodeError and ValidationError are both ValueErrors
+        _compare(judge, "Paris", "Lyon")
 
 
 @pytest.mark.parametrize(
@@ -43,7 +113,9 @@ def _detector() -> Any:
 def test_regression_gate(
     baseline: dict[str, float], current: dict[str, float], failed: list[str]
 ) -> None:
-    detector = _detector()(baseline, threshold=0.05, lower_is_better={"toxicity"})
+    detector = _example("Regression Detection")["RegressionDetector"](
+        baseline, threshold=0.05, lower_is_better={"toxicity"}
+    )
 
     result = detector.check_for_regression(current)
 
