@@ -53,7 +53,8 @@ npm install socialclaw@0.1.12
 # Set your workspace API key
 export SC_API_KEY=your_key_here
 
-# The command line tool doesn't read the variable, so log in once
+# Only for the command line tool, which doesn't read the variable. Skip this on a shared
+# machine: other users can see the key while it runs, and may be able to read the saved copy.
 npx socialclaw@0.1.12 login --api-key "$SC_API_KEY"
 ```
 
