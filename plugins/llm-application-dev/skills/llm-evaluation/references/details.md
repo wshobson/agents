@@ -385,7 +385,9 @@ class ABTest:
     def _interpret_cohens_d(d: float) -> str:
         """Interpret Cohen's d effect size."""
         abs_d = abs(d)
-        if abs_d < 0.2:
+        if not np.isfinite(d):  # no spread in the scores
+            return "undefined"
+        elif abs_d < 0.2:
             return "negligible"
         elif abs_d < 0.5:
             return "small"
@@ -401,6 +403,7 @@ class ABTest:
 
 ```python
 import math
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Optional
 
@@ -416,11 +419,11 @@ class RegressionDetector:
         self,
         baseline_results: dict,
         threshold: float = 0.05,
-        lower_is_better: frozenset = frozenset()
+        lower_is_better: Iterable[str] = ()
     ):
         self.baseline = baseline_results
         self.threshold = threshold
-        self.lower_is_better = lower_is_better
+        self.lower_is_better = set(lower_is_better)
 
     def check_for_regression(self, new_results: dict) -> dict:
         """Detect if new results show regression. A metric with no score fails too."""
