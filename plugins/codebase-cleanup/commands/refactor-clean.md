@@ -577,33 +577,11 @@ Is it causing production bugs?
 
 **AI-Assisted Code Review Integration**
 
-```yaml
-# .github/workflows/ai-review.yml
-name: AI Code Review
-on: [pull_request]
+Only PR-Agent runs as a GitHub Action. Check the tool's current setup page before you add it.
 
-jobs:
-  ai-review:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      # GitHub Copilot Autofix
-      - uses: github/copilot-autofix@v1
-        with:
-          languages: "python,typescript,go"
-
-      # CodeRabbit AI Review
-      - uses: coderabbitai/action@v1
-        with:
-          review_type: "comprehensive"
-          focus: "security,performance,maintainability"
-
-      # Codium AI PR-Agent
-      - uses: codiumai/pr-agent@v1
-        with:
-          commands: "/review --pr_reviewer.num_code_suggestions=5"
-```
+- **GitHub Copilot Autofix** suggests fixes for CodeQL alerts. It needs CodeQL code scanning, and a repository admin turns it on or off under Settings > Advanced Security.
+- **CodeRabbit** is a GitHub App. Install it for the repository, and put its options in a `.coderabbit.yaml` file in the root.
+- **PR-Agent** runs as a GitHub Action. Follow its [GitHub setup guide](https://docs.pr-agent.ai/installation/github/), and pin the image to a digest with `uses: docker://pragent/pr-agent@sha256:<digest>`.
 
 **Static Analysis Toolchain**
 
