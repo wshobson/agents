@@ -77,13 +77,20 @@ def _run(
     )
 
 
-def _run_stdout_to_file(args: list[str], cwd: Path, sink_dir: Path) -> subprocess.CompletedProcess:
+def _run_stdout_to_file(
+    args: list[str],
+    cwd: Path,
+    sink_dir: Path,
+    env: dict[str, str] | None = None,
+    timeout: int = _TIMEOUT,
+) -> subprocess.CompletedProcess:
     """Like `_run`, but stdout is written to a file instead of a pipe.
 
     `opencode agent list` prints every agent's expanded permission array (about
     330k lines for this catalog) and exits before a pipe is drained, so pipe
     capture intermittently drops the tail and the alphabetically last agents go
-    missing. A file sink is written synchronously, so the output is complete.
+    missing. `npx skills add --list` does the same once its list is longer than the
+    64 KB a pipe holds. A file sink is written synchronously, so the output is complete.
     """
     sink = sink_dir / "stdout.txt"
     with sink.open("w") as fh:
@@ -92,8 +99,9 @@ def _run_stdout_to_file(args: list[str], cwd: Path, sink_dir: Path) -> subproces
             stdout=fh,
             stderr=subprocess.PIPE,
             text=True,
-            timeout=_TIMEOUT,
+            timeout=timeout,
             cwd=str(cwd),
+            env=env,
         )
     return subprocess.CompletedProcess(args, proc.returncode, sink.read_text(), proc.stderr)
 
@@ -531,9 +539,10 @@ class TestVercelSkillsSmoke:
         appear. On a generated checkout the listing is a superset: the gitignored
         `.codex/`, `.opencode/` and `.copilot/` trees are walked too, so only
         containment is asserted."""
-        proc = _run(
+        proc = _run_stdout_to_file(
             ["npx", "--yes", _SKILLS_CLI, "add", ".", "--list", "-y"],
             cwd=WORKTREE,
+            sink_dir=tmp_path,
             env=_npx_env(tmp_path),
             timeout=180,  # first run downloads the package
         )
