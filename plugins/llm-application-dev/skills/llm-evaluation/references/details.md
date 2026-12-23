@@ -373,7 +373,7 @@ class ABTest:
             "variant_a_mean": np.mean(a_scores),
             "variant_b_mean": np.mean(b_scores),
             "difference": np.mean(b_scores) - np.mean(a_scores),
-            "relative_improvement": gain / abs(np.mean(a_scores)),
+            "relative_improvement": gain / abs(np.mean(a_scores)) if np.mean(a_scores) else None,
             "p_value": p_value,
             "statistically_significant": significant,
             "cohens_d": cohens_d,
