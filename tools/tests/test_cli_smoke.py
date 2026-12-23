@@ -484,7 +484,10 @@ _SKILLS_CLI_BEFORE = "2026-12-15"
 
 
 def _npx_env(home: Path) -> dict[str, str]:
-    """Runtime variables only, with an empty home so no saved login or npm config is used."""
+    """Runtime variables only, with an empty home so no saved login or npm config is used.
+
+    A version manager that finds Node through the home folder, such as Volta, can't start
+    `npx` this way. Put a regular Node install first on PATH to run the test."""
     env = {key: os.environ[key] for key in _RUNTIME_KEYS if key in os.environ}
     env.update(
         {

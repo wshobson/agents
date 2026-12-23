@@ -45,7 +45,7 @@ Use this skill when the user wants to:
 
 ```bash
 # Install via npx, pinned to the commit we reviewed
-npx skills add ndesv21/socialclaw@2071b1046251633205e894e974202ca54a79278a --skill socialclaw
+npx skills@1.11.0 add ndesv21/socialclaw@2071b1046251633205e894e974202ca54a79278a --skill socialclaw
 
 # Or install as package
 npm install socialclaw@0.1.12

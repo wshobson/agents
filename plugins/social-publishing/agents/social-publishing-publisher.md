@@ -52,7 +52,7 @@ When invoked:
 
 ```bash
 # Install SocialClaw skill, pinned to the commit we reviewed
-npx skills add ndesv21/socialclaw@2071b1046251633205e894e974202ca54a79278a --skill socialclaw
+npx skills@1.11.0 add ndesv21/socialclaw@2071b1046251633205e894e974202ca54a79278a --skill socialclaw
 
 # Set workspace API key
 export SOCIALCLAW_API_KEY=your_key_here
