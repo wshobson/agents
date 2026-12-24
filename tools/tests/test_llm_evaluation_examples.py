@@ -36,7 +36,10 @@ def _compare(judge: Callable[[str, str], str], response_a: str, response_b: str)
         prompt = request["messages"][0]["content"]
         shown = re.search(r"^Response A: (.*?)\n\nResponse B: (.*?)\n\n", prompt, re.M | re.S)
         assert shown is not None
-        return SimpleNamespace(content=[SimpleNamespace(text=judge(shown[1], shown[2]))])
+        # Current models can put a thinking block, which has no text, before the answer
+        thinking = SimpleNamespace(type="thinking", thinking="")
+        answer = SimpleNamespace(type="text", text=judge(shown[1], shown[2]))
+        return SimpleNamespace(content=[thinking, answer])
 
     client = SimpleNamespace(messages=SimpleNamespace(create=create))
     example = _example("Pairwise Comparison", Anthropic=lambda: client, json=json)

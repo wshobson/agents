@@ -645,7 +645,7 @@
     {
       "name": "llm-application-dev",
       "source": "./plugins/llm-application-dev",
-      "version": "2.0.14",
+      "version": "2.0.15",
       "description": "LLM application development with LangGraph, RAG systems, vector search, and AI agent architectures for Claude 4.6 and GPT-5.4",
       "author": {
         "name": "Seth Hobson",
@@ -736,7 +736,7 @@
     {
       "name": "performance-testing-review",
       "source": "./plugins/performance-testing-review",
-      "version": "1.2.3",
+      "version": "1.2.4",
       "description": "Performance analysis, test coverage review, and AI-powered code quality assessment",
       "author": {
         "name": "Seth Hobson",

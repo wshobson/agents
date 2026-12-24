@@ -85,8 +85,7 @@ interface ReviewRoutingStrategy {
     }
 
     if (metrics.securitySensitive || metrics.affectsAuth) {
-      return new AIEngine("claude-3.7-sonnet", {
-        temperature: 0.1,
+      return new AIEngine("claude-sonnet-5-6", {
         maxTokens: 4000,
         systemPrompt: SECURITY_FOCUSED_PROMPT
       });
@@ -173,7 +172,7 @@ Check for:
 Provide: CWE identifier, CVSS score, exploit scenario, remediation code
 """
 
-findings = claude.analyze(security_analysis_prompt, temperature=0.1)
+findings = claude.analyze(security_analysis_prompt)
 ```
 
 **Secret Scanning**:
@@ -399,12 +398,12 @@ Return JSON array:
 """
 
         response = self.anthropic_client.messages.create(
-            model="claude-sonnet-5",
+            model="claude-sonnet-5-6",
             max_tokens=8000,
             messages=[{"role": "user", "content": prompt}]
         )
 
-        content = response.content[0].text
+        content = next(b.text for b in response.content if b.type == "text")
         if '```json' in content:
             content = content.split('```json')[1].split('```')[0]
 
