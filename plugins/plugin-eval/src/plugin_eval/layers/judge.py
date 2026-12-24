@@ -41,9 +41,9 @@ Score 1.0 — Perfectly calibrated: Minimal surface area, maximum cohesion, idea
 # ---------------------------------------------------------------------------
 
 _MODEL_MAP: dict[str, str] = {
-    "haiku": "claude-haiku-4-5-20251001",
-    "sonnet": "claude-sonnet-5",
-    "opus": "claude-opus-4-8",
+    "haiku": "claude-haiku-5-5",
+    "sonnet": "claude-sonnet-5-6",
+    "opus": "claude-opus-5-6",
 }
 
 
@@ -88,7 +88,7 @@ def _extract_and_parse(messages: list) -> dict:
 async def query_llm(
     prompt: str,
     system: str = "",
-    model: str = "claude-sonnet-5",
+    model: str = "claude-sonnet-5-6",
     usage_sink: dict[str, int] | None = None,
 ) -> dict:
     """Call Claude via the Agent SDK and return a parsed JSON dict.

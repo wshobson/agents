@@ -262,8 +262,8 @@ class TestJudgeAnalyzerModelUsage:
 
         # triggering runs on haiku; orchestration/output_quality/scope on sonnet.
         assert result.metadata["model_usage"] == {
-            "claude-haiku-4-5-20251001": 10,
-            "claude-sonnet-5": 30,
+            "claude-haiku-5-5": 10,
+            "claude-sonnet-5-6": 30,
         }
 
     @pytest.mark.asyncio
@@ -294,7 +294,7 @@ class TestJudgeAnalyzerModelUsage:
             first.metadata["model_usage"]
             == second.metadata["model_usage"]
             == {
-                "claude-haiku-4-5-20251001": 10,
-                "claude-sonnet-5": 30,
+                "claude-haiku-5-5": 10,
+                "claude-sonnet-5-6": 30,
             }
         )
