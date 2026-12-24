@@ -204,7 +204,7 @@ CAPABILITIES: dict[str, Capability] = {
             "names), prompts/<plugin>__<cmd>.md (prompt templates, flat so command stems are "
             "namespaced), agents/<plugin>__<agent>.md (reference subagent-extension format: "
             "name, description, tools, model; body is the system prompt). Verified against "
-            "pi 0.85.1: symlinked skills and prompts are discovered, `/name args` and "
+            "pi 1.11.0: symlinked skills and prompts are discovered, `/name args` and "
             "`/skill:name` expand in --mode json before any model call."
         ),
     ),
@@ -281,7 +281,7 @@ TOOL_NAME_MAPS: dict[str, dict[str, str]] = {
         "Agent": "invoke_subagent",
         "Task": "invoke_subagent",
     },
-    # pi 0.85.1 built-in tools: read, write, edit, bash, plus grep, find, ls, ask_question.
+    # pi 1.11.0 built-in tools: read, write, edit, bash, plus grep, find, ls, ask_question.
     # WebFetch/WebSearch/TodoWrite have no built-in equivalent and pass through unchanged.
     # `subagent` is the tool the reference subagent extension registers.
     "pi": {
@@ -298,11 +298,10 @@ TOOL_NAME_MAPS: dict[str, dict[str, str]] = {
 
 
 # Model alias map: bare Claude alias -> full provider-prefixed ID per harness.
-# Targets verified against each harness's published model catalog 2026-07:
-# Codex recommends gpt-5.5 (top) / gpt-5.4-mini (light tasks, subagents);
-# Copilot CLI serves Claude models natively, so aliases map Claude -> Claude
-# (Fable 5 and Sonnet 5 GA in Copilot since 2026-06-30; dotted-ID format for
-# minor-versioned models).
+# Codex targets verified against its published model catalog 2026-07: it recommends
+# gpt-5.5 (top) / gpt-5.4-mini (light tasks, subagents). Copilot and OpenCode targets
+# verified 2026-12. Copilot CLI serves Claude models natively, so aliases map
+# Claude -> Claude (dotted-ID format for minor-versioned models).
 MODEL_ALIASES: dict[str, dict[str, str]] = {
     "claude-code": {
         "fable": "fable",
@@ -319,11 +318,11 @@ MODEL_ALIASES: dict[str, dict[str, str]] = {
         "inherit": "gpt-5.5",
     },
     "copilot": {
-        "fable": "claude-fable-5",
-        "opus": "claude-opus-4.8",
-        "sonnet": "claude-sonnet-5",
-        "haiku": "claude-haiku-4.5",
-        "inherit": "claude-sonnet-5",
+        "fable": "claude-fable-5.2",
+        "opus": "claude-opus-5.6",
+        "sonnet": "claude-sonnet-5.6",
+        "haiku": "claude-haiku-5.5",
+        "inherit": "claude-sonnet-5.6",
     },
     "cursor": {
         "fable": "inherit",
@@ -333,11 +332,11 @@ MODEL_ALIASES: dict[str, dict[str, str]] = {
         "inherit": "inherit",
     },
     "opencode": {
-        "fable": "anthropic/claude-fable-5",
-        "opus": "anthropic/claude-opus-4-8",
-        "sonnet": "anthropic/claude-sonnet-5",
-        "haiku": "anthropic/claude-haiku-4-5",
-        "inherit": "anthropic/claude-sonnet-5",
+        "fable": "anthropic/claude-fable-5-2",
+        "opus": "anthropic/claude-opus-5-6",
+        "sonnet": "anthropic/claude-sonnet-5-6",
+        "haiku": "anthropic/claude-haiku-5-5",
+        "inherit": "anthropic/claude-sonnet-5-6",
     },
     # agy subagent frontmatter takes a tier alias, not a concrete model id (confirmed via
     # `agy models` — concrete ids are things like "gemini-3.1-pro-high", never bare tiers).
@@ -351,13 +350,14 @@ MODEL_ALIASES: dict[str, dict[str, str]] = {
         "inherit": "inherit",
     },
     # Pi models are `provider/id`. The direct anthropic provider resolves these ids in
-    # pi 0.85.1 (no "Model not found" warning). Same targets as OpenCode. `inherit` is
+    # pi 1.11.0, the first release with the Claude 5.6 models (older ones print a "Model not
+    # found" warning and still send the id). Same targets as OpenCode. `inherit` is
     # kept literal: the adapter omits the `model:` field so the parent's model applies.
     "pi": {
-        "fable": "anthropic/claude-fable-5",
-        "opus": "anthropic/claude-opus-4-8",
-        "sonnet": "anthropic/claude-sonnet-5",
-        "haiku": "anthropic/claude-haiku-4-5",
+        "fable": "anthropic/claude-fable-5-2",
+        "opus": "anthropic/claude-opus-5-6",
+        "sonnet": "anthropic/claude-sonnet-5-6",
+        "haiku": "anthropic/claude-haiku-5-5",
         "inherit": "inherit",
     },
 }

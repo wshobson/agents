@@ -5,7 +5,7 @@ Build production-ready LLM applications, advanced RAG systems, and intelligent a
 ## Version 2.0.0 Highlights
 
 - **LangGraph Integration**: Updated from deprecated LangChain patterns to LangGraph StateGraph workflows
-- **Modern Model Support**: Claude Opus 4.8/Sonnet 5/Haiku 4.5 and GPT-5.4/GPT-5-mini
+- **Modern Model Support**: Claude Opus 5.6/Sonnet 5.6/Haiku 5.5 and GPT-5.4/GPT-5-mini
 - **Voyage AI Embeddings**: Recommended embedding models for Claude applications
 - **Structured Outputs**: Pydantic-based structured output patterns
 

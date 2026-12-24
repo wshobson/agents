@@ -14,7 +14,7 @@ load the generated artifacts and report what it found.
 | **Codex CLI** | 0.133.0 | ✅ pass (structural) | All 191 agent TOMLs parse via Python `tomllib`; AGENTS.md within budget (43 lines / 500 tokens) | Codex doctor surfaces no errors; deeper "did the model actually load the skill" requires interactive verification. |
 | **Cursor** | (editor-only) | n/a | n/a | No CLI; manual verification recipe below. |
 | **Copilot** | (structural) | ✅ pass | 191 agent profiles, 155 skills, 25 commands all validated | No CLI round-trip tool yet; structural validation via `make validate` passes. |
-| **Pi** | 0.85.1 | ✅ pass | 105 / 105 prompt templates and 183 / 183 skills expand | Expansion is checked in json mode with every Anthropic credential variable set to an invalid value and the base URL pointed at a closed port, so the model call fails before any request is completed and no tokens are billed. Runs in CI via `make smoke-test`. |
+| **Pi** | 1.11.0 | ✅ pass (2026-12-24) | 103 / 103 prompt templates and 186 / 186 skills expand | Expansion is checked in json mode with every Anthropic credential variable set to an invalid value and the base URL pointed at a closed port, so the model call fails before any request is completed and no tokens are billed. Runs in CI via `make smoke-test`. |
 | **gh skill** | gh 2.98.0 | ✅ pass (2026-09-01) | 183 / 183 source skills discovered; `gh skill publish --dry-run` passes | Discovery through the `plugins/{scope}/skills/*/SKILL.md` convention; installs by bare skill name. Runs in CI via `make smoke-test`. |
 | **npx skills** | skills 1.5.23 | ✅ pass (2026-09-01) | 183 / 183 source skills discovered | Flat skill names. From a generated checkout the listing also includes the gitignored harness trees. Runs in CI via `make smoke-test`. |
 
@@ -93,9 +93,9 @@ export ANTHROPIC_AUTH_TOKEN=sk-ant-invalid ANTHROPIC_OAUTH_TOKEN=sk-ant-invalid 
 # real tokens despite the invalid keys, so send the request to a closed port.
 export ANTHROPIC_BASE_URL=http://127.0.0.1:1
 
-pi --mode json --no-session --approve --model anthropic/claude-haiku-4-5 \
+pi --mode json --no-session --approve --model anthropic/claude-haiku-5-5 \
   -p '/python-development__python-scaffold smoke'
-pi --mode json --no-session --approve --model anthropic/claude-haiku-4-5 \
+pi --mode json --no-session --approve --model anthropic/claude-haiku-5-5 \
   -p '/skill:python-testing-patterns'
 
 # Global install into a throwaway config dir

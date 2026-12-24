@@ -18,7 +18,7 @@ project-local config dir (discovered after the project is trusted, or with
                                           subagents; the extension or a compatible
                                           package must be installed.
 
-Verified against pi 0.85.1: symlinked skill dirs and prompt files are discovered,
+Verified against pi 1.11.0: symlinked skill dirs and prompt files are discovered,
 `/name args` and `/skill:name` expand in `--mode json` before any model call, and
 the direct `anthropic` provider resolves the MODEL_ALIASES targets.
 """
