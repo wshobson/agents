@@ -59,7 +59,7 @@ Design effective Grafana dashboards for monitoring applications, infrastructure,
     "panels": [
       {
         "title": "Request Rate",
-        "type": "graph",
+        "type": "timeseries",
         "targets": [
           {
             "expr": "sum(rate(http_requests_total[5m])) by (service)",
@@ -70,28 +70,20 @@ Design effective Grafana dashboards for monitoring applications, infrastructure,
       },
       {
         "title": "Error Rate %",
-        "type": "graph",
+        "type": "timeseries",
         "targets": [
           {
             "expr": "(sum(rate(http_requests_total{status=~\"5..\"}[5m])) / sum(rate(http_requests_total[5m]))) * 100",
             "legendFormat": "Error Rate"
           }
         ],
-        "alert": {
-          "conditions": [
-            {
-              "evaluator": { "params": [5], "type": "gt" },
-              "operator": { "type": "and" },
-              "query": { "params": ["A", "5m", "now"] },
-              "type": "query"
-            }
-          ]
-        },
+        "fieldConfig": { "defaults": { "unit": "percent" } },
         "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 }
       },
       {
         "title": "P95 Latency",
-        "type": "graph",
+        "type": "timeseries",
+        "fieldConfig": { "defaults": { "unit": "s" } },
         "targets": [
           {
             "expr": "histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket[5m])) by (le, service))",
@@ -146,17 +138,16 @@ Design effective Grafana dashboards for monitoring applications, infrastructure,
 
 ```json
 {
-  "type": "graph",
+  "type": "timeseries",
   "title": "CPU Usage",
   "targets": [
     {
       "expr": "100 - (avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100)"
     }
   ],
-  "yaxes": [
-    { "format": "percent", "max": 100, "min": 0 },
-    { "format": "short" }
-  ]
+  "fieldConfig": {
+    "defaults": { "unit": "percent", "min": 0, "max": 100 }
+  }
 }
 ```
 
@@ -202,9 +193,9 @@ Design effective Grafana dashboards for monitoring applications, infrastructure,
       "format": "heatmap"
     }
   ],
-  "dataFormat": "tsbuckets",
-  "yAxis": {
-    "format": "s"
+  "options": {
+    "calculate": false,
+    "yAxis": { "unit": "s" }
   }
 }
 ```
@@ -246,32 +237,43 @@ sum(rate(http_requests_total{namespace="$namespace", service=~"$service"}[5m]))
 
 ## Alerts in Dashboards
 
-```json
-{
-  "alert": {
-    "name": "High Error Rate",
-    "conditions": [
-      {
-        "evaluator": {
-          "params": [5],
-          "type": "gt"
-        },
-        "operator": { "type": "and" },
-        "query": {
-          "params": ["A", "5m", "now"]
-        },
-        "reducer": { "type": "avg" },
-        "type": "query"
-      }
-    ],
-    "executionErrorState": "alerting",
-    "for": "5m",
-    "frequency": "1m",
-    "message": "Error rate is above 5%",
-    "noDataState": "no_data",
-    "notifications": [{ "uid": "slack-channel" }]
-  }
-}
+Grafana 11 removed the old `alert` block on panels. Define a Grafana-managed alert rule instead. This file goes in `provisioning/alerting/`, and `datasourceUid` is the UID of your Prometheus data source.
+
+**alerts.yml:**
+
+```yaml
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: api-alerts
+    folder: Production Monitoring
+    interval: 1m
+    rules:
+      - uid: high-error-rate
+        title: High Error Rate
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: ((sum(rate(http_requests_total{status=~"5.."}[5m])) or vector(0)) / sum(rate(http_requests_total[5m]))) * 100
+              instant: true
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [5] }
+        for: 5m
+        noDataState: NoData
+        execErrState: Alerting
+        annotations:
+          summary: Error rate is above 5%
 ```
 
 ## Dashboard Provisioning
