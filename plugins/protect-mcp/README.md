@@ -17,7 +17,7 @@ with the public key.
 - **Cedar policy enforcement** — Block tool calls that violate your rules before they execute. Cedar is AWS's open authorization engine, formally verified.
 - **Ed25519 signed receipts**: every tool call that runs produces a tamper-evident receipt, signed with RFC 8032 Ed25519 over RFC 8785 JCS canonical bytes.
 - **Receipts file**: receipts are appended to `./receipts/receipts.jsonl`. Modified receipts fail signature verification; linked receipts also expose interior deletion or reordering. A truncated tail and changes to the ordering or membership of an unlinked legacy prefix can go undetected.
-- **Offline verification**: `npx @veritasacta/verify@0.11.1 --replay-chain` with the public key needs no vendor lookup or account. `npx` downloads the verifier on first use, so run `npm install --no-save @veritasacta/verify@0.11.1` in the project before you go offline.
+- **Offline verification**: `npx @veritasacta/verify@0.11.1 --replay-chain` with the public key needs no vendor lookup or account. `npx` downloads the verifier on first use, and `npx --offline` then runs the copy in npm's cache.
 
 ## Quick Start
 
@@ -188,7 +188,9 @@ value from `./protect-mcp.key`:
 
 ```bash
 PUB=$(node -p 'JSON.parse(require("fs").readFileSync("./protect-mcp.key")).publicKey')
-npx @veritasacta/verify@0.11.1 --replay-chain ./receipts/receipts.jsonl --key "$PUB"
+# npx runs programs from node_modules in the current folder and its parents first.
+# Start it in /, because the agent can write in the project and in /tmp.
+(cd / && npx @veritasacta/verify@0.11.1 --replay-chain "$OLDPWD/receipts/receipts.jsonl" --key "$PUB")
 # Exit 0 = every receipt verified
 # Exit 1 = a receipt failed (tampered, wrong key, or malformed line)
 # Exit 2 = the file could not be read

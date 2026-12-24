@@ -316,6 +316,47 @@ echo "=== Test 15: sample policies in the docs ==="
 node "$SCRIPT_DIR/sample-policies.mjs"
 check_exit $? 0 "sample policies protect the policy, the key and .claude/"
 
+# --- Test 16: the receipt commands read the project's files from any folder ----
+# The folder `sub` holds a good log and a wrong key, as an agent could plant them.
+echo ""
+echo "=== Test 16: /audit-chain and /verify-receipt from a subdirectory ==="
+GOOD="$HOOK_RECEIPTS/receipts.jsonl"
+mkdir -p "$PROJ/receipts" "$PROJ/sub/receipts"; git init -q "$PROJ"
+cp "$KEY" "$PROJ/protect-mcp.key"; cp "$KEY" "$PROJ/sub/protect-mcp.key"
+cp "$GOOD" "$PROJ/sub/receipts/receipts.jsonl"
+# Run the command's shell block from sub: command_in_sub <command> <project dir> [args...]
+command_in_sub() {
+    local name="$1" dir="$2"; shift 2
+    local block; block="$(python3 -c 'import re,sys; print(re.search(r"## Implementation.*?```bash\n(.*?)```", open(sys.argv[1]).read(), re.S).group(1))' "$PLUGIN_ROOT/commands/$name.md")"
+    (cd "$PROJ/sub" && env -u PROTECT_MCP_KEY -u PROTECT_MCP_RECEIPTS CLAUDE_PROJECT_DIR="$dir" bash -c "$block" "$name" "$@" >/dev/null 2>&1)
+}
+sed 's/"Read"/"Edit"/' "$GOOD" > "$PROJ/receipts/receipts.jsonl"
+command_in_sub audit-chain "$PROJ"
+check_exit $? 1 "/audit-chain finds the project's changed receipt, not the good log in the subdirectory"
+command_in_sub audit-chain ""
+check_exit $? 1 "/audit-chain finds the project through git when the tool sets no project folder"
+cp "$GOOD" "$PROJ/receipts/receipts.jsonl"
+command_in_sub audit-chain "$PROJ"
+check_exit $? 0 "/audit-chain passes the project's unchanged log"
+command_in_sub audit-chain ..
+check_exit $? 0 "/audit-chain works with a relative project folder"
+command_in_sub audit-chain "$PROJ" --last 1
+check_exit $? 0 "/audit-chain --last works from a subdirectory"
+TMPDIR=reltmp command_in_sub audit-chain "$PROJ" --last 1
+check_exit $? 0 "/audit-chain --last works with a relative TMPDIR"
+echo '{"publicKey":"'"$(printf '0%.0s' $(seq 64))"'"}' > "$PROJ/sub/protect-mcp.key"
+tail -n 1 "$GOOD" > "$PROJ/sub/receipt.json"
+command_in_sub verify-receipt "$PROJ" receipt.json
+check_exit $? 0 "/verify-receipt uses the project's key, not the key in the subdirectory"
+# npx searches node_modules in its folder and every parent, so it must start in /.
+printf '#!/bin/sh\npwd -P > "%s"\n' "$WORKDIR/npx-cwd" > "$FAKE_BIN/npx"
+for name in audit-chain verify-receipt; do
+    rm -f "$WORKDIR/npx-cwd"
+    PATH="$FAKE_BIN:$PATH" command_in_sub "$name" "$PROJ" receipt.json
+    NPX_CWD="$(cat "$WORKDIR/npx-cwd" 2>/dev/null)"
+    if [ "$NPX_CWD" = / ]; then pass "/$name starts npx in /"; else fail "/$name started npx in '$NPX_CWD'"; fi
+done
+
 # --- Summary ----------------------------------------------------------------
 echo ""
 echo "─────────────────────────────────────────────"

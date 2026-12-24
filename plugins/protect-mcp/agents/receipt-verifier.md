@@ -67,7 +67,10 @@ User: Is this receipt valid?
 
 1. Check the structure — are all required fields present?
 2. Obtain the signer's public key independently; the embedded key is not a trust anchor
-3. Run `npx @veritasacta/verify@0.11.1 <path> --key <hex>` in a shell
+3. Run `npx @veritasacta/verify@0.11.1 <path> --key <hex>` in a shell, with an
+   absolute path and from `/`. `npx` runs programs from `node_modules` in the
+   current folder and its parents first, and the agent can write in the project
+   and in `/tmp`
 4. Interpret the result:
    - Exit 0: "Verified. Signed by key `{pub_key_short}`, no tampering detected."
    - Exit 1: "Tampered. The signature does not match the payload. Someone
@@ -83,7 +86,8 @@ User: Verify all of my receipts
 <path to receipts.jsonl>
 ```
 
-1. Run `npx @veritasacta/verify@0.11.1 --replay-chain <path> --key <hex>`
+1. Run `npx @veritasacta/verify@0.11.1 --replay-chain <path> --key <hex>`, also
+   with an absolute path and from `/`
 2. Report the line number of each receipt that failed
 3. Explain the coverage: The verifier detects broken links between surviving
    receipts, including interior deletion or reordering. A truncated tail and
