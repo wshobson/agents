@@ -351,7 +351,7 @@
     {
       "name": "kubernetes-operations",
       "description": "Kubernetes manifest generation, networking configuration, security policies, observability setup, GitOps workflows, and auto-scaling",
-      "version": "1.2.5",
+      "version": "1.2.6",
       "author": {
         "name": "Seth Hobson",
         "email": "seth@major7apps.com"
