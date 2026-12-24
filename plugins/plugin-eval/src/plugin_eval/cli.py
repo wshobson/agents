@@ -217,7 +217,9 @@ def _can_replace(path: Path) -> bool:
     """Whether _replace_text can write here. A symlink counts as the file it points to."""
     try:
         target = path.resolve()
-    except (OSError, RuntimeError):  # a symlink loop
+    except (OSError, RuntimeError):  # a symlink loop, before Python 3.13
+        return False
+    if target.is_symlink():  # a loop too: later versions return the path unresolved
         return False
     if target.exists() and not (target.is_file() and os.access(target, os.W_OK)):
         return False
