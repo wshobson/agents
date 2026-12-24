@@ -55,7 +55,7 @@ disable=SC2086
 # Default flags, added to every run
 export SHELLCHECK_OPTS="--shell=bash --exclude=SC1091"
 
-# There is no variable for the configuration file. Use the flag instead.
+# There is no variable for the configuration file. Use the flag instead (0.10.0 or later).
 shellcheck --rcfile="$HOME/.shellcheckrc" script.sh
 ```
 
@@ -247,6 +247,8 @@ shellcheck:
 # Disable for entire script (must come before the first command)
 # shellcheck disable=SC1091,SC2119
 
+set -euo pipefail
+
 # Disable warning for the next command (here, the whole loop)
 # shellcheck disable=SC2045
 for file in $(ls -la); do
@@ -403,7 +405,7 @@ shellcheck --format=gcc script.sh
 shellcheck --format=json script.sh
 
 # Output:
-# [{"file": "script.sh", "line": 1, "column": 3, "level": "warning", "code": 2154, "message": "..."}]
+# [{"file": "script.sh", "line": 2, "column": 7, "level": "warning", "code": 2154, "message": "..."}]
 ```
 
 ### Quiet Format
