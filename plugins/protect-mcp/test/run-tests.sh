@@ -338,6 +338,8 @@ check_exit $? 1 "/audit-chain finds the project through git when the tool sets n
 cp "$GOOD" "$PROJ/receipts/receipts.jsonl"
 command_in_sub audit-chain "$PROJ"
 check_exit $? 0 "/audit-chain passes the project's unchanged log"
+command_in_sub audit-chain ..
+check_exit $? 0 "/audit-chain works with a relative project folder"
 command_in_sub audit-chain "$PROJ" --last 1
 check_exit $? 0 "/audit-chain --last works from a subdirectory"
 TMPDIR=reltmp command_in_sub audit-chain "$PROJ" --last 1
@@ -346,18 +348,13 @@ echo '{"publicKey":"'"$(printf '0%.0s' $(seq 64))"'"}' > "$PROJ/sub/protect-mcp.
 tail -n 1 "$GOOD" > "$PROJ/sub/receipt.json"
 command_in_sub verify-receipt "$PROJ" receipt.json
 check_exit $? 0 "/verify-receipt uses the project's key, not the key in the subdirectory"
-# `npm prefix` prints the folder whose node_modules npx searches first.
-printf '#!/bin/sh\n{ pwd -P; npm prefix; } > "%s"\n' "$WORKDIR/npx-cwd" > "$FAKE_BIN/npx"
-SHARED_TMP="$(mkdir -p "$WORKDIR/shared/node_modules" && cd "$WORKDIR/shared" && pwd -P)"
+# npx searches node_modules in its folder and every parent, so it must start in /.
+printf '#!/bin/sh\npwd -P > "%s"\n' "$WORKDIR/npx-cwd" > "$FAKE_BIN/npx"
 for name in audit-chain verify-receipt; do
     rm -f "$WORKDIR/npx-cwd"
-    TMPDIR="$SHARED_TMP" PATH="$FAKE_BIN:$PATH" command_in_sub "$name" "$PROJ" receipt.json
-    NPX_CWD="$(sed -n 1p "$WORKDIR/npx-cwd" 2>/dev/null)"; NPM_PREFIX="$(sed -n 2p "$WORKDIR/npx-cwd" 2>/dev/null)"
-    case "$NPX_CWD" in
-        "$SHARED_TMP"/*) pass "/$name starts npx in a new folder outside the project" ;;
-        *) fail "/$name started npx in '$NPX_CWD'" ;;
-    esac
-    if [ -n "$NPX_CWD" ] && [ "$NPM_PREFIX" = "$NPX_CWD" ]; then pass "/$name keeps npx from searching the parent folder"; else fail "/$name lets npx search $NPM_PREFIX"; fi
+    PATH="$FAKE_BIN:$PATH" command_in_sub "$name" "$PROJ" receipt.json
+    NPX_CWD="$(cat "$WORKDIR/npx-cwd" 2>/dev/null)"
+    if [ "$NPX_CWD" = / ]; then pass "/$name starts npx in /"; else fail "/$name started npx in '$NPX_CWD'"; fi
 done
 
 # --- Summary ----------------------------------------------------------------

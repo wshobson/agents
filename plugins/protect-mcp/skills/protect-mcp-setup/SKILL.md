@@ -196,9 +196,9 @@ Verify every receipt against the public key in `./protect-mcp.key`:
 
 ```bash
 PUB=$(node -p 'JSON.parse(require("fs").readFileSync("./protect-mcp.key")).publicKey')
-# npx uses a copy in the current folder or a parent folder first, and the agent
-# can write there. An empty node_modules stops that search in the new folder.
-(D="$(mktemp -d)" && mkdir "$D/node_modules" && cd "$D" && npx @veritasacta/verify@0.11.1 --replay-chain "$OLDPWD/receipts/receipts.jsonl" --key "$PUB")
+# npx runs programs from node_modules in the current folder and its parents first.
+# Start it in /, because the agent can write in the project and in /tmp.
+(cd / && npx @veritasacta/verify@0.11.1 --replay-chain "$OLDPWD/receipts/receipts.jsonl" --key "$PUB")
 # Exit 0 = every receipt verified
 # Exit 1 = a receipt failed (tampered, wrong key, or malformed line)
 # Exit 2 = the file could not be read

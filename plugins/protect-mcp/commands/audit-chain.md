@@ -47,6 +47,7 @@ so its incoming link cannot be checked. Replay the complete file for that check.
 # directory can hold other receipts and another key.
 ROOT="${CLAUDE_PROJECT_DIR}"
 [ -n "$ROOT" ] || ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+ROOT="$(cd "$ROOT" && pwd)" || exit 2
 KEY="${PROTECT_MCP_KEY:-protect-mcp.key}"
 RECEIPT_DIR="${PROTECT_MCP_RECEIPTS:-receipts}"; N=""
 while [ $# -gt 0 ]; do
@@ -80,9 +81,9 @@ if [ -n "$N" ]; then
     tail -n "$N" "$FILE" > "$TMP"; FILE="$TMP"
 fi
 PUB=$(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1])).publicKey' "$KEY") || exit 2
-# npx uses a copy in the current folder or a parent folder first, and the agent
-# can write there. An empty node_modules stops that search in the new folder.
-(D="$(mktemp -d)" && mkdir "$D/node_modules" && cd "$D" && npx @veritasacta/verify@0.11.1 --replay-chain "$FILE" --key "$PUB")
+# npx runs programs from node_modules in the current folder and its parents first.
+# Start it in /, because the agent can write in the project and in /tmp.
+(cd / && npx @veritasacta/verify@0.11.1 --replay-chain "$FILE" --key "$PUB")
 ```
 
 Exit 0 means every receipt verified. Exit 1 means at least one receipt
