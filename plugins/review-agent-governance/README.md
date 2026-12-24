@@ -124,6 +124,9 @@ approval window for those. Other limits:
   `delete_repository`. So do tools of other services, such as GitLab or Slack,
   unless the name matches: `update_issue` in an issue tracker is gated too.
   See [Writing a rule for an MCP tool](#writing-a-rule-for-an-mcp-tool).
+- The path rules for MCP tools see all the files of a call as one text. A
+  pattern can match across two paths, such as `.github/dependabot.yml` and
+  `docs/workflows/a.md`, so a harmless `push_files` call can need approval.
 - `WebFetch` is not gated. Claude Code's WebFetch tool only issues GET
   requests, so it cannot post a review, comment, or webhook message.
 - Path patterns are case-sensitive, so on a case-insensitive file system a

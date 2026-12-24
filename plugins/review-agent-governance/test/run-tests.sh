@@ -157,6 +157,8 @@ if command -v node >/dev/null 2>&1 && command -v npx >/dev/null 2>&1 && command 
   check_deny "an MCP merge from a server with any name" <<<"$(mcp mcp__work__merge_pull_request '{"pullNumber": 42}')"
   check_deny "an MCP merge with no arguments" <<<"$(mcp mcp__github__merge_pull_request '{}')"
   check_deny "an MCP merge whose arguments claim another tool" <<<"$(mcp mcp__github__merge_pull_request '{"mcp_tool": "get_me", "mcp_paths": ""}')"
+  check_deny "an MCP commit to main with an argument named input" <<<"$(mcp mcp__github__create_or_update_file '{"branch": "main", "path": "a.txt", "input": {"branch": "feature"}}')"
+  check_deny "an MCP issue update with an argument named input" <<<"$(mcp mcp__github__issue_write '{"method": "update", "input": {"method": "create"}}')"
   check_deny "an MCP review" <<<"$(mcp mcp__github__pull_request_review_write '{"method": "create", "event": "APPROVE"}')"
   check_deny "an MCP comment" <<<"$(mcp mcp__github__add_issue_comment '{"issue_number": 1, "body": "x"}')"
   check_deny "an MCP issue update" <<<"$(mcp mcp__github__issue_write '{"method": "update", "issue_number": 1, "state": "closed"}')"
