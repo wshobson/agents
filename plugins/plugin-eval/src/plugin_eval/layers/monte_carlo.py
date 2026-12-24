@@ -197,7 +197,7 @@ class MonteCarloAnalyzer:
         try:
             from plugin_eval.layers.judge import query_llm
 
-            model = "claude-haiku-4-5-20251001"
+            model = "claude-haiku-5-5"
             system = (
                 "You are generating test prompts for a Claude Code skill. "
                 "Respond ONLY with a JSON array of strings — no explanation, no markdown fences."

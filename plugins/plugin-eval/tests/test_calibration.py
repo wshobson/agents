@@ -265,7 +265,7 @@ class TestCalibrate:
         report = ws.report()
         assert list(report["dimensions"]) == [ORCHESTRATION]
         assert report["judge_fingerprint"] == judge_fingerprint()
-        assert report["model_usage"] == {"claude-haiku-4-5-20251001": 160, "claude-sonnet-5": 480}
+        assert report["model_usage"] == {"claude-haiku-5-5": 160, "claude-sonnet-5-6": 480}
         assert report["results"][15]["human"] == 1.0
         assert report["results"][15]["judge"] == 0.0
 

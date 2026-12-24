@@ -28,9 +28,9 @@ precision and recall across a representative prompt distribution.
 ### How the judge scores it
 
 The CLI judge sends only the description to Haiku. Haiku writes 10 test prompts, 5 that should
-trigger the skill and 5 that should not, and it predicts whether each one would trigger. It also
-reports its own precision, recall, and F1, and that F1 becomes the dimension score. Nothing checks
-the predictions against how Claude Code actually routes prompts.
+trigger the skill and 5 that should not, and it predicts whether each one would trigger. The CLI
+calculates F1 from those predictions, and that F1 becomes the dimension score. Nothing checks the
+predictions against how Claude Code actually routes prompts.
 
 ### Anchored Rubric
 

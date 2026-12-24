@@ -339,10 +339,9 @@ Source agents specify Claude Code model aliases. Other tools use the [adapter mo
 
 #### Fable - Longest-Horizon Autonomous Work
 
-Claude Fable 5 (`model: fable`) is the tier above Opus. It is opt-in in Claude Code
-(v2.1.170+, never the default) and carries roughly 2.6× the effective cost of Opus
-($10/$50 per MTok plus a ~30% heavier tokenizer), so reserve it for agents where Opus
-demonstrably needs multiple attempts.
+Claude Fable 5.2 (`model: fable`) is the tier above Opus. It is opt-in in Claude Code
+(v2.1.170+, never the default) and costs twice as much as Opus 5.6 ($8/$40 compared with
+$4/$20 per MTok), so reserve it for agents where Opus demonstrably needs multiple attempts.
 
 **Use when:**
 
@@ -352,8 +351,7 @@ demonstrably needs multiple attempts.
 
 **Avoid for:**
 
-- Security-analysis agents — Fable 5's cyber/bio safety classifiers fall back to
-  Opus 4.8 on that content anyway
+- Security-analysis agents, because Fable's cyber/bio safety classifiers can decline that content
 - Anything Sonnet or Opus already completes in one pass
 
 Other harnesses map `fable` to their top available model (see
