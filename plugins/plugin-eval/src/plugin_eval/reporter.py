@@ -106,7 +106,12 @@ class Reporter:
         lines.append("|-------|-------|---------------|")
         for layer in result.layers:
             ap_count = len(layer.anti_patterns)
-            lines.append(f"| {layer.layer} | {layer.score:.3f} | {ap_count} |")
+            score = f"{layer.score:.3f}"
+            withheld = (layer.metadata.get("calibration") or {}).get("withheld")
+            if withheld:
+                measured = len(withheld) + len(layer.sub_scores)
+                score += f" ({len(withheld)} of {measured} dimensions withheld)"
+            lines.append(f"| {layer.layer} | {score} | {ap_count} |")
         lines.append("")
 
         # Judge Agreement (only when more than one judge ran)
@@ -131,6 +136,27 @@ class Reporter:
                     f"| {'—' if mean is None else f'{mean:.3f}'} "
                     f"| {'—' if spread is None else f'{spread:.2f}'} "
                     f"| {'—' if pairs is None else f'{pairs:.0%}'} |"
+                )
+            lines.append("")
+
+        # Judge Calibration (only with a calibration report)
+        calibration = judge_layer.metadata.get("calibration") if judge_layer else None
+        if calibration:
+            lines.append("## Judge Calibration")
+            lines.append("")
+            lines.append(
+                "Only calibrated judge scores count toward the overall score "
+                f"(floor {calibration['floor']:g})."
+            )
+            lines.append("")
+            lines.append("| Dimension | Judge Score | Status | Why |")
+            lines.append("|-----------|-------------|--------|-----|")
+            for dim, check in calibration["dimensions"].items():
+                name = dim.replace("_", " ").title()
+                raw = check["judge_score"]
+                lines.append(
+                    f"| {name} | {'—' if raw is None else f'{raw:.3f}'} "
+                    f"| {check['status']} | {check['reason']} |"
                 )
             lines.append("")
 

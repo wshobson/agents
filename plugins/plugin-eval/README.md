@@ -36,12 +36,13 @@ uv run plugin-eval certify path/to/skill
 
 ## Commands
 
-| CLI                   | Claude Code | Description                                        |
-| --------------------- | ----------- | -------------------------------------------------- |
-| `plugin-eval score`   | `/eval`     | Score a plugin or skill                            |
-| `plugin-eval certify` | `/certify`  | Score at deep depth and assign a badge             |
-| `plugin-eval compare` | `/compare`  | Compare two skills                                 |
-| `plugin-eval init`    | none        | Write a corpus index, which no other command reads |
+| CLI                     | Claude Code | Description                                        |
+| ----------------------- | ----------- | -------------------------------------------------- |
+| `plugin-eval score`     | `/eval`     | Score a plugin or skill                            |
+| `plugin-eval certify`   | `/certify`  | Score at deep depth and assign a badge             |
+| `plugin-eval compare`   | `/compare`  | Compare two skills                                 |
+| `plugin-eval calibrate` | none        | Check the LLM judge against human-reviewed labels  |
+| `plugin-eval init`      | none        | Write a corpus index, which no other command reads |
 
 ## Documentation
 
