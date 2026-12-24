@@ -15,16 +15,18 @@ class SubscriptionStatus(Enum):
     PAUSED = "paused"
 
 class Subscription:
-    def __init__(self, customer_id, plan, billing_cycle_day=None):
+    def __init__(self, customer_id, plan):
         self.id = generate_id()
         self.customer_id = customer_id
         self.plan = plan
         self.status = SubscriptionStatus.TRIAL
         self.current_period_start = datetime.now()
         self.current_period_end = self.current_period_start + timedelta(days=plan.trial_days or 30)
-        self.billing_cycle_day = billing_cycle_day  # None: set from the start date in activate()
+        self.billing_cycle_day = None  # Set from the start date in activate()
         self.cancel_at_period_end = False
         self.trial_end = datetime.now() + timedelta(days=plan.trial_days) if plan.trial_days else None
+        if not plan.trial_days:
+            self.activate()  # No trial: the first paid period starts now
 
     def start_trial(self, trial_days):
         """Start trial period."""
@@ -36,8 +38,8 @@ class Subscription:
         """Activate subscription immediately, or from a given start such as the trial's end."""
         self.status = SubscriptionStatus.ACTIVE
         self.current_period_start = start or datetime.now()
-        if self.billing_cycle_day is None:
-            self.billing_cycle_day = self.current_period_start.day
+        # Always the start day. A fixed day, such as the 1st, needs a prorated first invoice
+        self.billing_cycle_day = self.current_period_start.day
         self.current_period_end = self.calculate_next_billing_date()
 
     def advance_billing_period(self):
@@ -103,7 +105,8 @@ class BillingEngine:
                 subscription.activate(start=subscription.current_period_end)
             return
 
-        # Past-due subscriptions belong to dunning. Paused and canceled ones are not billed
+        # Past-due subscriptions belong to dunning. Paused and canceled ones are not billed.
+        # Resume with activate(): only setting ACTIVE would bill every paused month
         if subscription.status != SubscriptionStatus.ACTIVE:
             return
 
@@ -167,6 +170,7 @@ class BillingEngine:
 
         Use one key per attempt: running the same attempt again must not charge twice,
         and a later retry needs a new key or Stripe repeats the earlier decline.
+        Stripe can drop a key after 24 hours. After that, look up the charge before repeating it.
         """
         customer = self.get_customer(customer_id)
 
@@ -219,7 +223,9 @@ class DunningManager:
 
         if invoice.status == 'paid':
             # The customer already paid, for example through the link in the email
-            if subscription.status == SubscriptionStatus.PAST_DUE:
+            # Check the period too: an old attempt must not skip a newer unpaid period
+            if (subscription.status == SubscriptionStatus.PAST_DUE
+                    and invoice.period_start == subscription.current_period_start):
                 subscription.advance_billing_period()
             dunning_attempt.mark_resolved()
             return

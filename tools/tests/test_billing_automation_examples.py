@@ -164,6 +164,23 @@ def test_an_invoice_the_customer_paid_is_not_retried(shop: _Shop) -> None:
     assert shop.charges == [("2026-04-01", 10725)]
 
 
+def test_an_old_paid_attempt_does_not_skip_a_newer_unpaid_period(shop: _Shop) -> None:
+    shop.declines = 1
+    shop.bill(datetime(2026, 3, 1))
+    old_attempt, old_invoice = shop.engine.attempt, shop.engine.invoice
+    shop.retry()
+    shop.declines = 1
+    shop.bill(datetime(2026, 4, 1))
+    newer_attempt, newer_invoice = shop.engine.attempt, shop.engine.invoice
+    shop.engine.invoice = old_invoice
+    shop.engine.retry_payment(old_attempt)
+    assert shop.subscription.status is shop.status.PAST_DUE
+
+    shop.engine.attempt, shop.engine.invoice = newer_attempt, newer_invoice
+    shop.retry()
+    assert shop.charges == [("2026-03-04", 10725), ("2026-04-04", 10725)]
+
+
 @pytest.mark.parametrize("status", ["PAUSED", "CANCELED"])
 def test_a_retry_leaves_paused_and_canceled_customers_alone(shop: _Shop, status: str) -> None:
     shop.declines = 1
@@ -196,6 +213,25 @@ def test_only_active_subscriptions_are_billed(shop: _Shop, status: str) -> None:
     shop.bill(datetime(2026, 3, 5))
 
     assert shop.charges == []
+
+
+def test_a_resumed_customer_does_not_pay_for_the_pause(shop: _Shop) -> None:
+    shop.subscription.status = shop.status.PAUSED
+    shop.bill(datetime(2026, 3, 1))
+    shop.now = datetime(2026, 6, 10)
+    shop.subscription.activate()
+    for day in (datetime(2026, 6, 11), datetime(2026, 7, 1), datetime(2026, 7, 10)):
+        shop.bill(day)
+
+    assert shop.charges == [("2026-07-10", 10725)]
+
+
+def test_a_plan_without_a_trial_has_no_free_month() -> None:
+    shop = _Shop(datetime(2026, 1, 31))
+    shop.bill(datetime(2026, 2, 28))
+    shop.bill(datetime(2026, 3, 31))
+
+    assert shop.charges == [("2026-02-28", 10725), ("2026-03-31", 10725)]
 
 
 def test_cancel_at_period_end_stops_after_the_last_period(shop: _Shop) -> None:
