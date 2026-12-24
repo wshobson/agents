@@ -30,6 +30,13 @@ surface on each major platform:
 `gh release create`, `gh release edit`, `gh api repos/.../comments`,
 `gh api repos/.../reviews`, `gh api repos/.../pulls/.../merge`
 
+**GitHub (via its MCP server):** `merge_pull_request`, `update_pull_request`,
+`pull_request_review_write`, `add_issue_comment`, `issue_write`,
+`discussion_comment_write`, `create_or_update_file`, `push_files`,
+`delete_file`, `update_dependabot_alert`. Match the tool name at
+`context.mcp_tool`, because each user chooses the server name in
+`mcp__<server>__<tool>`.
+
 **GitLab (via `glab`):**
 `glab mr comment`, `glab mr approve`, `glab mr merge`, `glab mr close`,
 `glab issue comment`, `glab issue close`, `glab release create`
@@ -124,8 +131,8 @@ A flag inside the project is ignored, because the agent can write there.
 
 When reviewing a `review-governance.cedar`:
 
-1. Confirm every review-surface CLI command the team uses has a matching
-   `forbid` rule.
+1. Confirm every review-surface CLI command and MCP tool the team uses has a
+   matching `forbid` rule. A policy copied before 0.4.0 has no MCP rules.
 2. Check for gaps in API coverage. The default gates every `gh api` call
    with `graphql`, a method flag, or a field / input flag; without that rule,
    an agent can `gh api -X POST repos/X/Y/pulls/42/reviews` and bypass the

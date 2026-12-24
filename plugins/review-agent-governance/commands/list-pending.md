@@ -43,6 +43,14 @@ npx protect-mcp@0.32.5 evaluate --policy ./review-governance.cedar \
   --tool Bash --input '{"command":"gh pr review 42 --approve"}'
 ```
 
+For an MCP tool, add the tool name without the server, as the hook does:
+
+```bash
+npx protect-mcp@0.32.5 evaluate --policy ./review-governance.cedar \
+  --tool mcp__github__merge_pull_request --input '{"pullNumber":42}' \
+  --context '{"mcp_tool":"merge_pull_request"}'
+```
+
 The evaluation ignores the approval flag, so it shows what the policy does
 when no approval window is open.
 

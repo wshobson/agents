@@ -13,7 +13,8 @@ Ed25519-signed receipt; denied calls never reach the signing hook.
 
 Install it in projects where a Claude Code agent:
 
-- Reviews, comments on, or merges pull requests (`gh pr review`, `gh pr merge`)
+- Reviews, comments on, or merges pull requests (`gh pr review`, `gh pr merge`,
+  or the GitHub MCP server)
 - Triages issues (`gh issue comment`, `gh issue close`)
 - Publishes releases (`gh release create`)
 - Modifies CI configuration (`.github/workflows/`, `.gitlab-ci.yml`)
