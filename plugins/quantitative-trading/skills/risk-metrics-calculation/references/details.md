@@ -253,6 +253,8 @@ class PortfolioRisk:
         from scipy.optimize import minimize
 
         vols = self.returns.std()
+        if not (vols > 1e-12).all():
+            raise ValueError("Every asset needs returns that vary")
         corr = self.returns.corr().values
         n = len(vols)
 
@@ -264,6 +266,9 @@ class PortfolioRisk:
             bounds=[(1e-6, None)] * n,
             options={"ftol": 1e-12}
         )
+
+        if not np.allclose(result.x * (corr @ result.x), 1/n, atol=1e-3):
+            raise ValueError("No weights give these assets equal risk")
 
         weights = result.x / vols
         return weights / weights.sum()

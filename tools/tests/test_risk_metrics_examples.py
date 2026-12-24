@@ -192,6 +192,22 @@ def test_risk_parity_gives_three_assets_equal_risk(skill: SimpleNamespace) -> No
     assert (share / share.sum()).tolist() == pytest.approx([1 / 3] * 3, abs=1e-4)
 
 
+@pytest.mark.parametrize(
+    ("other", "message"),
+    [
+        ([0] * 30, "returns that vary"),
+        ([0.001] * 30, "returns that vary"),  # Its computed deviation is 2e-19, not 0
+        ([-0.02, 0.02] * 15, "equal risk"),  # Cancels the stock, so no risk is left
+    ],
+)
+def test_risk_parity_refuses_assets_it_cannot_balance(
+    skill: SimpleNamespace, other: list[float], message: str
+) -> None:
+    returns = pd.DataFrame({"stock": [0.01, -0.01] * 15, "other": other})
+    with pytest.raises(ValueError, match=message):
+        skill.PortfolioRisk(returns).risk_parity_weights()
+
+
 def test_risk_contributions_add_up(skill: SimpleNamespace) -> None:
     # Uncorrelated, variances 4/3 of the squares: 0.6 * 0.01 and 0.4 * 0.02 are 0.006 and 0.008
     returns = pd.DataFrame({"a": [0.01, 0.01, -0.01, -0.01], "b": [0.02, -0.02, 0.02, -0.02]})
