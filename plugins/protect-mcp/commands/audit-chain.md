@@ -76,11 +76,13 @@ if [ -n "$N" ]; then
     [ "$N" -gt 0 ] || { echo "--last takes a positive whole number" >&2; exit 2; }
     TOTAL=$(wc -l < "$FILE"); OFFSET=$(( TOTAL > N ? TOTAL - N : 0 ))
     echo "Checking lines $((OFFSET + 1)) to $((TOTAL)). Add $OFFSET to each reported line number."
-    TMP="$(mktemp)"; tail -n "$N" "$FILE" > "$TMP"; FILE="$TMP"
+    TMP="$(mktemp)"; case "$TMP" in /*) ;; *) TMP="$PWD/$TMP" ;; esac
+    tail -n "$N" "$FILE" > "$TMP"; FILE="$TMP"
 fi
 PUB=$(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1])).publicKey' "$KEY") || exit 2
-# npx uses a copy in the current project first, and the agent can write there.
-(cd "$(mktemp -d)" && npx @veritasacta/verify@0.11.1 --replay-chain "$FILE" --key "$PUB")
+# npx uses a copy in the current folder or a parent folder first, and the agent
+# can write there. An empty node_modules stops that search in the new folder.
+(D="$(mktemp -d)" && mkdir "$D/node_modules" && cd "$D" && npx @veritasacta/verify@0.11.1 --replay-chain "$FILE" --key "$PUB")
 ```
 
 Exit 0 means every receipt verified. Exit 1 means at least one receipt

@@ -340,18 +340,24 @@ command_in_sub audit-chain "$PROJ"
 check_exit $? 0 "/audit-chain passes the project's unchanged log"
 command_in_sub audit-chain "$PROJ" --last 1
 check_exit $? 0 "/audit-chain --last works from a subdirectory"
+TMPDIR=reltmp command_in_sub audit-chain "$PROJ" --last 1
+check_exit $? 0 "/audit-chain --last works with a relative TMPDIR"
 echo '{"publicKey":"'"$(printf '0%.0s' $(seq 64))"'"}' > "$PROJ/sub/protect-mcp.key"
 tail -n 1 "$GOOD" > "$PROJ/sub/receipt.json"
 command_in_sub verify-receipt "$PROJ" receipt.json
 check_exit $? 0 "/verify-receipt uses the project's key, not the key in the subdirectory"
-printf '#!/bin/sh\npwd -P > "%s"\n' "$WORKDIR/npx-cwd" > "$FAKE_BIN/npx"
+# `npm prefix` prints the folder whose node_modules npx searches first.
+printf '#!/bin/sh\n{ pwd -P; npm prefix; } > "%s"\n' "$WORKDIR/npx-cwd" > "$FAKE_BIN/npx"
+SHARED_TMP="$(mkdir -p "$WORKDIR/shared/node_modules" && cd "$WORKDIR/shared" && pwd -P)"
 for name in audit-chain verify-receipt; do
     rm -f "$WORKDIR/npx-cwd"
-    PATH="$FAKE_BIN:$PATH" command_in_sub "$name" "$PROJ" receipt.json
-    case "$(cat "$WORKDIR/npx-cwd" 2>/dev/null)" in
-        ""|"$(cd "$PROJ" && pwd -P)"*) fail "/$name starts npx in the project, or not at all" ;;
-        *) pass "/$name starts npx outside the project" ;;
+    TMPDIR="$SHARED_TMP" PATH="$FAKE_BIN:$PATH" command_in_sub "$name" "$PROJ" receipt.json
+    NPX_CWD="$(sed -n 1p "$WORKDIR/npx-cwd" 2>/dev/null)"; NPM_PREFIX="$(sed -n 2p "$WORKDIR/npx-cwd" 2>/dev/null)"
+    case "$NPX_CWD" in
+        "$SHARED_TMP"/*) pass "/$name starts npx in a new folder outside the project" ;;
+        *) fail "/$name started npx in '$NPX_CWD'" ;;
     esac
+    if [ -n "$NPX_CWD" ] && [ "$NPM_PREFIX" = "$NPX_CWD" ]; then pass "/$name keeps npx from searching the parent folder"; else fail "/$name lets npx search $NPM_PREFIX"; fi
 done
 
 # --- Summary ----------------------------------------------------------------

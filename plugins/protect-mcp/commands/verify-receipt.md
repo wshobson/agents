@@ -48,8 +48,9 @@ if [ -z "$PUB" ]; then
     case "$KEY" in /*) ;; *) KEY="$ROOT/$KEY" ;; esac
     PUB=$(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1])).publicKey' "$KEY") || exit 2
 fi
-# npx uses a copy in the current project first, and the agent can write there.
-(cd "$(mktemp -d)" && npx @veritasacta/verify@0.11.1 "$FILE" --key "$PUB")
+# npx uses a copy in the current folder or a parent folder first, and the agent
+# can write there. An empty node_modules stops that search in the new folder.
+(D="$(mktemp -d)" && mkdir "$D/node_modules" && cd "$D" && npx @veritasacta/verify@0.11.1 "$FILE" --key "$PUB")
 ```
 
 Where `$1` is the receipt path provided by the user, and `$2` is an optional
