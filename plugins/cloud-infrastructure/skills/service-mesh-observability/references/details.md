@@ -106,9 +106,24 @@ spec:
             - containerPort: 14268 # HTTP
             - containerPort: 14250 # gRPC
             - containerPort: 9411 # Zipkin
+            - containerPort: 4317 # OTLP gRPC
           env:
             - name: COLLECTOR_ZIPKIN_HOST_PORT
               value: ":9411"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: jaeger-collector
+  namespace: istio-system
+spec:
+  selector:
+    app: jaeger
+  ports:
+    - name: http-zipkin
+      port: 9411
+    - name: grpc-otlp
+      port: 4317
 ```
 
 ### Template 4: Linkerd Viz Dashboard
@@ -246,7 +261,7 @@ data:
     exporters:
       # Needs Collector 0.144.0 or later for the otlp_grpc name.
       otlp_grpc/jaeger:
-        endpoint: jaeger-collector:4317
+        endpoint: jaeger-collector.istio-system:4317
         tls:
           insecure: true
       prometheus:
