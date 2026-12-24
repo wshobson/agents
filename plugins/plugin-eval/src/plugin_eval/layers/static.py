@@ -215,9 +215,11 @@ class StaticAnalyzer:
             content = skill.raw_content
             # Find all markdown links that point into references/
             linked_refs = re.findall(r"\(references/([^)]+)\)", content)
-            existing = {f.lower() for f in skill.reference_files}
+            refs_dir = skill.path / "references"
+            existing = {p.relative_to(refs_dir).as_posix().lower() for p in refs_dir.rglob("*")}
             for linked in linked_refs:
-                if Path(linked).name.lower() not in existing:
+                target = Path(linked.split("#", 1)[0])
+                if target.as_posix().lower() not in existing:
                     patterns.append(
                         AntiPattern(
                             flag="ORPHAN_REFERENCE",
