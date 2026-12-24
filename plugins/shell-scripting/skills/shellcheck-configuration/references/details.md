@@ -105,7 +105,8 @@ some_command
 if [ $? -eq 0 ]; then  # Better: if some_command; then
 
 # SC2206: Quote to prevent word splitting or set IFS
-array=( $items )  # Should use: read -r -a array <<< "$items"
+array=( $items )  # Words on one line: read -r -a array <<< "$items"
+                  # One item per line: mapfile -t array <<< "$items"
 ```
 
 ### SC3000-3999: POSIX Compliance Issues
