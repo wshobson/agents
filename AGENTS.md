@@ -40,7 +40,7 @@ make test                  # full pytest suite (plugin-eval + tools/tests/)
 make smoke-test            # real-CLI subprocess tests against generated artifacts
 ```
 
-CI (`.github/workflows/validate.yml`) runs all four on every PR plus installs OpenCode + Antigravity CLI + Pi for live verification.
+CI (`.github/workflows/validate.yml`) runs all four on every PR plus the tests of the governance hooks, and installs OpenCode + Antigravity CLI + Pi for live verification.
 
 ## Regenerating per-harness artifacts
 

@@ -141,6 +141,31 @@ jobs:
       - name: Check plugins for unsafe content
         run: python3 tools/check_plugin_safety.py
 
+  governance-hook-tests:
+    name: Hook tests (${{ matrix.plugin }})
+    # These hooks decide whether a tool call may run. Their tests start the real
+    # hooks with the pinned packages from npm.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        plugin: [protect-mcp, review-agent-governance]
+    env:
+      npm_config_ignore_scripts: "true"
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5  # v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
+        with:
+          node-version: 22
+
+      - name: Run the hook tests
+        run: bash "plugins/${{ matrix.plugin }}/test/run-tests.sh"
+
   plugin-eval-tests:
     name: plugin-eval pytest
     runs-on: ubuntu-latest
