@@ -304,11 +304,11 @@ if command -v node >/dev/null 2>&1 && command -v npx >/dev/null 2>&1 && command 
   [ -z "$(ls "$PROJ/reltmp"/review-governance.* 2>/dev/null)" ] && pass "the temporary policy file is removed" || fail "the temporary policy file was left behind"
   [ ! -e "$PLUGIN_ROOT/hooks/reltmp" ] && pass "a relative TMPDIR writes nothing into the plugin" || fail "a relative TMPDIR wrote files into the plugin's hooks directory"
   rm -r "$PROJ/reltmp"
-  # npx looks in the current project first, so it must not start there.
+  # npx searches node_modules in its folder and every parent, so it must start in /.
   mkdir -p "$WORKDIR/fakebin"
   printf '#!/bin/sh\npwd -P > "%s"\nexit 2\n' "$WORKDIR/npx-cwd" > "$WORKDIR/fakebin/npx"; chmod +x "$WORKDIR/fakebin/npx"
   in_project env PATH="$WORKDIR/fakebin:$PATH" bash -c "$PRE_CMD" <<<"$merge_json" >/dev/null 2>&1
-  [ "$(cat "$WORKDIR/npx-cwd" 2>/dev/null)" = "$(cd "$PLUGIN_ROOT/hooks" && pwd -P)" ] && pass "npx starts in the plugin, not in the project (#914)" || fail "npx started in $(cat "$WORKDIR/npx-cwd" 2>/dev/null) (#914)"
+  [ "$(cat "$WORKDIR/npx-cwd" 2>/dev/null)" = / ] && pass "npx starts in / (#914)" || fail "npx started in $(cat "$WORKDIR/npx-cwd" 2>/dev/null) (#914)"
   # Claude Code lets a call through when its hook times out or crashes, unless
   # the hook sets onFailure (Claude Code 2.1.295 or later).
   on_failure="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["hooks"]["PreToolUse"][0]["hooks"][0].get("onFailure"))' "$PLUGIN_ROOT/hooks/hooks.json")"

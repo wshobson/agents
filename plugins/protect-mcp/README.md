@@ -95,6 +95,15 @@ plugins/protect-mcp/
 └─────────────────────────────────────────────┘
 ```
 
+### Known limits
+
+- `npx` runs protect-mcp from npm's cache in `~/.npm/_npx`. An agent that can
+  write there can replace the evaluator and the signer, so don't add `~/.npm`
+  to the folders the sandbox may write to.
+- `npx` installs the newest matching version of each dependency. To skip
+  versions published in the last week, set `min-release-age=7` in `~/.npmrc`
+  (npm 11.10 or later).
+
 ## Example Cedar Policy
 
 ```cedar

@@ -35,18 +35,18 @@ from pathlib import Path, PurePosixPath
 # matches anything is an error, so this list can't hold old exceptions.
 REVIEWED = frozenset(
     {
-        ("runs-by-itself", "plugins/protect-mcp/hooks/evaluate.sh", "8715ca86d52e9fe8"),
+        ("runs-by-itself", "plugins/protect-mcp/hooks/evaluate.sh", "7a2cbeab1ff5b9d4"),
         ("runs-by-itself", "plugins/protect-mcp/hooks/hooks.json", "be7aed7e373f15e7"),
-        ("runs-by-itself", "plugins/protect-mcp/hooks/sign.sh", "70a85f82efb0fc70"),
+        ("runs-by-itself", "plugins/protect-mcp/hooks/sign.sh", "1072958f22e45dff"),
         (
             "runs-by-itself",
             "plugins/review-agent-governance/hooks/approval-lib.sh",
             "64bf62d3f380a914",
         ),
         ("runs-by-itself", "plugins/review-agent-governance/hooks/approve.sh", "d7ad39343221c147"),
-        ("runs-by-itself", "plugins/review-agent-governance/hooks/evaluate.sh", "a022f96392842993"),
+        ("runs-by-itself", "plugins/review-agent-governance/hooks/evaluate.sh", "4ca387b293c6e612"),
         ("runs-by-itself", "plugins/review-agent-governance/hooks/hooks.json", "aafd22ea7a4c24f1"),
-        ("runs-by-itself", "plugins/review-agent-governance/hooks/sign.sh", "0b8508bd48cd468a"),
+        ("runs-by-itself", "plugins/review-agent-governance/hooks/sign.sh", "099560b09da81425"),
         (
             "runs-by-itself",
             "plugins/review-agent-governance/hooks/strip-review-rules.cjs",

@@ -288,10 +288,10 @@ check_exit $? 0 "a relative TMPDIR does not break the evaluator"
 if [ ! -e "$PLUGIN_ROOT/hooks/reltmp" ]; then pass "a relative TMPDIR writes nothing into the plugin"; else fail "a relative TMPDIR wrote files into the plugin's hooks directory"; fi
 
 echo ""
-echo "=== Test 12f: npx starts in the plugin, not in the project ==="
+echo "=== Test 12f: npx starts in / ==="
 printf '#!/bin/sh\npwd -P > "%s"\nexit 2\n' "$WORKDIR/npx-cwd" > "$FAKE_BIN/npx"
 from_sub pretool-allow-read.json PROTECT_MCP_POLICY="$PROJ/protect.cedar" PATH="$FAKE_BIN:$PATH"
-if [ "$(cat "$WORKDIR/npx-cwd" 2>/dev/null)" = "$(cd "$PLUGIN_ROOT/hooks" && pwd -P)" ]; then pass "npx starts in the plugin's hooks directory"; else fail "npx started in $(cat "$WORKDIR/npx-cwd" 2>/dev/null)"; fi
+if [ "$(cat "$WORKDIR/npx-cwd" 2>/dev/null)" = / ]; then pass "npx starts in /"; else fail "npx started in $(cat "$WORKDIR/npx-cwd" 2>/dev/null)"; fi
 
 echo ""
 echo "=== Test 12g: a hook that fails or times out blocks the call ==="

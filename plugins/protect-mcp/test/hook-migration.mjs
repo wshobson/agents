@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Exercise the released packages and exact hooks.json commands with throwaway keys.
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, writeFileSync, chmodSync, mkdirSync, existsSync, rmSync, statSync, readdirSync, realpathSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync, chmodSync, mkdirSync, existsSync, rmSync, statSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -134,11 +134,11 @@ process.stdout.write(first.stdout);
       quiet(fromSub({ TMPDIR: 'reltmp' }));
       assert.equal(existsSync(join(root, 'hooks', 'reltmp')), false);
     });
-    check(`${plugin}: npx starts in the plugin, not in the project`, () => {
+    check(`${plugin}: npx starts in /`, () => {
       const cwdFile = join(work, `${plugin}-npx-cwd`);
       writeFileSync(join(fake, 'npx'), `#!/bin/sh\npwd -P > "${cwdFile}"\nexit 42\n`);
       quiet(fromSub({ PATH: `${fake}:${process.env.PATH}` }), 42);
-      assert.equal(readFileSync(cwdFile, 'utf8').trim(), realpathSync(join(root, 'hooks')));
+      assert.equal(readFileSync(cwdFile, 'utf8').trim(), '/');
     });
     check(`${plugin}: signing preserves the existing key`, () => assert.equal(readFileSync(key, 'utf8'), originalKey));
   }

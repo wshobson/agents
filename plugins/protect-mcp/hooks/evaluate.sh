@@ -6,15 +6,14 @@
 # protect-mcp as flags. Exit 0 allows the tool call and exit 2 blocks it.
 set -uo pipefail
 
-HOOKS_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 PROJECT_DIR=$(cd "${CLAUDE_PROJECT_DIR:-.}" 2>/dev/null && pwd -P)
-if [ -z "$PROJECT_DIR" ] || [ -z "$HOOKS_DIR" ]; then
-  echo "protect-mcp: cannot resolve the project or plugin directory, denying (fail-closed)." >&2
+if [ -z "$PROJECT_DIR" ]; then
+  echo "protect-mcp: cannot resolve the project directory, denying (fail-closed)." >&2
   exit 2
 fi
 
-# The evaluator runs from another directory, so a relative TMPDIR would put
-# Node's cache in the plugin.
+# The evaluator runs from another directory, so a relative TMPDIR would point
+# at the wrong place.
 case "${TMPDIR:-/}" in
   /*) ;;
   *) export TMPDIR="$PWD/$TMPDIR" ;;
@@ -56,9 +55,10 @@ if [ -z "$tool" ]; then
   exit 2
 fi
 
-# Run the evaluator from the plugin directory: npx looks in the current
-# project's node_modules and .npmrc first, and the agent can write both (#914).
-(cd "$HOOKS_DIR" && npx protect-mcp@0.32.5 evaluate --policy "$POLICY" --tool "$tool" --input "$input")
+# Run the evaluator from /: npx runs programs from node_modules in the current
+# folder and every parent first, and the agent can write to some of them (#914).
+# --ignore-scripts keeps the install scripts of its dependencies from running.
+(cd / && npx --ignore-scripts protect-mcp@0.32.5 evaluate --policy "$POLICY" --tool "$tool" --input "$input")
 rc=$?
 case "$rc" in
   0|2) exit "$rc" ;;
