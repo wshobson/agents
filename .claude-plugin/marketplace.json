@@ -364,7 +364,7 @@
     {
       "name": "cloud-infrastructure",
       "description": "Cloud architecture design for AWS/Azure/GCP/OCI, Kubernetes cluster configuration, Terraform infrastructure-as-code, hybrid cloud networking, and multi-cloud cost optimization",
-      "version": "1.3.3",
+      "version": "1.3.4",
       "author": {
         "name": "Seth Hobson",
         "email": "seth@major7apps.com"

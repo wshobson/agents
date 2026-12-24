@@ -17,15 +17,13 @@ data:
       scrape_interval: 15s
     scrape_configs:
       - job_name: 'istio-mesh'
+        metrics_path: /stats/prometheus
         kubernetes_sd_configs:
-          - role: endpoints
-            namespaces:
-              names:
-                - istio-system
+          - role: pod
         relabel_configs:
-          - source_labels: [__meta_kubernetes_service_name]
+          - source_labels: [__meta_kubernetes_pod_container_port_name]
             action: keep
-            regex: istio-telemetry
+            regex: '.*-envoy-prom'
 ---
 # ServiceMonitor for Prometheus Operator
 apiVersion: monitoring.coreos.com/v1
@@ -246,8 +244,8 @@ data:
         timeout: 10s
 
     exporters:
-      jaeger:
-        endpoint: jaeger-collector:14250
+      otlp_grpc/jaeger:
+        endpoint: jaeger-collector:4317
         tls:
           insecure: true
       prometheus:
@@ -258,7 +256,7 @@ data:
         traces:
           receivers: [otlp, zipkin]
           processors: [batch]
-          exporters: [jaeger]
+          exporters: [otlp_grpc/jaeger]
         metrics:
           receivers: [otlp]
           processors: [batch]
@@ -309,6 +307,9 @@ spec:
           annotations:
             summary: "High P99 latency for {{ $labels.destination_service_name }}"
 
+        # This metric comes from cert-manager, and Prometheus must scrape it.
+        # It does not cover certificates that istiod issues. Without
+        # cert-manager, this alert never fires.
         - alert: MeshCertExpiring
           expr: |
             (certmanager_certificate_expiration_timestamp_seconds - time()) / 86400 < 7
