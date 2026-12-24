@@ -186,6 +186,12 @@ def test_settings_that_run_commands_in_this_repository_are_found(repo: Path, pat
     assert _rules(repo) == {"workspace-settings"}
 
 
+@pytest.mark.parametrize("path", [".mcp.json.example", "opencode.json.schema", ".piano/a.md"])
+def test_a_name_that_only_starts_like_a_settings_file_is_allowed(repo: Path, path: str):
+    _write(repo, path, "{}")
+    assert _rules(repo) == set()
+
+
 def test_links_to_a_skill_or_settings_folder_are_found(repo: Path):
     _write(repo, "elsewhere/notes.md", "text")
     (repo / ".claude").symlink_to("elsewhere")

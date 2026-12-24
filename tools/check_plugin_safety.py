@@ -260,7 +260,7 @@ def scan_file(root: Path, path: str) -> Iterator[Finding]:
         if parts[-1].lower() == "skill.md":
             yield Finding(path, 1, "skill-outside-plugins", content)
         # Some file systems ignore case, so a tool can open `.Claude/` as `.claude/`.
-        if f"{path}/".lower().startswith(WORKSPACE_SETTINGS):
+        if f"{path}/".lower().startswith(tuple(f"{s.rstrip('/')}/" for s in WORKSPACE_SETTINGS)):
             yield Finding(path, 1, "workspace-settings", content)
     if is_link:
         if installed:
