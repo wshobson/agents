@@ -204,7 +204,7 @@ CAPABILITIES: dict[str, Capability] = {
             "names), prompts/<plugin>__<cmd>.md (prompt templates, flat so command stems are "
             "namespaced), agents/<plugin>__<agent>.md (reference subagent-extension format: "
             "name, description, tools, model; body is the system prompt). Verified against "
-            "pi 0.85.1: symlinked skills and prompts are discovered, `/name args` and "
+            "pi 1.11.0: symlinked skills and prompts are discovered, `/name args` and "
             "`/skill:name` expand in --mode json before any model call."
         ),
     ),
@@ -281,7 +281,7 @@ TOOL_NAME_MAPS: dict[str, dict[str, str]] = {
         "Agent": "invoke_subagent",
         "Task": "invoke_subagent",
     },
-    # pi 0.85.1 built-in tools: read, write, edit, bash, plus grep, find, ls, ask_question.
+    # pi 1.11.0 built-in tools: read, write, edit, bash, plus grep, find, ls, ask_question.
     # WebFetch/WebSearch/TodoWrite have no built-in equivalent and pass through unchanged.
     # `subagent` is the tool the reference subagent extension registers.
     "pi": {
@@ -350,14 +350,14 @@ MODEL_ALIASES: dict[str, dict[str, str]] = {
         "inherit": "inherit",
     },
     # Pi models are `provider/id`. The direct anthropic provider resolves these ids in
-    # pi 0.85.1 (no "Model not found" warning). They are older than the
-    # OpenCode targets because 0.85.1 has no Claude 5.5 or 5.6 models. `inherit` is
+    # pi 1.11.0, the first release with the Claude 5.6 models (older ones print a "Model not
+    # found" warning and still send the id). Same targets as OpenCode. `inherit` is
     # kept literal: the adapter omits the `model:` field so the parent's model applies.
     "pi": {
-        "fable": "anthropic/claude-fable-5",
-        "opus": "anthropic/claude-opus-4-8",
-        "sonnet": "anthropic/claude-sonnet-5",
-        "haiku": "anthropic/claude-haiku-4-5",
+        "fable": "anthropic/claude-fable-5-2",
+        "opus": "anthropic/claude-opus-5-6",
+        "sonnet": "anthropic/claude-sonnet-5-6",
+        "haiku": "anthropic/claude-haiku-5-5",
         "inherit": "inherit",
     },
 }

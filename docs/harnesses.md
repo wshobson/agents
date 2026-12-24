@@ -70,8 +70,8 @@ rules to write portable content.
 | --- | --- | --- | --- | --- | --- | --- |
 | `tools: Read, Grep` (agent allowlist) | dropped; `sandbox_mode = "read-only"` heuristic | dropped (Cursor doesn't honor) | converted to `permission:` deny block | rewritten to agy-native tool names | rewritten to `tools: read, search` | rewritten to Pi built-in names; `tools: []` becomes `read, grep, find, ls` |
 | `color: blue` (agent) | dropped | dropped | dropped | dropped | dropped | dropped |
-| `model: opus` (agent) | mapped to `gpt-5.5` | rewritten to `inherit` | rewritten to `anthropic/claude-opus-5-6` | mapped to `pro` | mapped to `claude-opus-5.6` | rewritten to `anthropic/claude-opus-4-8` |
-| `model: fable` (agent) | mapped to `gpt-5.5` | rewritten to `inherit` | rewritten to `anthropic/claude-fable-5-2` | mapped to `pro` | mapped to `claude-fable-5.2` | rewritten to `anthropic/claude-fable-5` |
+| `model: opus` (agent) | mapped to `gpt-5.5` | rewritten to `inherit` | rewritten to `anthropic/claude-opus-5-6` | mapped to `pro` | mapped to `claude-opus-5.6` | rewritten to `anthropic/claude-opus-5-6` |
+| `model: fable` (agent) | mapped to `gpt-5.5` | rewritten to `inherit` | rewritten to `anthropic/claude-fable-5-2` | mapped to `pro` | mapped to `claude-fable-5.2` | rewritten to `anthropic/claude-fable-5-2` |
 | `TodoWrite` in body | no equivalent — leave as-is | no equivalent — leave as-is | works as-is | no equivalent | rewritten to `todo` | no equivalent |
 | Skill body > 8 KB | split into `references/details.md` | passed through | passed through | passed through | passed through | passed through |
 | Agent named `worker` | namespaced to `<plugin>__worker` | passed through | passed through | passed through (no `<plugin>__` namespacing — the plugin dir already scopes it) | namespaced to `<plugin>__worker.agent.md` | namespaced to `<plugin>__worker.md` (the agents directory is flat) |

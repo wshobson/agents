@@ -292,7 +292,7 @@ def _pi_expand(message: str, env: dict[str, str]) -> str:
             "--no-session",
             "--approve",
             "--model",
-            "anthropic/claude-haiku-4-5",
+            "anthropic/claude-haiku-5-5",
             "-p",
             message,
         ],

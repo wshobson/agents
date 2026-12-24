@@ -152,25 +152,24 @@ clean naming — pick distinct names for skill/command pairs within a plugin.
 
 | Source field | Codex | Cursor | OpenCode | Antigravity | Copilot | Pi |
 |---|---|---|---|---|---|---|
-| `model: fable` | `gpt-5.5` | `inherit` | `anthropic/claude-fable-5-2` | `pro` | `claude-fable-5.2` | `anthropic/claude-fable-5` |
-| `model: opus` | `gpt-5.5` | `inherit` | `anthropic/claude-opus-5-6` | `pro` | `claude-opus-5.6` | `anthropic/claude-opus-4-8` |
-| `model: sonnet` | `gpt-5.4-mini` | `inherit` | `anthropic/claude-sonnet-5-6` | `pro` | `claude-sonnet-5.6` | `anthropic/claude-sonnet-5` |
-| `model: haiku` | `gpt-5.4-mini` | `inherit` | `anthropic/claude-haiku-5-5` | `flash` | `claude-haiku-5.5` | `anthropic/claude-haiku-4-5` |
+| `model: fable` | `gpt-5.5` | `inherit` | `anthropic/claude-fable-5-2` | `pro` | `claude-fable-5.2` | `anthropic/claude-fable-5-2` |
+| `model: opus` | `gpt-5.5` | `inherit` | `anthropic/claude-opus-5-6` | `pro` | `claude-opus-5.6` | `anthropic/claude-opus-5-6` |
+| `model: sonnet` | `gpt-5.4-mini` | `inherit` | `anthropic/claude-sonnet-5-6` | `pro` | `claude-sonnet-5.6` | `anthropic/claude-sonnet-5-6` |
+| `model: haiku` | `gpt-5.4-mini` | `inherit` | `anthropic/claude-haiku-5-5` | `flash` | `claude-haiku-5.5` | `anthropic/claude-haiku-5-5` |
 | `model: inherit` | `gpt-5.5` | `inherit` | `anthropic/claude-sonnet-5-6` | `inherit` | `claude-sonnet-5.6` | `inherit` |
 
 The adapter handles mapping. The `BARE_MODEL_ALIAS` lint is informational — it just notes
 that the mapping is implicit. If you want explicit, use `inherit`.
 
 Mapping targets live in `tools/adapters/capabilities.py` (`MODEL_ALIASES`) and track each
-harness's published catalog (Copilot and OpenCode last verified December 2026, the others
-July 2026). Copilot CLI serves Claude models natively, so its aliases map Claude → Claude
+harness's published catalog (Copilot, OpenCode and Pi last verified December 2026, the
+others July 2026). Copilot CLI serves Claude models natively, so its aliases map Claude → Claude
 using Copilot's IDs (dotted for minor-versioned models). Antigravity subagent
 frontmatter takes a tier alias, not a concrete model id (`agy models` only ever returns
 concrete ids like `gemini-3.1-pro-high`, never bare tiers) — `fable`/`opus`/`sonnet` map to
 its pro-class tier, `haiku` to its flash-class tier, and `inherit` stays the literal string
-`inherit`. Pi uses the same id format as OpenCode, with older models, because the version we
-test (0.85.1) has no Claude 5.5 or 5.6 models. For `inherit` the adapter omits the `model:`
-field so the parent's model applies.
+`inherit`. Pi uses the same full model ids as OpenCode and needs 1.11.0 or later for them. For
+`inherit` the adapter omits the `model:` field so the parent's model applies.
 
 `fable` (Claude Fable 5.2) is the tier above `opus`, reserved for the longest-horizon
 autonomous work. It is native in Claude Code (v2.1.170+, opt-in, twice the price of

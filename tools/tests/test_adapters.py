@@ -2246,10 +2246,10 @@ class TestPiCapabilities:
     def test_pi_model_aliases_resolve_to_anthropic_ids(self):
         from tools.adapters.capabilities import resolve_model
 
-        assert resolve_model("pi", "fable") == ("anthropic/claude-fable-5", None)
-        assert resolve_model("pi", "opus") == ("anthropic/claude-opus-4-8", None)
-        assert resolve_model("pi", "sonnet") == ("anthropic/claude-sonnet-5", None)
-        assert resolve_model("pi", "haiku") == ("anthropic/claude-haiku-4-5", None)
+        assert resolve_model("pi", "fable") == ("anthropic/claude-fable-5-2", None)
+        assert resolve_model("pi", "opus") == ("anthropic/claude-opus-5-6", None)
+        assert resolve_model("pi", "sonnet") == ("anthropic/claude-sonnet-5-6", None)
+        assert resolve_model("pi", "haiku") == ("anthropic/claude-haiku-5-5", None)
         assert resolve_model("pi", "inherit") == ("inherit", None)
         resolved, warning = resolve_model("pi", "gpt-9")
         assert resolved == "inherit"
@@ -2379,7 +2379,7 @@ class TestPiAdapter:
         fm, body = parse_frontmatter(agent_md.read_text())
         assert fm["name"] == "greeter"  # source frontmatter name is kept
         assert fm["description"] == "Use when delegating greetings."
-        assert fm["model"] == "anthropic/claude-opus-4-8"
+        assert fm["model"] == "anthropic/claude-opus-5-6"
         assert fm["tools"] == "read, grep"
         assert "color" not in fm
         assert body.lstrip().startswith("# Greeter agent")
