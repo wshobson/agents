@@ -79,6 +79,7 @@ def upload_file(path: str) -> str:
 ### Pattern 7: Batch Processing with Partial Failures
 
 Never let one bad item abort an entire batch. Track results per item.
+The `class BatchResult[T]` syntax needs Python 3.12 or later.
 
 ```python
 from dataclasses import dataclass

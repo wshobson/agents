@@ -101,12 +101,12 @@ def parse_output_format(value: str) -> OutputFormat:
     """
     try:
         return OutputFormat(value.lower())
-    except ValueError:
+    except ValueError as e:
         valid_formats = [f.value for f in OutputFormat]
         raise ValueError(
             f"Invalid format '{value}'. "
             f"Valid options: {', '.join(valid_formats)}"
-        )
+        ) from e
 
 # Usage at API boundary
 def export_data(data: list[dict], format_str: str) -> bytes:
@@ -120,7 +120,7 @@ def export_data(data: list[dict], format_str: str) -> bytes:
 Use Pydantic models for structured input validation with automatic error messages.
 
 ```python
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, ValidationError, field_validator
 
 class CreateUserInput(BaseModel):
     """Input model for user creation."""
