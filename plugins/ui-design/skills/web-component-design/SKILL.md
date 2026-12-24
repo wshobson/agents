@@ -224,7 +224,8 @@ provide(TabsKey, {
   },
 });
 
-// Child component usage
+// Child component usage. Put this in its own file, because inject() only reads
+// from ancestors. Both files import TabsContext and TabsKey from a shared module.
 const props = defineProps<{ id: string }>();
 const tabs = inject(TabsKey);
 const isActive = computed(() => tabs?.activeTab.value === props.id);
