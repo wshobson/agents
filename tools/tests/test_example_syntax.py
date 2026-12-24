@@ -50,7 +50,7 @@ KNOWN: dict[str, int] = {
     "plugins/reverse-engineering/agents/reverse-engineer.md": 1,
     "plugins/reverse-engineering/skills/anti-reversing-techniques/references/details.md": 1,
     "plugins/security-compliance/commands/compliance-check.md": 1,
-    "plugins/shell-scripting/skills/shellcheck-configuration/references/details.md": 3,
+    "plugins/shell-scripting/skills/shellcheck-configuration/references/details.md": 2,
     "plugins/team-collaboration/commands/issue.md": 1,
     "plugins/ui-design/commands/design-system-setup.md": 2,
 }
