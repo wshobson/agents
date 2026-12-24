@@ -846,7 +846,7 @@
       "name": "python-development",
       "source": "./plugins/python-development",
       "description": "Modern Python development with Python 3.12+, Django, FastAPI, async patterns, and production best practices",
-      "version": "1.2.5",
+      "version": "1.2.6",
       "author": {
         "name": "Seth Hobson",
         "email": "seth@major7apps.com"

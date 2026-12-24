@@ -61,8 +61,14 @@ from tenacity import (
     wait_exponential_jitter,
     retry_if_exception_type,
 )
+import httpx
 
-TRANSIENT_ERRORS = (ConnectionError, TimeoutError, OSError)
+TRANSIENT_ERRORS = (
+    ConnectionError,
+    TimeoutError,
+    httpx.ConnectError,
+    httpx.TimeoutException,
+)
 
 @retry(
     retry=retry_if_exception_type(TRANSIENT_ERRORS),

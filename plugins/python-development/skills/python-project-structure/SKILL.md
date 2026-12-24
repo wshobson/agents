@@ -75,9 +75,9 @@ Define the public interface for every module. Unlisted members are internal impl
 
 ```python
 # mypackage/services/__init__.py
-from .user_service import UserService
-from .order_service import OrderService
-from .exceptions import ServiceError, ValidationError
+from mypackage.services.user_service import UserService
+from mypackage.services.order_service import OrderService
+from mypackage.services.exceptions import ServiceError, ValidationError
 
 __all__ = [
     "UserService",
@@ -87,7 +87,7 @@ __all__ = [
 ]
 
 # Internal helpers remain private by omission
-# from .internal_helpers import _validate_input  # Not exported
+# from mypackage.services.internal_helpers import _validate_input  # Not exported
 ```
 
 ### Pattern 3: Flat Directory Structure
@@ -156,9 +156,9 @@ Use `__init__.py` to provide a clean public interface for package consumers.
 # mypackage/__init__.py
 """MyPackage - A library for doing useful things."""
 
-from .core import MainClass, HelperClass
-from .exceptions import PackageError, ConfigError
-from .config import Settings
+from mypackage.core import MainClass, HelperClass
+from mypackage.exceptions import PackageError, ConfigError
+from mypackage.config import Settings
 
 __all__ = [
     "MainClass",
