@@ -192,6 +192,20 @@ spec:
         subset: v2
       mirrorPercentage:
         value: 100.0
+---
+apiVersion: networking.istio.io/v1beta1
+kind: DestinationRule
+metadata:
+  name: mirror-traffic-dr
+spec:
+  host: my-service
+  subsets:
+    - name: v1
+      labels:
+        version: v1
+    - name: v2
+      labels:
+        version: v2
 ```
 
 ### Template 6: Fault Injection
@@ -294,7 +308,7 @@ spec:
 - **Start simple** - Add complexity incrementally
 - **Use subsets** - Version your services clearly
 - **Set timeouts** - Always configure reasonable timeouts
-- **Enable retries** - But with backoff and limits
+- **Enable retries** - But with limits. Retries already back off. Istio 1.26 and later let you set the wait with `retries.backoff`
 - **Monitor** - Use Kiali and Jaeger for visibility
 
 ### Don'ts
