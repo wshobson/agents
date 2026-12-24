@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import secrets
 import shutil
 from pathlib import Path
 
@@ -213,25 +214,29 @@ def certify(
         raise typer.Exit(code=exit_code)
 
 
-def _can_replace(path: Path) -> bool:
-    """Whether _replace_text can write here. A symlink counts as the file it points to."""
+def _writable_target(path: Path) -> Path | None:
+    """The file that _replace_text can write for this path, or None. Follows symlinks."""
     try:
         target = path.resolve()
     except (OSError, RuntimeError):  # a symlink loop, before Python 3.13
-        return False
+        return None
     if target.is_symlink():  # a loop too: later versions return the path unresolved
-        return False
+        return None
     if target.exists() and not (target.is_file() and os.access(target, os.W_OK)):
-        return False
-    return target.parent.is_dir() and os.access(target.parent, os.W_OK | os.X_OK)
+        return None
+    if not (target.parent.is_dir() and os.access(target.parent, os.W_OK | os.X_OK)):
+        return None
+    return target
 
 
-def _replace_text(path: Path, text: str) -> None:
+def _replace_text(target: Path, text: str) -> None:
     """Write a file in one step, so an interrupted run leaves the old one complete."""
-    target = path.resolve()
-    draft = target.with_name(f".{target.name}.{os.getpid()}.tmp")
+    draft = target.with_name(f".{target.name}.{secrets.token_hex(8)}.tmp")
+    # "x" never opens a file or symlink that someone else put there.
+    file = draft.open("x", encoding="utf-8")
     try:
-        draft.write_text(text, encoding="utf-8")
+        with file:
+            file.write(text)
         if target.exists():
             shutil.copymode(target, draft)
         draft.replace(target)
@@ -248,10 +253,12 @@ def calibrate(
 ) -> None:
     """Compare the LLM judge with human labels and write a report for `score --calibration`."""
     # Find an unusable report path now, not after paying for the model calls.
-    if not _can_replace(report):
+    # Later steps use this target, so a symlink changed during the calls has no effect.
+    target = _writable_target(report)
+    if target is None:
         raise _refuse(f"can't write a report to {report}")
     # samefile also catches hard links and, where case doesn't matter, LABELS.json.
-    if report.exists() and labels.exists() and report.samefile(labels):
+    if target.exists() and labels.exists() and target.samefile(labels):
         raise _refuse("--report would overwrite the label file")
     try:
         run = CalibrationRun.prepare(labels)
@@ -268,7 +275,7 @@ def calibrate(
         result = run.execute(judges, concurrency)
     except CalibrationError as exc:
         raise _refuse(exc, code=1) from exc
-    _replace_text(report, result.model_dump_json(indent=2) + "\n")
+    _replace_text(target, result.model_dump_json(indent=2) + "\n")
     typer.echo(format_report(result))
 
     partial = sum(0 < r.judges_answered < judges for r in result.results)

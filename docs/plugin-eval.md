@@ -151,7 +151,7 @@ A label counts only if a named person reviewed it and the skill hasn't changed s
 
 The judge agrees with a label when the two are at most 0.25 apart, which is one rubric step. For each dimension, the report gives these figures:
 
-- **Agreed, Too High, Too Low, No Answer** add up to the number of labels. A failed call or unusable reply is No Answer. It stays in the total, so it lowers the result.
+- **Agreed, Too High, Too Low, No Answer** add up to the number of labels. A label is No Answer when no judge gave a usable score for it. It stays in the total, so it lowers the result. If only some of several judges failed, the mean covers the others, and the command prints a warning. If no label got a usable score at all, the command stops with exit code 1 and writes no report.
 - **95% Lower Bound** is the lower end of the Wilson interval for the share of labels the judge agreed with.
 - **Best Fixed Score** is the single score that would agree with the most labels if a judge always gave it. When most labels are high, a judge that calls everything good looks accurate. This figure shows how much of the agreement needs no judgment.
 

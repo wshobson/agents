@@ -16,6 +16,7 @@ from typer.testing import CliRunner
 from plugin_eval.calibration import (
     CalibrationError,
     CalibrationGate,
+    CalibrationRun,
     LabelResult,
     judge_status,
     summarize,
@@ -431,18 +432,45 @@ class TestCalibrate:
         canned([0.5])
         labels = [ws.label(0, 0.5)]
         ws.report_path.write_text("old")
-        write_text = Path.write_text
 
-        def stop_halfway(path, data, **kwargs):
-            if "judge_fingerprint" not in data:
-                return write_text(path, data, **kwargs)
-            write_text(path, data[:50], **kwargs)
+        def stop(*args):
             raise OSError("disk full")
 
-        monkeypatch.setattr(Path, "write_text", stop_halfway)
+        monkeypatch.setattr("plugin_eval.cli.shutil.copymode", stop)
         assert ws.calibrate(labels).exit_code != 0
         assert ws.report_path.read_text() == "old"
         assert {p.name for p in ws.root.iterdir()} == {"labels.json", "report.json", "s00"}
+
+    def test_planted_draft_is_not_followed(self, ws, canned, monkeypatch):
+        canned([0.5])
+        labels = [ws.label(0, 0.5)]
+        victim = ws.root / "victim.txt"
+        victim.write_text("keep")
+        monkeypatch.setattr("plugin_eval.cli.secrets.token_hex", lambda n: "guess")
+        planted = ws.root / ".report.json.guess.tmp"
+        planted.symlink_to(victim)
+        assert ws.calibrate(labels).exit_code != 0
+        assert victim.read_text() == "keep"
+        assert planted.is_symlink()  # not ours, so not removed
+        assert not ws.report_path.exists()
+
+    def test_symlink_changed_during_the_calls_has_no_effect(self, ws, canned, monkeypatch):
+        canned([0.5])
+        labels = [ws.label(0, 0.5)]
+        checked = ws.root / "checked.json"
+        ws.report_path.symlink_to(checked)
+        execute = CalibrationRun.execute
+
+        def redirect_then_execute(run, *args):
+            ws.report_path.unlink()
+            ws.report_path.symlink_to(ws.root / "labels.json")
+            return execute(run, *args)
+
+        monkeypatch.setattr(CalibrationRun, "execute", redirect_then_execute)
+        assert ws.calibrate(labels).exit_code == 0
+        assert json.loads((ws.root / "labels.json").read_text())  # still the labels
+        assert "judge_fingerprint" not in (ws.root / "labels.json").read_text()
+        assert "judge_fingerprint" in checked.read_text()
 
     def test_skill_edited_during_the_checks_is_refused(self, ws, canned, monkeypatch):
         judge = canned([0.5])
