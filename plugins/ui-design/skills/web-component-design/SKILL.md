@@ -94,6 +94,7 @@ interface ButtonProps {
 import { forwardRef, type ComponentPropsWithoutRef } from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
+import { Spinner } from "@/components/ui/spinner";
 
 const buttonVariants = cva(
   "inline-flex items-center justify-center rounded-md font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 disabled:pointer-events-none disabled:opacity-50",
@@ -129,8 +130,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
     <button
       ref={ref}
       className={cn(buttonVariants({ variant, size }), className)}
-      disabled={isLoading || props.disabled}
       {...props}
+      disabled={isLoading || props.disabled}
     >
       {isLoading && <Spinner className="mr-2 h-4 w-4" />}
       {children}
@@ -205,7 +206,7 @@ Accordion.Item = function AccordionItem({
 
 ```vue
 <script setup lang="ts">
-import { ref, computed, provide, inject, type InjectionKey } from "vue";
+import { ref, computed, provide, inject, type InjectionKey, type Ref } from "vue";
 
 interface TabsContext {
   activeTab: Ref<string>;
@@ -223,7 +224,9 @@ provide(TabsKey, {
   },
 });
 
-// Child component usage
+// Child component usage. Put this in its own file, because inject() only reads
+// from ancestors. Both files import TabsContext and TabsKey from a shared module.
+const props = defineProps<{ id: string }>();
 const tabs = inject(TabsKey);
 const isActive = computed(() => tabs?.activeTab.value === props.id);
 </script>
