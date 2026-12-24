@@ -76,7 +76,7 @@ ARR = MRR × 12
 **Formula:**
 
 ```
-Runway = Current Cash Balance / Monthly Burn Rate
+Runway = Current Cash Balance / Monthly Burn Rate (only if burn is positive)
 Monthly Burn = Monthly Expenses - Monthly Revenue
 ```
 
