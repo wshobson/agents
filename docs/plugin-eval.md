@@ -228,7 +228,7 @@ By default, the judge layer makes four model calls, one to Haiku and three to So
 
 | Dimension               | Model  | Method                                                                                          |
 | ----------------------- | ------ | ----------------------------------------------------------------------------------------------- |
-| `triggering_accuracy`   | Haiku  | Reads only the description, writes 10 test prompts (5 should trigger, 5 should not), predicts the outcome for each, and reports its own F1 |
+| `triggering_accuracy`   | Haiku  | Reads only the description, writes 10 test prompts (5 should trigger, 5 should not), and predicts the outcome for each. The score is the F1 of those predictions |
 | `orchestration_fitness` | Sonnet | Rates worker versus orchestrator role on a five-point rubric                                    |
 | `output_quality`        | Sonnet | Imagines 3 realistic tasks and rates the output it expects                                      |
 | `scope_calibration`     | Sonnet | Rates scope on a five-point rubric                                                              |
