@@ -54,6 +54,14 @@ def test_every_alert_burn_rate_has_a_recording_rule() -> None:
     assert referenced <= recorded, f"Missing recording rules: {sorted(referenced - recorded)}"
 
 
+def test_slo_implement_records_every_series_it_uses() -> None:
+    text = (_ROOT / "plugins/observability-monitoring/commands/slo-implement.md").read_text()
+    missing = set(re.findall(r"service:\w+", text)) - set(
+        re.findall(r"record: (service:\w+)", text)
+    )
+    assert not missing, f"Missing recording rules: {sorted(missing)}"
+
+
 def test_documented_slo_burn_alerts_with_promtool(tmp_path: Path) -> None:
     promtool = os.environ.get("PROMTOOL") or shutil.which("promtool")
     if not promtool:
