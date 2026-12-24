@@ -52,7 +52,7 @@ mkdir -p ./review-receipts
 echo "/review-receipts/" >> .gitignore
 echo "/review-governance.key" >> .gitignore
 if [ ! -e ./review-governance.key ]; then
-  d=$(mktemp -d) && npx protect-mcp@0.32.5 init --dir "$d" && mv "$d/keys/gateway.json" ./review-governance.key
+  d=$(mktemp -d) && (cd / && npx protect-mcp@0.32.5 init --dir "$d") && mv "$d/keys/gateway.json" ./review-governance.key
 fi
 chmod 600 ./review-governance.key
 ```

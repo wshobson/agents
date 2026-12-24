@@ -32,7 +32,7 @@ claude plugin install wshobson/agents/protect-mcp
 #    Installing the plugin already registers the hooks. An existing key is
 #    never replaced. To rotate it, move the key and receipts.jsonl to a secure archive first.
 if [ ! -e ./protect-mcp.key ]; then
-  d=$(mktemp -d) && npx protect-mcp@0.32.5 init --dir "$d" && mv "$d/keys/gateway.json" ./protect-mcp.key
+  d=$(mktemp -d) && (cd / && npx protect-mcp@0.32.5 init --dir "$d") && mv "$d/keys/gateway.json" ./protect-mcp.key
 fi
 chmod 600 ./protect-mcp.key
 echo "/protect-mcp.key" >> .gitignore

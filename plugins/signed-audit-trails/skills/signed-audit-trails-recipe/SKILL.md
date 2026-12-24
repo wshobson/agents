@@ -47,7 +47,7 @@ replaces an existing key:
 
 ```bash
 if [ ! -e ./protect-mcp.key ]; then
-  d=$(mktemp -d) && npx protect-mcp@0.32.4 init --dir "$d" && mv "$d/keys/gateway.json" ./protect-mcp.key
+  d=$(mktemp -d) && (cd / && npx protect-mcp@0.32.4 init --dir "$d") && mv "$d/keys/gateway.json" ./protect-mcp.key
 fi
 chmod 600 ./protect-mcp.key
 ```
@@ -107,7 +107,9 @@ Pass the `publicKey` value from `./protect-mcp.key` to the verifier:
 
 ```bash
 PUB=$(node -p 'JSON.parse(require("fs").readFileSync("./protect-mcp.key")).publicKey')
-npx @veritasacta/verify@0.11.1 --replay-chain ./receipts/receipts.jsonl --key "$PUB"
+# npx runs programs from node_modules in the current folder and its parents first.
+# Start it in /, because the agent can write in the project and in /tmp.
+(cd / && npx @veritasacta/verify@0.11.1 --replay-chain "$OLDPWD/receipts/receipts.jsonl" --key "$PUB")
 ```
 
 Exit codes:
@@ -133,7 +135,7 @@ lines[-1] = json.dumps(r)
 open(path, 'w').write('\n'.join(lines) + '\n')
 "
 
-npx @veritasacta/verify@0.11.1 --replay-chain ./receipts/receipts.jsonl --key "$PUB"
+(cd / && npx @veritasacta/verify@0.11.1 --replay-chain "$OLDPWD/receipts/receipts.jsonl" --key "$PUB")
 ```
 
 The verifier exits with code `1` and reports which line failed. The
