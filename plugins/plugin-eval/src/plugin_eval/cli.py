@@ -236,9 +236,10 @@ def _replace_text(target: Path, text: str) -> None:
     file = draft.open("x", encoding="utf-8")
     try:
         with file:
+            # Before writing, so a private report's text is never in a readable draft.
+            if target.exists():
+                shutil.copymode(target, draft)
             file.write(text)
-        if target.exists():
-            shutil.copymode(target, draft)
         draft.replace(target)
     finally:
         draft.unlink(missing_ok=True)
@@ -275,8 +276,11 @@ def calibrate(
         result = run.execute(judges, concurrency)
     except CalibrationError as exc:
         raise _refuse(exc, code=1) from exc
-    _replace_text(target, result.model_dump_json(indent=2) + "\n")
     typer.echo(format_report(result))
+    try:
+        _replace_text(target, result.model_dump_json(indent=2) + "\n")
+    except OSError as exc:
+        raise _refuse(f"can't write the report to {report}: {exc}", code=1) from exc
 
     partial = sum(0 < r.judges_answered < judges for r in result.results)
     if partial:

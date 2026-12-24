@@ -437,9 +437,30 @@ class TestCalibrate:
             raise OSError("disk full")
 
         monkeypatch.setattr("plugin_eval.cli.shutil.copymode", stop)
-        assert ws.calibrate(labels).exit_code != 0
+        result = ws.calibrate(labels)
+        assert result.exit_code == 1
+        assert "can't write the report" in result.stderr
+        assert "disk full" in result.stderr
+        assert "Orchestration Fitness" in result.stdout  # the paid result is still shown
         assert ws.report_path.read_text() == "old"
         assert {p.name for p in ws.root.iterdir()} == {"labels.json", "report.json", "s00"}
+
+    def test_draft_gets_its_permissions_before_the_text(self, ws, canned, monkeypatch):
+        canned([0.5])
+        labels = [ws.label(0, 0.5)]
+        ws.report_path.write_text("old")
+        ws.report_path.chmod(0o600)
+        sizes = []
+        copymode = shutil.copymode
+
+        def spy(source, draft):
+            sizes.append(draft.stat().st_size)
+            copymode(source, draft)
+
+        monkeypatch.setattr("plugin_eval.cli.shutil.copymode", spy)
+        assert ws.calibrate(labels).exit_code == 0
+        assert sizes == [0]
+        assert ws.report_path.stat().st_mode & 0o777 == 0o600
 
     def test_planted_draft_is_not_followed(self, ws, canned, monkeypatch):
         canned([0.5])
