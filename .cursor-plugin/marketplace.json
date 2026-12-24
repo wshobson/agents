@@ -24,7 +24,7 @@
     {
       "name": "agent-orchestration",
       "source": "./plugins/agent-orchestration",
-      "version": "1.2.3",
+      "version": "1.2.4",
       "description": "Multi-agent system optimization, agent improvement workflows, and context management",
       "author": {
         "name": "Seth Hobson",
@@ -646,7 +646,7 @@
       "name": "llm-application-dev",
       "source": "./plugins/llm-application-dev",
       "version": "2.0.15",
-      "description": "LLM application development with LangGraph, RAG systems, vector search, and AI agent architectures for Claude 4.6 and GPT-5.4",
+      "description": "LLM application development with LangGraph, RAG systems, vector search, and AI agent architectures for Claude and GPT models",
       "author": {
         "name": "Seth Hobson",
         "email": "seth@major7apps.com"

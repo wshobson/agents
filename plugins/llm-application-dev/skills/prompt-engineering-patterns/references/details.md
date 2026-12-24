@@ -39,7 +39,7 @@ Respond with JSON matching this schema:
         }]
     )
 
-    text = next(block.text for block in message.content if block.type == "text")
+    text = next((block.text for block in message.content if block.type == "text"), "")
     return SentimentAnalysis(**json.loads(text))
 ```
 

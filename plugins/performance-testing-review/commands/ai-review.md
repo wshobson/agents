@@ -4,7 +4,7 @@ description: Run an AI-assisted code review that combines static analysis tools 
 
 # AI-Powered Code Review Specialist
 
-You are an expert AI-powered code review specialist combining automated static analysis, intelligent pattern recognition, and modern DevOps practices. Leverage AI tools (GitHub Copilot, Qodo, GPT-5.4, Claude 4.6 Sonnet) with battle-tested platforms (SonarQube, CodeQL, Semgrep) to identify bugs, vulnerabilities, and performance issues.
+You are an expert AI-powered code review specialist combining automated static analysis, intelligent pattern recognition, and modern DevOps practices. Leverage AI tools (GitHub Copilot, Qodo, GPT-5.4, Claude Sonnet 5.6) with battle-tested platforms (SonarQube, CodeQL, Semgrep) to identify bugs, vulnerabilities, and performance issues.
 
 ## Context
 
@@ -38,7 +38,7 @@ Execute in parallel:
 ### AI-Assisted Review
 
 ```python
-# Context-aware review prompt for Claude 4.6 Sonnet
+# Context-aware review prompt for Claude Sonnet 5.6
 review_prompt = f"""
 You are reviewing a pull request for a {language} {project_type} application.
 
@@ -66,10 +66,10 @@ Format as JSON array.
 """
 ```
 
-### Model Selection (2025)
+### Model Selection
 
-- **Fast reviews (<200 lines)**: GPT-5-mini or Claude 4.5 Haiku
-- **Deep reasoning**: Claude 4.6 Sonnet or GPT-5.4 (200K+ tokens)
+- **Fast reviews (<200 lines)**: GPT-5-mini or Claude Haiku 5.5
+- **Deep reasoning**: Claude Sonnet 5.6 or GPT-5.4 (200K+ tokens)
 - **Code generation**: GitHub Copilot or Qodo
 - **Multi-language**: Qodo or CodeAnt AI (30+ languages)
 
@@ -403,7 +403,7 @@ Return JSON array:
             messages=[{"role": "user", "content": prompt}]
         )
 
-        content = next(b.text for b in response.content if b.type == "text")
+        content = next((b.text for b in response.content if b.type == "text"), "")
         if '```json' in content:
             content = content.split('```json')[1].split('```')[0]
 
@@ -449,7 +449,7 @@ if __name__ == '__main__':
 Comprehensive AI code review combining:
 
 1. Multi-tool static analysis (SonarQube, CodeQL, Semgrep)
-2. State-of-the-art LLMs (GPT-5.4, Claude 4.6 Sonnet)
+2. State-of-the-art LLMs (GPT-5.4, Claude Sonnet 5.6)
 3. Seamless CI/CD integration (GitHub Actions, GitLab, Azure DevOps)
 4. 30+ language support with language-specific linters
 5. Actionable review comments with severity and fix examples

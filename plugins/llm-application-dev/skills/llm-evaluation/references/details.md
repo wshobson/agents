@@ -150,7 +150,7 @@ Provide ratings in JSON format:
         messages=[{"role": "user", "content": prompt}]
     )
 
-    text = next(block.text for block in message.content if block.type == "text")
+    text = next((block.text for block in message.content if block.type == "text"), "")
     return QualityRating(**json.loads(text))
 ```
 
@@ -198,7 +198,7 @@ Answer with JSON:
         messages=[{"role": "user", "content": prompt}]
     )
 
-    text = next(block.text for block in message.content if block.type == "text")
+    text = next((block.text for block in message.content if block.type == "text"), "")
     return ComparisonResult(**json.loads(text))
 
 async def compare_responses(
@@ -270,7 +270,7 @@ Respond in JSON:
         messages=[{"role": "user", "content": prompt}]
     )
 
-    text = next(block.text for block in message.content if block.type == "text")
+    text = next((block.text for block in message.content if block.type == "text"), "")
     return ReferenceEvaluation(**json.loads(text))
 ```
 

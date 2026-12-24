@@ -151,8 +151,8 @@ class CostOptimizer:
         self.token_usage = 0
         self.model_costs = {
             'gpt-5.4': 0.03,
-            'claude-4-sonnet': 0.015,
-            'claude-4-haiku': 0.0025
+            'claude-sonnet-5-6': 0.01,
+            'claude-haiku-5-5': 0.0005
         }
 
     def select_optimal_model(self, complexity):

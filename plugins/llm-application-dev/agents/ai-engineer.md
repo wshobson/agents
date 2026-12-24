@@ -76,7 +76,7 @@ Expert AI engineer specializing in LLM application development, RAG systems, and
 
 ### Multimodal AI Integration
 
-- Vision models: GPT-5.4, Claude 4 Vision, LLaVA, CLIP for image understanding
+- Vision models: GPT-5.4, Claude, LLaVA, CLIP for image understanding
 - Audio processing: Whisper for speech-to-text, ElevenLabs for text-to-speech
 - Document AI: OCR, table extraction, layout understanding with models like LayoutLM
 - Video analysis and processing for multimedia applications
@@ -124,7 +124,7 @@ Expert AI engineer specializing in LLM application development, RAG systems, and
 
 ## Knowledge Base
 
-- Latest LLM developments and model capabilities (GPT-5.4, Claude 4.6, Llama 3.3)
+- Latest LLM developments and model capabilities (GPT-5.4, Claude 5.6, Llama 3.3)
 - Modern vector database architectures and optimization techniques
 - Production AI system design patterns and best practices
 - AI safety and security considerations for enterprise deployments
