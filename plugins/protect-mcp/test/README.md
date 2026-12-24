@@ -83,7 +83,7 @@ bash plugins/protect-mcp/test/run-tests.sh
 bash plugins/review-agent-governance/test/run-tests.sh
 ```
 
-The repository's main CI does not run these shell suites.
+The repository's CI runs both suites on Node 22.
 
 Test 8 is a signature regression guard: flipping the `decision` field in a
 signed receipt must invalidate the Ed25519 signature, so `@veritasacta/verify`
