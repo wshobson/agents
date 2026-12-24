@@ -64,10 +64,18 @@ INSTALLED = ("plugins/", ".claude-plugin/")
 WORKSPACE_SETTINGS = (
     ".mcp.json",
     ".claude/",
+    ".codex/",
     ".cursor/mcp.json",
     ".cursor/hooks.json",
-    ".vscode/",
     ".devcontainer/",
+    ".gemini/",
+    ".github/copilot/",
+    ".github/hooks/",
+    ".opencode/",
+    ".pi/",
+    ".vscode/",
+    "opencode.json",
+    "opencode.jsonc",
 )
 
 BUNDLED_DIRS = frozenset({"node_modules", "bower_components", "site-packages"})
@@ -246,12 +254,13 @@ def scan_file(root: Path, path: str) -> Iterator[Finding]:
     if any(is_hidden(path, i) for i in range(len(path))):
         yield Finding(path, 1, "hidden-character")
     is_link = file.is_symlink() or file.is_dir()
-    if not installed:
+    if parts[0] != "plugins":
         # Both are found by name, so read the content only to tie a review to it.
         content = "" if is_link else file.read_bytes().decode("utf-8", "surrogateescape")
         if parts[-1].lower() == "skill.md":
             yield Finding(path, 1, "skill-outside-plugins", content)
-        if f"{path}/".startswith(WORKSPACE_SETTINGS):
+        # Some file systems ignore case, so a tool can open `.Claude/` as `.claude/`.
+        if f"{path}/".lower().startswith(WORKSPACE_SETTINGS):
             yield Finding(path, 1, "workspace-settings", content)
     if is_link:
         if installed:

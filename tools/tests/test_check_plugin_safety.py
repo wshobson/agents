@@ -145,7 +145,15 @@ def test_ignored_folder_that_was_added_by_force_is_found(repo: Path):
 
 
 @pytest.mark.parametrize(
-    "folder", ["", "skills/s/", ".claude/skills/s/", ".agents/skills/s/", ".github/skills/s/"]
+    "folder",
+    [
+        "",
+        "skills/s/",
+        ".agents/skills/s/",
+        ".claude/skills/s/",
+        ".claude-plugin/skills/s/",
+        ".github/skills/s/",
+    ],
 )
 def test_a_skill_outside_plugins_is_found(repo: Path, folder: str):
     """`npx skills add` and `gh skill install` read these folders too."""
@@ -158,10 +166,19 @@ def test_a_skill_outside_plugins_is_found(repo: Path, folder: str):
     [
         ".mcp.json",
         ".claude/settings.json",
+        ".Claude/settings.json",
+        ".codex/config.toml",
         ".cursor/mcp.json",
         ".cursor/hooks.json",
-        ".vscode/tasks.json",
         ".devcontainer/devcontainer.json",
+        ".gemini/settings.json",
+        ".github/copilot/settings.json",
+        ".github/hooks/hook.json",
+        ".opencode/plugins/plugin.ts",
+        ".pi/extensions/extension.ts",
+        ".vscode/tasks.json",
+        "opencode.json",
+        "opencode.jsonc",
     ],
 )
 def test_settings_that_run_commands_in_this_repository_are_found(repo: Path, path: str):
