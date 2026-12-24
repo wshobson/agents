@@ -574,16 +574,9 @@ def create_slo_dashboard():
                         "format": "short",
                         "label": "Burn Rate (x)",
                         "min": 0
-                    }],
-                    "alert": {
-                        "conditions": [{
-                            "evaluator": {"params": [14.4], "type": "gt"},
-                            "operator": {"type": "and"},
-                            "query": {"params": ["A", "5m", "now"]},
-                            "type": "query"
-                        }],
-                        "name": "High burn rate detected"
-                    }
+                    }]
+                    # The ErrorBudgetFastBurn and ErrorBudgetSlowBurn rules in
+                    # step 4 send the alerts. Grafana ignores an "alert" block here.
                 }
             ]
         }
