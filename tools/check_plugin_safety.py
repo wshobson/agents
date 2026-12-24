@@ -6,7 +6,9 @@ do as much harm as bad code. This check looks for the methods used in published 
 hidden characters, code hidden in encoded text, packages bundled with a skill, scripts
 downloaded and run in one step, and instructions to act without telling the user. It
 also fails on anything in a plugin that runs by itself, such as a hook or an MCP server,
-until a maintainer adds it to REVIEWED below.
+until a maintainer adds it to REVIEWED below. Outside the plugins it fails on any skill,
+because installers would offer it to users, and on settings that start a command for
+someone who opens this repository in a coding tool.
 
 A pass doesn't prove that a plugin is safe. A pull request can also edit this file, so
 a maintainer has to read every change to it.
@@ -57,6 +59,17 @@ REVIEWED = frozenset(
 # because coding agents also read AGENTS.md and the docs.
 INSTALLED = ("plugins/", ".claude-plugin/")
 
+# Settings that a coding tool or editor reads when someone opens this repository. They can
+# start a hook, a server or a task. A name with a slash at the end is a whole folder.
+WORKSPACE_SETTINGS = (
+    ".mcp.json",
+    ".claude/",
+    ".cursor/mcp.json",
+    ".cursor/hooks.json",
+    ".vscode/",
+    ".devcontainer/",
+)
+
 BUNDLED_DIRS = frozenset({"node_modules", "bower_components", "site-packages"})
 
 # Places in a plugin that Claude Code starts or puts on PATH without a request from the
@@ -68,6 +81,8 @@ SELF_RUNNING_KEYS = frozenset({"hooks", "mcpServers", "lspServers", "monitors", 
 
 MESSAGES = {
     "hidden-character": "invisible or control character, which can hide text from reviewers",
+    "skill-outside-plugins": "installers offer this skill to users; move it under plugins/",
+    "workspace-settings": "can run a command for anyone who opens this repository",
     "bundled-package": "package folder inside the repository; name the dependency instead",
     "not-plain-text": "not a plain text file, so reviewers can't read it",
     "link": "link or submodule, which can point outside the plugin",
@@ -230,7 +245,15 @@ def scan_file(root: Path, path: str) -> Iterator[Finding]:
 
     if any(is_hidden(path, i) for i in range(len(path))):
         yield Finding(path, 1, "hidden-character")
-    if file.is_symlink() or file.is_dir():
+    is_link = file.is_symlink() or file.is_dir()
+    if not installed:
+        # Both are found by name, so read the content only to tie a review to it.
+        content = "" if is_link else file.read_bytes().decode("utf-8", "surrogateescape")
+        if parts[-1].lower() == "skill.md":
+            yield Finding(path, 1, "skill-outside-plugins", content)
+        if f"{path}/".startswith(WORKSPACE_SETTINGS):
+            yield Finding(path, 1, "workspace-settings", content)
+    if is_link:
         if installed:
             yield Finding(path, 1, "link")
         return

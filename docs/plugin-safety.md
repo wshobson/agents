@@ -6,6 +6,10 @@ the rules in [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 - **Nothing hidden.** No invisible characters, encoded or minified code, binary
   files, or bundled packages such as a `node_modules` folder.
+- **Skills only in `plugins/`.** Installers such as `npx skills` also offer skills
+  from other folders, such as `skills/` and `.claude/skills/`. Don't add settings
+  that start a command for someone who opens this repository, such as `.mcp.json`
+  or `.vscode/`.
 - **The user stays informed.** No instruction to install, run, send, or skip
   something without telling the user, and none to ignore other instructions.
 - **Fixed sources.** Name an exact version or commit for anything that a hook,
