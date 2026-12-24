@@ -3,6 +3,7 @@
 ## Subscription Lifecycle Management
 
 ```python
+from calendar import monthrange
 from datetime import datetime, timedelta
 from enum import Enum
 
@@ -14,15 +15,18 @@ class SubscriptionStatus(Enum):
     PAUSED = "paused"
 
 class Subscription:
-    def __init__(self, customer_id, plan, billing_cycle_day=None):
+    def __init__(self, customer_id, plan):
         self.id = generate_id()
         self.customer_id = customer_id
         self.plan = plan
         self.status = SubscriptionStatus.TRIAL
         self.current_period_start = datetime.now()
         self.current_period_end = self.current_period_start + timedelta(days=plan.trial_days or 30)
-        self.billing_cycle_day = billing_cycle_day or self.current_period_start.day
+        self.billing_cycle_day = None  # Set from the start date in activate()
+        self.cancel_at_period_end = False
         self.trial_end = datetime.now() + timedelta(days=plan.trial_days) if plan.trial_days else None
+        if not plan.trial_days:
+            self.activate()  # No trial: the first paid period starts now
 
     def start_trial(self, trial_days):
         """Start trial period."""
@@ -30,10 +34,21 @@ class Subscription:
         self.trial_end = datetime.now() + timedelta(days=trial_days)
         self.current_period_end = self.trial_end
 
-    def activate(self):
-        """Activate subscription after trial or immediately."""
+    def activate(self, start=None):
+        """Activate subscription immediately, or from a given start such as the trial's end."""
         self.status = SubscriptionStatus.ACTIVE
-        self.current_period_start = datetime.now()
+        self.current_period_start = start or datetime.now()
+        # Always the start day. A fixed day, such as the 1st, needs a prorated first invoice
+        self.billing_cycle_day = self.current_period_start.day
+        self.current_period_end = self.calculate_next_billing_date()
+
+    def advance_billing_period(self):
+        """Start the next period once this one is paid, or end a subscription set to cancel."""
+        if self.cancel_at_period_end:
+            self.cancel(at_period_end=False)
+            return
+        self.status = SubscriptionStatus.ACTIVE
+        self.current_period_start = self.current_period_end
         self.current_period_end = self.calculate_next_billing_date()
 
     def mark_past_due(self):
@@ -45,7 +60,7 @@ class Subscription:
         """Cancel subscription."""
         if at_period_end:
             self.cancel_at_period_end = True
-            # Will cancel when current period ends
+            # advance_billing_period() cancels when the current period ends
         else:
             self.status = SubscriptionStatus.CANCELED
             self.canceled_at = datetime.now()
@@ -53,11 +68,20 @@ class Subscription:
     def calculate_next_billing_date(self):
         """Calculate next billing date based on interval."""
         if self.plan.interval == 'month':
-            return self.current_period_start + timedelta(days=30)
+            return self._add_months(1)
         elif self.plan.interval == 'year':
-            return self.current_period_start + timedelta(days=365)
+            return self._add_months(12)
         elif self.plan.interval == 'week':
             return self.current_period_start + timedelta(days=7)
+
+    def _add_months(self, months):
+        """Same billing day in a later month, or that month's last day if it is shorter."""
+        start = self.current_period_start
+        years, month = divmod(start.month - 1 + months, 12)
+        year, month = start.year + years, month + 1
+        # Use the billing day, not start.day: 31 Jan -> 28 Feb -> 31 Mar
+        day = min(self.billing_cycle_day or start.day, monthrange(year, month)[1])
+        return start.replace(year=year, month=month, day=day)
 ```
 
 ## Billing Cycle Processing
@@ -72,13 +96,28 @@ class BillingEngine:
         if datetime.now() < subscription.current_period_end:
             return
 
+        if subscription.status == SubscriptionStatus.TRIAL:
+            # The trial is free. A canceled trial ends here, others start their first paid period
+            if subscription.cancel_at_period_end:
+                subscription.cancel(at_period_end=False)
+            else:
+                # Start at the trial's end, so a late billing run doesn't move the billing day
+                subscription.activate(start=subscription.current_period_end)
+            return
+
+        # Past-due subscriptions belong to dunning. Paused and canceled ones are not billed.
+        # Resume with activate(): only setting ACTIVE would bill every paused month
+        if subscription.status != SubscriptionStatus.ACTIVE:
+            return
+
         # Generate invoice
         invoice = self.generate_invoice(subscription)
 
         # Attempt payment
         payment_result = self.charge_customer(
             subscription.customer_id,
-            invoice.total
+            invoice.total,
+            idempotency_key=f"{subscription.id}-{invoice.period_start:%Y-%m-%d}-0"
         )
 
         if payment_result.success:
@@ -109,7 +148,11 @@ class BillingEngine:
 
         # Add usage-based charges if applicable
         if subscription.has_usage_billing:
-            usage_charges = self.calculate_usage_charges(subscription)
+            usage_charges = self.calculate_usage_charges(
+                subscription,
+                subscription.current_period_start,
+                subscription.current_period_end
+            )
             invoice.add_line_item(
                 description="Usage charges",
                 amount=usage_charges
@@ -117,21 +160,27 @@ class BillingEngine:
 
         # Calculate tax
         tax = self.calculate_tax(invoice.subtotal, subscription.customer)
-        invoice.tax = tax
+        invoice.tax = tax['tax_amount']
 
         invoice.finalize()
         return invoice
 
-    def charge_customer(self, customer_id, amount):
-        """Charge customer using saved payment method."""
+    def charge_customer(self, customer_id, amount, idempotency_key):
+        """Charge customer using saved payment method.
+
+        Use one key per attempt: running the same attempt again must not charge twice,
+        and a later retry needs a new key or Stripe repeats the earlier decline.
+        Stripe can drop a key after 24 hours. After that, look up the charge before repeating it.
+        """
         customer = self.get_customer(customer_id)
 
         try:
             # Charge using payment processor
             charge = stripe.Charge.create(
                 customer=customer.stripe_id,
-                amount=int(amount * 100),  # Convert to cents
-                currency='usd'
+                amount=round(amount * 100),  # Cents. int() turns 19.99 into 1998
+                currency='usd',
+                idempotency_key=idempotency_key
             )
 
             return PaymentResult(success=True, transaction_id=charge.id)
@@ -162,7 +211,7 @@ class DunningManager:
         )
 
         # Send initial failure notification
-        self.send_dunning_email(subscription, 'payment_failed_first')
+        self.send_dunning_email(subscription, invoice, 'payment_failed_first')
 
         # Schedule retries
         self.schedule_retries(dunning_attempt)
@@ -172,36 +221,57 @@ class DunningManager:
         subscription = self.get_subscription(dunning_attempt.subscription_id)
         invoice = self.get_invoice(dunning_attempt.invoice_id)
 
+        if invoice.status == 'paid':
+            # The customer already paid, for example through the link in the email
+            # Check the period too: an old attempt must not skip a newer unpaid period
+            if (subscription.status == SubscriptionStatus.PAST_DUE
+                    and invoice.period_start == subscription.current_period_start):
+                subscription.advance_billing_period()
+            dunning_attempt.mark_resolved()
+            return
+
+        if subscription.status != SubscriptionStatus.PAST_DUE:
+            # Canceled or paused since the first failure: don't charge or reactivate
+            dunning_attempt.mark_resolved()
+            return
+
         # Attempt payment again
-        result = self.charge_customer(subscription.customer_id, invoice.total)
+        result = self.charge_customer(
+            subscription.customer_id,
+            invoice.total,
+            idempotency_key=(
+                f"{subscription.id}-{invoice.period_start:%Y-%m-%d}-{dunning_attempt.attempt_number}"
+            )
+        )
 
         if result.success:
             # Payment succeeded
             invoice.mark_paid()
-            subscription.status = SubscriptionStatus.ACTIVE
-            self.send_dunning_email(subscription, 'payment_recovered')
+            # Move past the paid period, or the next billing run charges for it again
+            subscription.advance_billing_period()
+            self.send_dunning_email(subscription, invoice, 'payment_recovered')
             dunning_attempt.mark_resolved()
         else:
             # Still failing
             dunning_attempt.attempt_number += 1
 
-            if dunning_attempt.attempt_number < len(self.retry_schedule):
-                # Schedule next retry
-                next_retry_config = self.retry_schedule[dunning_attempt.attempt_number]
+            if dunning_attempt.attempt_number <= len(self.retry_schedule):
+                # Schedule next retry. Attempt numbers start at 1, list positions at 0
+                next_retry_config = self.retry_schedule[dunning_attempt.attempt_number - 1]
                 dunning_attempt.next_retry = datetime.now() + timedelta(days=next_retry_config['days'])
-                self.send_dunning_email(subscription, next_retry_config['email_template'])
+                self.send_dunning_email(subscription, invoice, next_retry_config['email_template'])
             else:
                 # Exhausted retries, cancel subscription
                 subscription.cancel(at_period_end=False)
-                self.send_dunning_email(subscription, 'subscription_canceled')
+                self.send_dunning_email(subscription, invoice, 'subscription_canceled')
 
-    def send_dunning_email(self, subscription, template):
+    def send_dunning_email(self, subscription, invoice, template):
         """Send dunning notification to customer."""
         customer = self.get_customer(subscription.customer_id)
 
         email_content = self.render_template(template, {
             'customer_name': customer.name,
-            'amount_due': subscription.plan.amount,
+            'amount_due': invoice.total,  # Includes seats, usage and tax
             'update_payment_url': f"https://app.example.com/billing"
         })
 
@@ -227,8 +297,8 @@ class ProrationCalculator:
         # Days used on old plan
         days_used = (change_date - period_start).days
 
-        # Days remaining on new plan
-        days_remaining = (period_end - change_date).days
+        # Days remaining on new plan. Subtract, or a change at noon loses a day
+        days_remaining = total_days - days_used
 
         # Calculate prorated amounts
         unused_amount = (old_plan.amount / total_days) * days_remaining
@@ -249,7 +319,7 @@ class ProrationCalculator:
     def calculate_seat_proration(current_seats, new_seats, price_per_seat, period_start, period_end, change_date):
         """Calculate proration for seat changes."""
         total_days = (period_end - period_start).days
-        days_remaining = (period_end - change_date).days
+        days_remaining = total_days - (change_date - period_start).days
 
         # Additional seats charge
         additional_seats = new_seats - current_seats
@@ -285,13 +355,13 @@ class TaxCalculator:
         jurisdiction = self.get_tax_jurisdiction(customer)
 
         if not jurisdiction:
-            return 0
+            return {'tax_amount': 0, 'tax_rate': 0, 'jurisdiction': None, 'tax_type': None}
 
         # Get tax rate
         tax_rate = self.tax_rates.get(jurisdiction, 0)
 
         # Calculate tax
-        tax = amount * tax_rate
+        tax = round(amount * tax_rate, 2)
 
         return {
             'tax_amount': tax,
@@ -335,10 +405,12 @@ class TaxCalculator:
 
 ```python
 class Invoice:
-    def __init__(self, customer_id, subscription_id=None):
+    def __init__(self, customer_id, subscription_id=None, period_start=None, period_end=None):
         self.id = generate_invoice_number()
         self.customer_id = customer_id
         self.subscription_id = subscription_id
+        self.period_start = period_start
+        self.period_end = period_end
         self.status = 'draft'
         self.line_items = []
         self.subtotal = 0
