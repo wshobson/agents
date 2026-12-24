@@ -165,7 +165,7 @@ Beginning Cash Balance
 - CapEx
 = Ending Cash Balance
 
-Monthly Burn = Revenue - Expenses (if negative)
+Monthly Burn = Expenses - Revenue (if positive)
 Runway = Cash Balance / Monthly Burn Rate
 ```
 
