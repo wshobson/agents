@@ -18,12 +18,10 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from plugin_eval.layers.judge import (
-    _DIMENSION_SOURCES,
     JUDGE_DIMENSIONS,
     RUBRIC_STEP,
     JudgeAnalyzer,
     JudgeConfig,
-    _panel_score,
     judge_fingerprint,
 )
 from plugin_eval.models import MAX_JUDGES, LayerResult
@@ -291,6 +289,11 @@ class CalibrationRun:
                     skills[label.skill_digest] = parse_skill(skill_dir)
                 except (OSError, ValueError) as exc:
                     raise CalibrationError(f"can't read skill {label.skill}: {exc}") from exc
+                # The judge must see the version the label is about, not a later edit.
+                if skill_digest(skill_dir) != label.skill_digest:
+                    raise CalibrationError(
+                        f"skill {label.skill} changed while it was being read. Run this again"
+                    )
         return cls(sha256, counted, excluded, skills)
 
     def execute(self, judges: int, concurrency: int) -> CalibrationReport:
@@ -416,20 +419,13 @@ class CalibrationGate:
         The layer score stays the judge's own mean, and every raw score stays in the
         metadata. Neither affects the composite, which reads only the sub-scores.
         """
-        metadata = judge_result.metadata
         dimensions = {}
-        for dim, (source, key) in _DIMENSION_SOURCES.items():
-            status, reason = judge_status(self.report.dimensions.get(dim), self.floor)
+        for dim in JUDGE_DIMENSIONS:
             raw = judge_result.sub_scores.get(dim)
-            # A single judge's reply is read leniently, but `calibrate` counts one like
-            # `true` or 1.2 as No Answer. Several judges' replies are already checked.
-            if (
-                status == "calibrated"
-                and raw is not None
-                and "judges" not in metadata
-                and _panel_score(metadata[source], key) is None
-            ):
-                status, reason = "no answer", "the judge's reply isn't a score from 0 to 1"
+            if raw is None:
+                status, reason = "unmeasured", "the judge gave no usable score"
+            else:
+                status, reason = judge_status(self.report.dimensions.get(dim), self.floor)
             dimensions[dim] = {"judge_score": raw, "status": status, "reason": reason}
         kept = {
             dim: score
@@ -440,7 +436,7 @@ class CalibrationGate:
             update={
                 "sub_scores": kept,
                 "metadata": {
-                    **metadata,
+                    **judge_result.metadata,
                     "calibration": {
                         "floor": self.floor,
                         "report_created": self.report.created,

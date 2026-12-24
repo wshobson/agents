@@ -207,6 +207,9 @@ def summarize_dimension(scores: list[float | None]) -> dict[str, Any]:
 class JudgeConfig:
     judges: int = 1
     concurrency: int = 4
+    # Read a single judge's reply as strictly as a panel's. `score --calibration` needs
+    # this, because `calibrate` counts a reply like `true` or 5 as No Answer.
+    strict: bool = False
 
     def __post_init__(self) -> None:
         if self.judges < 1:
@@ -244,14 +247,16 @@ class JudgeAnalyzer:
 
         raw_scores: dict[str, float | None]
         judge_metadata: dict[str, Any]
-        if len(replies) == 1:
+        if len(replies) == 1 and not self.config.strict:
             raw_scores = {
                 dim: _measured_score(replies[0][source], key)
                 for dim, (source, key) in _DIMENSION_SOURCES.items()
             }
-            judge_metadata = replies[0]
         else:
             raw_scores = {dim: summary["mean"] for dim, summary in dimensions.items()}
+        if len(replies) == 1:
+            judge_metadata = replies[0]
+        else:
             judge_metadata = {
                 "judges": {
                     "requested": len(replies),

@@ -26,6 +26,7 @@ from plugin_eval.layers import judge as judge_module
 from plugin_eval.layers import monte_carlo
 from plugin_eval.layers.judge import judge_fingerprint
 from plugin_eval.models import Depth, EvalConfig, LayerResult
+from plugin_eval.parser import parse_skill
 from plugin_eval.snapshot import skill_digest
 
 ORCHESTRATION = "orchestration_fitness"
@@ -399,11 +400,65 @@ class TestCalibrate:
         assert "would overwrite the label file" in result.stderr
         assert judge.calls == 0
 
+    @pytest.mark.parametrize("target", ["missing/report.json", "report.json"])
+    def test_symlink_to_nowhere_is_refused_before_any_call(self, ws, canned, target):
+        judge = canned([0.5])
+        ws.report_path = ws.root / "link.json"
+        ws.report_path.symlink_to(ws.root / target)
+        result = ws.calibrate([ws.label(0, 0.5)])
+        if target == "report.json":  # its directory exists, so the report can be made there
+            assert result.exit_code == 0, result.output
+            assert ws.report_path.is_symlink()
+            assert (ws.root / target).is_file()
+        else:
+            assert result.exit_code == 2
+            assert "can't write a report" in result.stderr
+            assert judge.calls == 0
+
+    def test_symlink_loop_is_refused(self, ws):
+        ws.report_path.symlink_to(ws.report_path)
+        assert ws.calibrate([ws.label(0, 0.5)]).exit_code == 2
+
     def test_existing_report_is_replaced(self, ws, canned):
         canned([0.5])
         ws.report_path.write_text("old")
+        ws.report_path.chmod(0o640)
         assert ws.calibrate([ws.label(0, 0.5)]).exit_code == 0
         assert ws.report()["dimensions"][ORCHESTRATION]["agreed"] == 1
+        assert ws.report_path.stat().st_mode & 0o777 == 0o640
+
+    def test_interrupted_write_keeps_the_old_report(self, ws, canned, monkeypatch):
+        canned([0.5])
+        labels = [ws.label(0, 0.5)]
+        ws.report_path.write_text("old")
+        write_text = Path.write_text
+
+        def stop_halfway(path, data, **kwargs):
+            if "judge_fingerprint" not in data:
+                return write_text(path, data, **kwargs)
+            write_text(path, data[:50], **kwargs)
+            raise OSError("disk full")
+
+        monkeypatch.setattr(Path, "write_text", stop_halfway)
+        assert ws.calibrate(labels).exit_code != 0
+        assert ws.report_path.read_text() == "old"
+        assert {p.name for p in ws.root.iterdir()} == {"labels.json", "report.json", "s00"}
+
+    def test_skill_edited_during_the_checks_is_refused(self, ws, canned, monkeypatch):
+        judge = canned([0.5])
+        label = ws.label(0, 0.5)
+
+        def edit_then_parse(skill_dir):
+            with (skill_dir / "SKILL.md").open("a") as f:
+                f.write("One more rule.\n")
+            return parse_skill(skill_dir)
+
+        monkeypatch.setattr("plugin_eval.calibration.parse_skill", edit_then_parse)
+        result = ws.calibrate([label])
+        assert result.exit_code == 2
+        assert "changed while it was being read" in result.stderr
+        assert judge.calls == 0
+        assert not ws.report_path.exists()
 
 
 class TestGate:
@@ -511,8 +566,8 @@ class TestGate:
         row = f"| judge | {score:.3f} ({len(withheld)} of 4 dimensions withheld) | 0 |"
         assert row in ws.score().stdout.splitlines()
 
-    @pytest.mark.parametrize(("reply", "raw"), [(True, 1.0), (1.2, 1.2), (-0.1, -0.1)])
-    def test_reply_that_calibrate_would_not_count_is_left_out(self, ws, canned, reply, raw):
+    @pytest.mark.parametrize("reply", [True, 1.2, -0.1, 5, 10**400])
+    def test_reply_that_calibrate_would_not_count_is_left_out(self, ws, canned, reply):
         canned(SPREAD)
         ws.spread_report()
         canned([reply])
@@ -520,12 +575,14 @@ class TestGate:
         assert result.exit_code == 0, result.output
         layer = json.loads(result.stdout)["layers"][1]
         assert layer["sub_scores"] == {}
+        assert layer["score"] == pytest.approx(0.8)  # (0.9 + 0.75 + 0.75) / 3
+        assert layer["metadata"]["orchestration"] == {"score": reply}
         assert layer["metadata"]["calibration"]["dimensions"][ORCHESTRATION] == {
-            "judge_score": raw,
-            "status": "no answer",
-            "reason": "the judge's reply isn't a score from 0 to 1",
+            "judge_score": None,
+            "status": "unmeasured",
+            "reason": "the judge gave no usable score",
         }
-        assert "orchestration_fitness (no answer)" in " ".join(result.stderr.split())
+        assert "could not measure orchestration_fitness;" in " ".join(result.stderr.split())
 
     def test_failed_call_is_unmeasured_rather_than_withheld(self, ws, canned):
         canned(SPREAD)
@@ -534,7 +591,7 @@ class TestGate:
         layer = json.loads(ws.score("--output", "json").stdout)["layers"][1]
         calibration = layer["metadata"]["calibration"]
         assert calibration["dimensions"][ORCHESTRATION]["judge_score"] is None
-        assert calibration["dimensions"][ORCHESTRATION]["status"] == "calibrated"
+        assert calibration["dimensions"][ORCHESTRATION]["status"] == "unmeasured"
         assert calibration["withheld"] == ["triggering_accuracy", "output_quality", SCOPE]
         assert layer["metadata"]["unmeasured"] == [ORCHESTRATION]
 

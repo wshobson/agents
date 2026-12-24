@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 from pathlib import Path
 
 import typer
@@ -212,6 +213,30 @@ def certify(
         raise typer.Exit(code=exit_code)
 
 
+def _can_replace(path: Path) -> bool:
+    """Whether _replace_text can write here. A symlink counts as the file it points to."""
+    try:
+        target = path.resolve()
+    except (OSError, RuntimeError):  # a symlink loop
+        return False
+    if target.exists() and not (target.is_file() and os.access(target, os.W_OK)):
+        return False
+    return target.parent.is_dir() and os.access(target.parent, os.W_OK | os.X_OK)
+
+
+def _replace_text(path: Path, text: str) -> None:
+    """Write a file in one step, so an interrupted run leaves the old one complete."""
+    target = path.resolve()
+    draft = target.with_name(f".{target.name}.{os.getpid()}.tmp")
+    try:
+        draft.write_text(text, encoding="utf-8")
+        if target.exists():
+            shutil.copymode(target, draft)
+        draft.replace(target)
+    finally:
+        draft.unlink(missing_ok=True)
+
+
 @app.command()
 def calibrate(
     labels: Path = typer.Argument(..., help="JSON file of human-reviewed labels"),  # noqa: B008
@@ -221,8 +246,7 @@ def calibrate(
 ) -> None:
     """Compare the LLM judge with human labels and write a report for `score --calibration`."""
     # Find an unusable report path now, not after paying for the model calls.
-    writable = os.access(report if report.exists() else report.parent, os.W_OK)
-    if report.is_dir() or not report.parent.is_dir() or not writable:
+    if not _can_replace(report):
         raise _refuse(f"can't write a report to {report}")
     # samefile also catches hard links and, where case doesn't matter, LABELS.json.
     if report.exists() and labels.exists() and report.samefile(labels):
@@ -242,7 +266,7 @@ def calibrate(
         result = run.execute(judges, concurrency)
     except CalibrationError as exc:
         raise _refuse(exc, code=1) from exc
-    report.write_text(result.model_dump_json(indent=2) + "\n", encoding="utf-8")
+    _replace_text(report, result.model_dump_json(indent=2) + "\n")
     typer.echo(format_report(result))
 
     partial = sum(0 < r.judges_answered < judges for r in result.results)

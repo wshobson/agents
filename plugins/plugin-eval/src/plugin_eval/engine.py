@@ -90,6 +90,7 @@ class EvalEngine:
 
             judge_config = JudgeConfig(
                 judges=self.config.judges,
+                strict=self._calibration is not None,
                 concurrency=self.config.concurrency,
             )
             judge = JudgeAnalyzer(judge_config)
