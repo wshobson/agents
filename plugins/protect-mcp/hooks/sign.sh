@@ -18,15 +18,14 @@ process.stdin.on("data", d => { s += d; }).on("end", () => {
 });
 ') || exit 1
 
-HOOKS_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 PROJECT_DIR=$(cd "${CLAUDE_PROJECT_DIR:-.}" 2>/dev/null && pwd -P)
-if [ -z "$PROJECT_DIR" ] || [ -z "$HOOKS_DIR" ]; then
-  echo "protect-mcp: cannot resolve the project or plugin directory; no receipt recorded." >&2
+if [ -z "$PROJECT_DIR" ]; then
+  echo "protect-mcp: cannot resolve the project directory; no receipt recorded." >&2
   exit 1
 fi
 
-# The signer runs from another directory, so a relative TMPDIR would put
-# Node's cache in the plugin.
+# The signer runs from another directory, so a relative TMPDIR would point
+# at the wrong place.
 case "${TMPDIR:-/}" in
   /*) ;;
   *) export TMPDIR="$PWD/$TMPDIR" ;;
@@ -39,12 +38,13 @@ case "$receipts" in /*) ;; *) receipts="$PROJECT_DIR/$receipts" ;; esac
 key="${PROTECT_MCP_KEY:-protect-mcp.key}"
 case "$key" in /*) ;; *) key="$PROJECT_DIR/$key" ;; esac
 
-# Run the signer from the plugin directory: npx looks in the current project's
-# node_modules and .npmrc first, and the agent can write both (#914).
+# Run the signer from /: npx runs programs from node_modules in the current
+# folder and every parent first, and the agent can write to some of them (#914).
+# --ignore-scripts keeps the install scripts of its dependencies from running.
 #
 # --format claude would read stdin again after the parser consumed it and fail.
 # Capture the ordinary CLI summary while preserving stderr and nonzero exits.
-result=$(cd "$HOOKS_DIR" && npx --yes protect-mcp@0.32.5 sign --tool "$tool" \
+result=$(cd / && npx --yes --ignore-scripts protect-mcp@0.32.5 sign --tool "$tool" \
   --receipts "$receipts" \
   --key "$key" </dev/null)
 rc=$?

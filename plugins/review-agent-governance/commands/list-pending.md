@@ -35,20 +35,21 @@ not log them.
 ## Check a command against the policy
 
 To check whether a specific command is denied right now, run the policy
-evaluation in a shell. Exit 2 means the policy denies it, and exit 0 means it
-is allowed:
+evaluation in a shell at the project root. Exit 2 means the policy denies it,
+and exit 0 means it is allowed. `npx` starts in `/`, because it runs programs
+from `node_modules` in the current folder and its parents first:
 
 ```bash
-npx protect-mcp@0.32.5 evaluate --policy ./review-governance.cedar \
-  --tool Bash --input '{"command":"gh pr review 42 --approve"}'
+(cd / && npx protect-mcp@0.32.5 evaluate --policy "$OLDPWD/review-governance.cedar" \
+  --tool Bash --input '{"command":"gh pr review 42 --approve"}')
 ```
 
 For an MCP tool, add the tool name without the server, as the hook does:
 
 ```bash
-npx protect-mcp@0.32.5 evaluate --policy ./review-governance.cedar \
+(cd / && npx protect-mcp@0.32.5 evaluate --policy "$OLDPWD/review-governance.cedar" \
   --tool mcp__github__merge_pull_request --input '{"pullNumber":42}' \
-  --context '{"mcp_tool":"merge_pull_request"}'
+  --context '{"mcp_tool":"merge_pull_request"}')
 ```
 
 The evaluation ignores the approval flag, so it shows what the policy does

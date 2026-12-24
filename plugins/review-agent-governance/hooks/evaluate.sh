@@ -144,9 +144,10 @@ if [ -n "$FLAG" ] && [ -f "$FLAG" ]; then
   fi
 fi
 
-# Run the evaluator from the plugin directory: npx looks in the current
-# project's node_modules and .npmrc first, and the agent can write both (#914).
-(cd "$HOOKS_DIR" && npx protect-mcp@0.32.5 evaluate --policy "$POLICY" --tool "$tool" --input "$input" --context "$context")
+# Run the evaluator from /: npx runs programs from node_modules in the current
+# folder and every parent first, and the agent can write to some of them (#914).
+# --ignore-scripts keeps the install scripts of its dependencies from running.
+(cd / && npx --ignore-scripts protect-mcp@0.32.5 evaluate --policy "$POLICY" --tool "$tool" --input "$input" --context "$context")
 rc=$?
 if [ "$rc" -eq 2 ] && [ "$window" = open ]; then
   echo "review-agent-governance: an approval window is open, but it lifts only the review rules and this call is denied without them. If the user wants a window to lift that rule, see \"What a window lifts\" in the plugin README." >&2

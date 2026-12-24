@@ -148,6 +148,11 @@ approval window for those. Other limits:
 - The policy file itself sits in the project, so the agent can rewrite or
   delete `./review-governance.cedar`. With `REVIEW_GOVERNANCE_POLICY` unset
   and no policy file, every call is allowed.
+- `npx` runs protect-mcp from npm's cache in `~/.npm/_npx`. An agent that can
+  write there can replace the evaluator, so don't add `~/.npm` to the folders
+  the sandbox may write to. `npx` also installs the newest matching version of
+  each dependency. To skip versions published in the last week, set
+  `min-release-age=7` in `~/.npmrc` (npm 11.10 or later).
 
 ## Installation
 
@@ -274,14 +279,16 @@ them with the public key from `./review-governance.key`:
 
 ```bash
 PUB=$(node -p 'JSON.parse(require("fs").readFileSync("./review-governance.key")).publicKey')
-npx @veritasacta/verify@0.11.1 --replay-chain ./review-receipts/receipts.jsonl --key "$PUB"
+# npx runs programs from node_modules in the current folder and its parents first.
+# Start it in /, because the agent can write in the project and in /tmp.
+(cd / && npx @veritasacta/verify@0.11.1 --replay-chain "$OLDPWD/review-receipts/receipts.jsonl" --key "$PUB")
 ```
 
 To add a signed record of an approval, emit a separate receipt. protect-mcp
 0.32.5 receives only the name `approve-review` here, not the approval reason:
 
 ```bash
-npx protect-mcp@0.32.5 sign --tool approve-review --receipts ./review-receipts/ --key ./review-governance.key
+(cd / && npx protect-mcp@0.32.5 sign --tool approve-review --receipts "$OLDPWD/review-receipts/" --key "$OLDPWD/review-governance.key")
 ```
 
 ### Listing pending or denied actions
