@@ -244,6 +244,7 @@ data:
         timeout: 10s
 
     exporters:
+      # Needs Collector 0.144.0 or later for the otlp_grpc name.
       otlp_grpc/jaeger:
         endpoint: jaeger-collector:4317
         tls:
