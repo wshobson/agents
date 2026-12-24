@@ -259,7 +259,7 @@ groups:
             datasourceUid: prometheus
             model:
               refId: A
-              expr: (sum(rate(http_requests_total{status=~"5.."}[5m])) / sum(rate(http_requests_total[5m]))) * 100
+              expr: ((sum(rate(http_requests_total{status=~"5.."}[5m])) or vector(0)) / sum(rate(http_requests_total[5m]))) * 100
               instant: true
           - refId: B
             datasourceUid: __expr__
