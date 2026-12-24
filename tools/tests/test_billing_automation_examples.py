@@ -164,6 +164,17 @@ def test_an_invoice_the_customer_paid_is_not_retried(shop: _Shop) -> None:
     assert shop.charges == [("2026-04-01", 10725)]
 
 
+@pytest.mark.parametrize("status", ["PAUSED", "CANCELED"])
+def test_a_retry_leaves_paused_and_canceled_customers_alone(shop: _Shop, status: str) -> None:
+    shop.declines = 1
+    shop.bill(datetime(2026, 3, 1))
+    shop.subscription.status = shop.status[status]
+    shop.retry()
+
+    assert shop.charges == []
+    assert shop.subscription.status is shop.status[status]
+
+
 def test_every_scheduled_retry_runs_before_canceling(shop: _Shop) -> None:
     shop.declines = 9
     shop.bill(datetime(2026, 3, 1))
@@ -197,11 +208,12 @@ def test_cancel_at_period_end_stops_after_the_last_period(shop: _Shop) -> None:
 
 
 @pytest.mark.parametrize("canceled", [False, True])
-def test_a_trial_is_free(canceled: bool) -> None:
+@pytest.mark.parametrize("billing_run", [datetime(2026, 1, 24), datetime(2026, 1, 25, 6)])
+def test_a_trial_is_free(billing_run: datetime, canceled: bool) -> None:
     shop = _Shop(datetime(2026, 1, 10), trial_days=14)
     if canceled:
         shop.subscription.cancel()
-    shop.bill(datetime(2026, 1, 24))
+    shop.bill(billing_run)
     shop.bill(datetime(2026, 2, 10))
     shop.bill(datetime(2026, 2, 24))
 

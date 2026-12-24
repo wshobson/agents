@@ -32,10 +32,10 @@ class Subscription:
         self.trial_end = datetime.now() + timedelta(days=trial_days)
         self.current_period_end = self.trial_end
 
-    def activate(self):
-        """Activate subscription after trial or immediately."""
+    def activate(self, start=None):
+        """Activate subscription immediately, or from a given start such as the trial's end."""
         self.status = SubscriptionStatus.ACTIVE
-        self.current_period_start = datetime.now()
+        self.current_period_start = start or datetime.now()
         if self.billing_cycle_day is None:
             self.billing_cycle_day = self.current_period_start.day
         self.current_period_end = self.calculate_next_billing_date()
@@ -99,7 +99,8 @@ class BillingEngine:
             if subscription.cancel_at_period_end:
                 subscription.cancel(at_period_end=False)
             else:
-                subscription.activate()
+                # Start at the trial's end, so a late billing run doesn't move the billing day
+                subscription.activate(start=subscription.current_period_end)
             return
 
         # Past-due subscriptions belong to dunning. Paused and canceled ones are not billed
@@ -220,6 +221,11 @@ class DunningManager:
             # The customer already paid, for example through the link in the email
             if subscription.status == SubscriptionStatus.PAST_DUE:
                 subscription.advance_billing_period()
+            dunning_attempt.mark_resolved()
+            return
+
+        if subscription.status != SubscriptionStatus.PAST_DUE:
+            # Canceled or paused since the first failure: don't charge or reactivate
             dunning_attempt.mark_resolved()
             return
 
