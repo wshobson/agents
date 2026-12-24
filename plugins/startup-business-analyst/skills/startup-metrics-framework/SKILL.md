@@ -216,7 +216,7 @@ Pipeline Coverage = Total Pipeline Value / Quota
 2. Unit economics (LTV:CAC > 3, payback < 18 months)
 3. Net dollar retention (> 100%)
 4. Burn multiple (< 2.0)
-5. Magic number (> 0.5)
+5. Magic number (> 0.5 at least, > 0.75 is efficient)
 
 **Mature tracking:**
 
