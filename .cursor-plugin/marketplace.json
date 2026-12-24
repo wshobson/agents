@@ -634,7 +634,7 @@
     {
       "name": "kubernetes-operations",
       "source": "./plugins/kubernetes-operations",
-      "version": "1.2.5",
+      "version": "1.2.6",
       "description": "Kubernetes manifest generation, networking configuration, security policies, observability setup, GitOps workflows, and auto-scaling",
       "author": {
         "name": "Seth Hobson",
