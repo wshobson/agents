@@ -102,7 +102,7 @@ class TestDefaultUnchanged:
             "output_quality": {"score": 0.75},
             "scope": {"score": 0.75},
             "unmeasured": [],
-            "model_usage": {"claude-haiku-4-5-20251001": 10, "claude-sonnet-5": 30},
+            "model_usage": {"claude-haiku-5-5": 10, "claude-sonnet-5-6": 30},
         }
 
     def test_default_cli_run_prints_nothing_about_judges(self, canned, sample_skill_dir):
@@ -214,8 +214,8 @@ class TestThreeJudges:
         assert [r["scope"] for r in replies] == [{"score": 0.25}, FAILED, {"score": 0.75}]
         # 10 tokens a call: 3 triggering calls on Haiku, 9 others on Sonnet.
         assert result.metadata["model_usage"] == {
-            "claude-haiku-4-5-20251001": 30,
-            "claude-sonnet-5": 90,
+            "claude-haiku-5-5": 30,
+            "claude-sonnet-5-6": 90,
         }
 
 

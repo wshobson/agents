@@ -106,7 +106,7 @@ async def generate_hypothetical(state: HyDEState) -> HyDEState:
     """Generate hypothetical document for better retrieval."""
     messages = hyde_prompt.format_messages(question=state["question"])
     response = await llm.ainvoke(messages)
-    return {"hypothetical_doc": response.content}
+    return {"hypothetical_doc": response.text}
 
 async def retrieve_with_hyde(state: HyDEState) -> HyDEState:
     """Retrieve using hypothetical document."""
@@ -458,7 +458,7 @@ class RAGResponse(BaseModel):
     reasoning: str = Field(description="Brief reasoning for the answer")
 
 # Use with structured output
-structured_llm = llm.with_structured_output(RAGResponse)
+structured_llm = llm.with_structured_output(RAGResponse, method="json_schema")
 ```
 
 ## Evaluation Metrics

@@ -41,9 +41,9 @@ Score 1.0 — Perfectly calibrated: Minimal surface area, maximum cohesion, idea
 # ---------------------------------------------------------------------------
 
 _MODEL_MAP: dict[str, str] = {
-    "haiku": "claude-haiku-4-5-20251001",
-    "sonnet": "claude-sonnet-5",
-    "opus": "claude-opus-4-8",
+    "haiku": "claude-haiku-5-5",
+    "sonnet": "claude-sonnet-5-6",
+    "opus": "claude-opus-5-6",
 }
 
 
@@ -88,7 +88,7 @@ def _extract_and_parse(messages: list) -> dict:
 async def query_llm(
     prompt: str,
     system: str = "",
-    model: str = "claude-sonnet-5",
+    model: str = "claude-sonnet-5-6",
     usage_sink: dict[str, int] | None = None,
 ) -> dict:
     """Call Claude via the Agent SDK and return a parsed JSON dict.
@@ -147,6 +147,26 @@ def _measured_score(result: Any, key: str) -> float | None:
         return None
     val = result.get(key)
     return float(val) if isinstance(val, (int, float)) else None
+
+
+def _predictions_f1(reply: Any) -> float | None:
+    """F1 of the triggering predictions, or None if they can't be scored."""
+    predictions = reply.get("predictions") if isinstance(reply, dict) else None
+    if not isinstance(predictions, list):
+        return None
+    pairs = []
+    for p in predictions:
+        if not isinstance(p, dict):
+            return None
+        should, would = p.get("should_trigger"), p.get("would_trigger")
+        if not isinstance(should, bool) or not isinstance(would, bool):
+            return None
+        pairs.append((should, would))
+    if not any(should for should, _ in pairs):
+        return None
+    hits = sum(should and would for should, would in pairs)
+    misses = sum(should != would for should, would in pairs)
+    return 2 * hits / (2 * hits + misses)
 
 
 # Dimension -> (assessment it comes from, key that holds the score in the reply)
@@ -348,13 +368,12 @@ Return JSON matching this schema:
   "predictions": [
     {{"prompt": "...", "should_trigger": true, "would_trigger": true}},
     ...
-  ],
-  "precision": <float 0-1>,
-  "recall": <float 0-1>,
-  "f1": <float 0-1>
+  ]
 }}"""
 
-        return await self._query(prompt, system, model, usage_sink)
+        reply = await self._query(prompt, system, model, usage_sink)
+        f1 = _predictions_f1(reply)
+        return reply if f1 is None else {**reply, "f1": f1}
 
     async def assess_orchestration(
         self, skill: Path | ParsedSkill, usage_sink: dict[str, int] | None = None

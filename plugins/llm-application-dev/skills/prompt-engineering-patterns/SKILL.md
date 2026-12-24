@@ -85,8 +85,8 @@ class SQLQuery(BaseModel):
     tables_used: list[str] = Field(description="List of tables referenced")
 
 # Initialize model with structured output
-llm = ChatAnthropic(model="claude-sonnet-5")
-structured_llm = llm.with_structured_output(SQLQuery)
+llm = ChatAnthropic(model="claude-sonnet-5-6")
+structured_llm = llm.with_structured_output(SQLQuery, method="json_schema")
 
 # Create prompt template
 prompt = ChatPromptTemplate.from_messages([

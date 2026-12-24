@@ -194,8 +194,8 @@
     },
     {
       "name": "llm-application-dev",
-      "description": "LLM application development with LangGraph, RAG systems, vector search, and AI agent architectures for Claude 4.6 and GPT-5.4",
-      "version": "2.0.14",
+      "description": "LLM application development with LangGraph, RAG systems, vector search, and AI agent architectures for Claude and GPT models",
+      "version": "2.0.15",
       "author": {
         "name": "Seth Hobson",
         "email": "seth@major7apps.com"
@@ -222,7 +222,7 @@
       "name": "agent-orchestration",
       "source": "./plugins/agent-orchestration",
       "description": "Multi-agent system optimization, agent improvement workflows, and context management",
-      "version": "1.2.3",
+      "version": "1.2.4",
       "author": {
         "name": "Seth Hobson",
         "email": "seth@major7apps.com"
@@ -430,7 +430,7 @@
       "name": "performance-testing-review",
       "source": "./plugins/performance-testing-review",
       "description": "Performance analysis, test coverage review, and AI-powered code quality assessment",
-      "version": "1.2.3",
+      "version": "1.2.4",
       "author": {
         "name": "Seth Hobson",
         "email": "seth@major7apps.com"
@@ -1067,7 +1067,7 @@
       "name": "plugin-eval",
       "source": "./plugins/plugin-eval",
       "description": "Static lint for Claude Code plugins and skills, with experimental LLM scoring for skills",
-      "version": "0.1.10",
+      "version": "0.1.11",
       "author": {
         "name": "Seth Hobson"
       },

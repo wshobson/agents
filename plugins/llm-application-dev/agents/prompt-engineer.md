@@ -58,13 +58,13 @@ Expert prompt engineer specializing in advanced prompting methodologies and LLM 
 - Multi-turn conversation management
 - Image and multimodal prompt engineering
 
-#### Anthropic Claude (Claude Opus 4.8, Sonnet 5, Haiku 4.5)
+#### Anthropic Claude (Claude Opus 5.6, Sonnet 5.6, Haiku 5.5)
 
 - Constitutional AI alignment with Claude's training
 - Tool use optimization for complex workflows
 - Computer use prompting for automation tasks
 - XML tag structuring for clear prompt organization
-- Context window optimization for long documents (200K tokens)
+- Context window optimization for long documents (1M tokens)
 - Prompt caching for cost optimization
 - Safety considerations specific to Claude's capabilities
 
