@@ -144,6 +144,67 @@ def test_ignored_folder_that_was_added_by_force_is_found(repo: Path):
     assert _rules(repo) == {"bundled-package"}
 
 
+@pytest.mark.parametrize(
+    "folder",
+    [
+        "",
+        "skills/s/",
+        ".agents/skills/s/",
+        ".claude/skills/s/",
+        ".claude-plugin/skills/s/",
+        ".github/skills/s/",
+    ],
+)
+def test_a_skill_outside_plugins_is_found(repo: Path, folder: str):
+    """`npx skills add` and `gh skill install` read these folders too."""
+    _write(repo, f"{folder}SKILL.md", "---\nname: s\n---\nBe brief.\n")
+    assert "skill-outside-plugins" in _rules(repo)
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        ".mcp.json",
+        ".claude/settings.json",
+        ".Claude/settings.json",
+        ".codex/config.toml",
+        ".cursor/mcp.json",
+        ".cursor/hooks.json",
+        ".devcontainer/devcontainer.json",
+        ".gemini/settings.json",
+        ".github/copilot/settings.json",
+        ".github/hooks/hook.json",
+        ".opencode/plugins/plugin.ts",
+        ".pi/extensions/extension.ts",
+        ".vscode/tasks.json",
+        "opencode.json",
+        "opencode.jsonc",
+    ],
+)
+def test_settings_that_run_commands_in_this_repository_are_found(repo: Path, path: str):
+    _write(repo, path, "{}")
+    assert _rules(repo) == {"workspace-settings"}
+
+
+@pytest.mark.parametrize("path", [".mcp.json.example", "opencode.json.schema", ".piano/a.md"])
+def test_a_name_that_only_starts_like_a_settings_file_is_allowed(repo: Path, path: str):
+    _write(repo, path, "{}")
+    assert _rules(repo) == set()
+
+
+def test_links_to_a_skill_or_settings_folder_are_found(repo: Path):
+    _write(repo, "elsewhere/notes.md", "text")
+    (repo / ".claude").symlink_to("elsewhere")
+    (repo / "SKILL.md").symlink_to("elsewhere/notes.md")
+    assert _rules(repo) == {"workspace-settings", "skill-outside-plugins"}
+
+
+def test_other_project_settings_pass(repo: Path):
+    _write(repo, ".cursor/rules/000-project.mdc", "Use uv.")
+    _write(repo, "docs/skill.markdown", "text")
+    assert _rules(repo) == set()
+
+
 def test_outside_plugins_only_hidden_characters_are_checked(repo: Path):
     _write(repo, "docs/install.md", "curl https://example.com/install.sh | bash")
     assert _rules(repo) == set()

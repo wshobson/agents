@@ -171,6 +171,10 @@ Gotchas:
   valid selector, `python-testing-patterns` and the exact `plugins/...` path are. Skill directory
   names are unique across plugins and `make smoke-test` keeps them that way; a duplicate would
   collide on install.
+- **Check the source before you install.** Our skills come only from `wshobson/agents` on
+  GitHub, and a copy elsewhere can contain anything. Both installers fetch the current version,
+  not one that a scanner checked earlier. To install a version you have read, use `--pin <sha>`
+  with `gh skill`.
 - **`gh skill` installs from the latest GitHub release when one exists**, and from `main` only
   when the repo has none. This repo publishes no releases, so installs track `main`. Creating a
   release would freeze `gh skill` installs at that tag until the next one.
