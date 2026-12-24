@@ -42,7 +42,7 @@ REVIEWED = frozenset(
             "64bf62d3f380a914",
         ),
         ("runs-by-itself", "plugins/review-agent-governance/hooks/approve.sh", "d7ad39343221c147"),
-        ("runs-by-itself", "plugins/review-agent-governance/hooks/evaluate.sh", "11568db154c45c94"),
+        ("runs-by-itself", "plugins/review-agent-governance/hooks/evaluate.sh", "a022f96392842993"),
         ("runs-by-itself", "plugins/review-agent-governance/hooks/hooks.json", "aafd22ea7a4c24f1"),
         ("runs-by-itself", "plugins/review-agent-governance/hooks/sign.sh", "0b8508bd48cd468a"),
         (

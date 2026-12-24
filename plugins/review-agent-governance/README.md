@@ -74,6 +74,14 @@ The default policy forbids (unless approved):
   `git push origin :feature`) and **`git push --all`**, which updates `main`
   without naming it
 - **Writes and edits to `.github/workflows/`, `.github/CODEOWNERS`, `.gitlab-ci.yml`, `.circleci/config.yml`, `buildkite/pipeline.yml`**
+- **The same actions through the GitHub MCP server**, whatever name the server
+  has in your configuration:
+  - tools that merge, close, edit, review, or comment on a pull request,
+    issue, or discussion, such as `merge_pull_request`,
+    `pull_request_review_write`, and `add_issue_comment`
+  - `create_or_update_file`, `push_files`, and `delete_file` on `main`,
+    `master`, `release`, or `production`, or on one of the CI paths above
+  - tools that dismiss a security alert or create a repository ruleset
 
 Everything else passes through. This plugin is focused on the review
 surface; use it alongside [protect-mcp](../protect-mcp/) if you want
@@ -105,7 +113,17 @@ approval window for those. Other limits:
   only when it starts with `-f` or one of those pairs (`-fuv` and `-qdf` are,
   `-uvf` is not), because Cedar `like` has no character classes.
 - `gh pr create` and `gh issue create` are not gated on purpose: opening a PR
-  or an issue is how an agent hands work to a human.
+  or an issue is how an agent hands work to a human. The same goes for
+  `create_pull_request`, `create_issue`, and `issue_write` with
+  `method: "create"` on the GitHub MCP server.
+- MCP tools are matched by tool name. The names come from the GitHub MCP server
+  v2.4.2, with its optional tools, and the older
+  `@modelcontextprotocol/server-github`. A tool that is renamed later, or that
+  runs shell commands for the agent, can get through. Other write tools of the
+  GitHub MCP server pass, such as `actions_run_trigger`, `label_write`, and
+  `delete_repository`. So do tools of other services, such as GitLab or Slack,
+  unless the name matches: `update_issue` in an issue tracker is gated too.
+  See [Writing a rule for an MCP tool](#writing-a-rule-for-an-mcp-tool).
 - `WebFetch` is not gated. Claude Code's WebFetch tool only issues GET
   requests, so it cannot post a review, comment, or webhook message.
 - Path patterns are case-sensitive, so on a case-insensitive file system a
@@ -207,6 +225,28 @@ forbid (
     context.input.command like "*linear *"
 };
 ```
+
+### Writing a rule for an MCP tool
+
+For a call to `mcp__<server>__<tool>`, the hook gives the policy two extra
+values. `context.mcp_tool` is the tool name without the server, and
+`context.mcp_paths` holds the file paths in the call, one per line. The hook
+sets both, so an argument with the same name has no effect. For example, this rule gates a tool that
+the default policy allows:
+
+```cedar
+@approval("review")
+forbid (
+    principal,
+    action == Action::"MCP::Tool::call",
+    resource
+) when {
+    context has mcp_tool && context.mcp_tool == "delete_repository"
+};
+```
+
+To gate a tool on one server only, use its full name instead:
+`resource == Tool::"mcp__github__delete_repository"`.
 
 ### From a terminal
 
@@ -339,6 +379,14 @@ check completeness.
 - [Cedar for AI agents](https://github.com/cedar-policy/cedar-for-agents)
 
 ## Upgrading an existing installation
+
+### From 0.3.x to 0.4.0
+
+The default policy now covers the GitHub MCP server. Your project has its own
+copy of the policy, so an update of the plugin doesn't add the new rules to it.
+Copy rules 8, 9, and 10 from
+[the default policy](policies/review-agent-governance.cedar) into your
+`review-governance.cedar`, unedited, so that an approval window lifts them.
 
 ### From 0.2.x to 0.3.0
 

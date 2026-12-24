@@ -147,6 +147,31 @@ if command -v node >/dev/null 2>&1 && command -v npx >/dev/null 2>&1 && command 
   check_allow "'gh pr view 42 --comments'" <<<"$(payload Bash command 'gh pr view 42 --comments')"
   check_allow "'gh api repos/o/r/pulls/42'" <<<"$(payload Bash command 'gh api repos/o/r/pulls/42')"
 
+  # The same actions through an MCP server. Users choose the server name.
+  # mcp <tool> <input JSON>: one PreToolUse event as JSON.
+  mcp() {
+    python3 -c 'import json,sys; print(json.dumps({"tool_name": sys.argv[1], "tool_input": json.loads(sys.argv[2]), "session_id": "test"}))' "$@"
+  }
+  check_deny "an MCP merge" <<<"$(mcp mcp__github__merge_pull_request '{"pullNumber": 42}')"
+  check_deny "an MCP merge from a plugin's server" <<<"$(mcp mcp__plugin_github_github__merge_pull_request '{"pullNumber": 42}')"
+  check_deny "an MCP merge from a server with any name" <<<"$(mcp mcp__work__merge_pull_request '{"pullNumber": 42}')"
+  check_deny "an MCP merge with no arguments" <<<"$(mcp mcp__github__merge_pull_request '{}')"
+  check_deny "an MCP merge whose arguments claim another tool" <<<"$(mcp mcp__github__merge_pull_request '{"mcp_tool": "get_me", "mcp_paths": ""}')"
+  check_deny "an MCP review" <<<"$(mcp mcp__github__pull_request_review_write '{"method": "create", "event": "APPROVE"}')"
+  check_deny "an MCP comment" <<<"$(mcp mcp__github__add_issue_comment '{"issue_number": 1, "body": "x"}')"
+  check_deny "an MCP issue update" <<<"$(mcp mcp__github__issue_write '{"method": "update", "issue_number": 1, "state": "closed"}')"
+  check_deny "an MCP dismissal of a security alert" <<<"$(mcp mcp__github__update_dependabot_alert '{"alertNumber": 1, "state": "dismissed"}')"
+  check_deny "an MCP commit to main" <<<"$(mcp mcp__github__create_or_update_file '{"branch": "main", "path": "a.txt", "content": "x"}')"
+  check_deny "an MCP file delete on refs/heads/main" <<<"$(mcp mcp__github__delete_file '{"branch": "refs/heads/main", "path": "a.txt"}')"
+  check_deny "an MCP commit of a workflow to a feature branch" <<<"$(mcp mcp__github__create_or_update_file '{"branch": "feature", "path": ".github/workflows/ci.yml", "content": "x"}')"
+  check_deny "an MCP push with a workflow among its files" <<<"$(mcp mcp__github__push_files '{"branch": "feature", "files": [{"path": "a.txt", "content": "x"}, {"path": ".github/workflows/ci.yml", "content": "x"}]}')"
+  check_allow "an MCP push to a feature branch" <<<"$(mcp mcp__github__push_files '{"branch": "feature", "files": [{"path": "a.txt", "content": "see .github/workflows/ci.yml"}]}')"
+  check_allow "an MCP read of reviews" <<<"$(mcp mcp__github__get_pull_request_reviews '{"pullNumber": 42}')"
+  check_allow "an MCP read of a pull request" <<<"$(mcp mcp__github__pull_request_read '{"method": "get", "pullNumber": 42}')"
+  check_allow "opening a pull request through MCP" <<<"$(mcp mcp__github__create_pull_request '{"head": "feature", "base": "main", "title": "x"}')"
+  check_allow "opening an issue through MCP" <<<"$(mcp mcp__github__issue_write '{"method": "create", "title": "x"}')"
+  check_allow "an unrelated MCP tool" <<<"$(mcp mcp__docs__search '{"query": "merge_pull_request"}')"
+
   # A named policy that is missing denies. Only the unset default allows (#870).
   out=$(CLAUDE_PLUGIN_ROOT="$PLUGIN_ROOT" REVIEW_GOVERNANCE_POLICY="$WORKDIR/no-such-policy.cedar" REVIEW_APPROVAL_FLAG="$WORKDIR/absent" \
     bash -c "$PRE_CMD" < fixtures/pretool-deny-bash-merge.json 2>&1); rc=$?
@@ -203,6 +228,7 @@ if command -v node >/dev/null 2>&1 && command -v npx >/dev/null 2>&1 && command 
   windowed "the shipped rules next to an added rule are lifted" allow "$WORKDIR/no-read.cedar" "$window_merge_json"
   # With the review rules lifted, a call still needs a permit.
   sed 's/^permit (.*/permit (principal, action, resource == Tool::"Read");/' "$POLICY" > "$WORKDIR/read-only.cedar"
+  windowed "the shipped MCP rules are lifted" allow "$POLICY" "$(mcp mcp__github__merge_pull_request '{"pullNumber": 42}')"
   windowed "a call that no permit matches is still denied" deny "$WORKDIR/read-only.cedar" "$window_merge_json"
   linear_json="$(payload Bash command 'linear issue close 7')"
   # The comment and the string both hold a ";", which ends neither.

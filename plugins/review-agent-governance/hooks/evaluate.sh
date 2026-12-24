@@ -6,18 +6,32 @@
 # protect-mcp as flags. Exit 0 allows the tool call and exit 2 blocks it.
 set -uo pipefail
 
-# First line: tool_name. Second line: tool_input as one-line JSON.
+# First line: tool_name. Second line: tool_input as one-line JSON. Third line,
+# for MCP tools only: extra Cedar context. Cedar can't match part of a tool
+# name, and users choose the server name in mcp__<server>__<tool>, so the policy
+# gets the bare tool name as context.mcp_tool. It gets every file path in the
+# call as context.mcp_paths, because Cedar can't search a list such as
+# push_files' `files`. Both override a tool argument with the same name.
 fields=$(node -e '
 let s = "";
 process.stdin.on("data", d => { s += d; }).on("end", () => {
   let j = {};
   try { j = JSON.parse(s); } catch {}
-  process.stdout.write((j.tool_name || "") + "\n" + JSON.stringify(j.tool_input || {}) + "\n");
+  const tool = j.tool_name || "", input = j.tool_input || {};
+  let context = "";
+  if (tool.startsWith("mcp__")) {
+    const files = Array.isArray(input.files) ? input.files : [];
+    const paths = [input, ...files].map(f => f && f.path).filter(p => typeof p === "string");
+    context = JSON.stringify({ mcp_tool: tool.split("__").pop(), mcp_paths: paths.join("\n") });
+  }
+  process.stdout.write(tool + "\n" + JSON.stringify(input) + "\n" + context + "\n");
 });
 ')
 tool=$(printf '%s\n' "$fields" | sed -n '1p')
 input=$(printf '%s\n' "$fields" | sed -n '2p')
+context=$(printf '%s\n' "$fields" | sed -n '3p')
 [ -n "$input" ] || input='{}'
+[ -n "$context" ] || context='{}'
 
 # shellcheck source=approval-lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/approval-lib.sh"
@@ -132,7 +146,7 @@ fi
 
 # Run the evaluator from the plugin directory: npx looks in the current
 # project's node_modules and .npmrc first, and the agent can write both (#914).
-(cd "$HOOKS_DIR" && npx protect-mcp@0.32.5 evaluate --policy "$POLICY" --tool "$tool" --input "$input")
+(cd "$HOOKS_DIR" && npx protect-mcp@0.32.5 evaluate --policy "$POLICY" --tool "$tool" --input "$input" --context "$context")
 rc=$?
 if [ "$rc" -eq 2 ] && [ "$window" = open ]; then
   echo "review-agent-governance: an approval window is open, but it lifts only the review rules and this call is denied without them. If the user wants a window to lift that rule, see \"What a window lifts\" in the plugin README." >&2

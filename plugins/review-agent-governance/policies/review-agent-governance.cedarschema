@@ -8,7 +8,11 @@ action "MCP::Tool::call" appliesTo {
     input: {
       command?: String,
       file_path?: String,
-      url?: String
-    }
+      url?: String,
+      method?: String,
+      branch?: String
+    },
+    mcp_tool?: String,
+    mcp_paths?: String
   }
 };

@@ -20,7 +20,9 @@ forbid bug and the #705 entity-shape regression.
   cases cover review commands reworded to dodge a prefix match, `gh api`
   writes (including `-fbody=x` and `-X GET -X POST`), pushes to protected
   branches, force pushes (including `--mirror` and `+feature`), and workflow
-  writes. Allow guards cover `git push origin maintenance`,
+  writes. They also cover the GitHub MCP server under several server names, and
+  arguments that try to replace the tool name that the hook passes.
+  Allow guards cover `git push origin maintenance`,
   `gh pr view 42 --comments`, and `gh api repos/o/r/pulls/42`; an allow must
   not come from evaluate.sh's "no policy file" fallback. A named policy file
   that is missing must exit 2, and the unset default must exit 0 with a warning.
