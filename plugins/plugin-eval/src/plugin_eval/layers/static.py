@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import posixpath
 import re
 from pathlib import Path
 
@@ -215,9 +216,14 @@ class StaticAnalyzer:
             content = skill.raw_content
             # Find all markdown links that point into references/
             linked_refs = re.findall(r"\(references/([^)]+)\)", content)
-            existing = {f.lower() for f in skill.reference_files}
+            existing = {
+                p.relative_to(skill.path).as_posix().lower()
+                for p in (skill.path / "references").rglob("*")
+                if p.exists()  # a dangling symlink is a missing file
+            }
             for linked in linked_refs:
-                if Path(linked).name.lower() not in existing:
+                target = posixpath.normpath("references/" + linked.split("#", 1)[0])
+                if target.lower() not in existing:
                     patterns.append(
                         AntiPattern(
                             flag="ORPHAN_REFERENCE",
