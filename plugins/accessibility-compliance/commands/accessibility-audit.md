@@ -104,6 +104,16 @@ class ColorContrastAnalyzer {
 
     async analyzePageContrast(page) {
         const elements = await page.evaluate(() => {
+            // Most elements have a transparent background (the default), so
+            // use the nearest ancestor that paints one, or the white canvas.
+            const backgroundOf = el => {
+                for (let node = el; node; node = node.parentElement) {
+                    const bg = window.getComputedStyle(node).backgroundColor;
+                    if (!/^rgba\(.*,\s*0\)$/.test(bg)) return bg;
+                }
+                return 'rgb(255, 255, 255)';
+            };
+
             return Array.from(document.querySelectorAll('*'))
                 .filter(el => el.innerText && el.innerText.trim())
                 .map(el => {
@@ -111,7 +121,7 @@ class ColorContrastAnalyzer {
                     return {
                         text: el.innerText.trim().substring(0, 50),
                         color: styles.color,
-                        backgroundColor: styles.backgroundColor,
+                        backgroundColor: backgroundOf(el),
                         fontSize: parseFloat(styles.fontSize),
                         fontWeight: styles.fontWeight
                     };
@@ -153,9 +163,25 @@ class ColorContrastAnalyzer {
         });
         return 0.2126 * r + 0.7152 * g + 0.0722 * b;
     }
-}
 
-// High contrast CSS
+    // Reads the computed-style forms rgb(r, g, b) and rgba(r, g, b, a).
+    // Partial alpha is not blended with what is behind it.
+    parseColor(color) {
+        const match = color.match(/^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/);
+        if (!match) throw new Error(`Unsupported color: ${color}`);
+        return match.slice(1, 4).map(Number);
+    }
+
+    // WCAG large text: 18pt (24px), or 14pt (18.66px) when bold.
+    isLargeText(fontSize, fontWeight) {
+        const bold = parseInt(fontWeight, 10) >= 700;
+        return fontSize >= 24 || (bold && fontSize >= 18.66);
+    }
+}
+```
+
+```css
+/* High contrast CSS */
 @media (prefers-contrast: high) {
     :root {
         --text-primary: #000;
