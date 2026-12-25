@@ -100,15 +100,20 @@ class ColorContrastAnalyzer {
             'AA': { normal: 4.5, large: 3 },
             'AAA': { normal: 7, large: 4.5 }
         };
+        // Text whose contrast cannot be computed from two colors alone.
+        this.needsManualReview = [];
     }
 
     async analyzePageContrast(page) {
         const elements = await page.evaluate(() => {
             // Most elements have a transparent background (the default), so
             // use the nearest ancestor that paints one, or the white canvas.
+            // A background image (a gradient, a picture) has no single color: null.
             const backgroundOf = el => {
                 for (let node = el; node; node = node.parentElement) {
-                    const bg = window.getComputedStyle(node).backgroundColor;
+                    const style = window.getComputedStyle(node);
+                    if (style.backgroundImage !== 'none') return null;
+                    const bg = style.backgroundColor;
                     if (!/^rgba\(.*,\s*0\)$/.test(bg)) return bg;
                 }
                 return 'rgb(255, 255, 255)';
@@ -128,8 +133,15 @@ class ColorContrastAnalyzer {
                 });
         });
 
+        this.needsManualReview = [];
         return elements
             .map(el => {
+                const reason = this.manualReviewReason(el);
+                if (reason) {
+                    this.needsManualReview.push({ text: el.text, reason });
+                    return null;
+                }
+
                 const contrast = this.calculateContrast(el.color, el.backgroundColor);
                 const isLarge = this.isLargeText(el.fontSize, el.fontWeight);
                 const required = isLarge ? this.wcagLevels.AA.large : this.wcagLevels.AA.normal;
@@ -146,6 +158,15 @@ class ColorContrastAnalyzer {
                 return null;
             })
             .filter(Boolean);
+    }
+
+    // Why no ratio is reported for an element, or null when one can be.
+    manualReviewReason(el) {
+        if (el.backgroundColor === null) return 'background image';
+        if (this.alphaOf(el.color) < 1 || this.alphaOf(el.backgroundColor) < 1) {
+            return 'partial transparency';
+        }
+        return null;
     }
 
     calculateContrast(fg, bg) {
@@ -165,11 +186,18 @@ class ColorContrastAnalyzer {
     }
 
     // Reads the computed-style forms rgb(r, g, b) and rgba(r, g, b, a).
-    // Partial alpha is not blended with what is behind it.
+    // Alpha is not blended: analyzePageContrast sends a color with alpha
+    // below 1 to needsManualReview instead.
     parseColor(color) {
         const match = color.match(/^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/);
         if (!match) throw new Error(`Unsupported color: ${color}`);
         return match.slice(1, 4).map(Number);
+    }
+
+    // rgb(r, g, b) is opaque; rgba(r, g, b, a) carries its alpha last.
+    alphaOf(color) {
+        const match = color.match(/^rgba\(.*,\s*([\d.]+)\s*\)$/);
+        return match ? Number(match[1]) : 1;
     }
 
     // WCAG large text: 18pt (24px), or 14pt (18.66px) when bold.
