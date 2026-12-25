@@ -141,7 +141,7 @@ func save_game(data: Dictionary) -> void:
     file.store_string(payload)
     file.close()
 
-    # Reopening verifies that close() successfully wrote and encrypted the file.
+    # Verify the encrypted bytes and loadability before touching the old save.
     if not _verify_temp(payload):
         _remove_temp()
         save_error.emit("Could not verify written save data")
@@ -180,7 +180,7 @@ func _verify_temp(expected_payload: String) -> bool:
         return false
     var actual_payload: String = file.get_as_text()
     file.close()
-    return actual_payload == expected_payload
+    return actual_payload == expected_payload and _is_valid_save_file(TEMP_SAVE_PATH)
 
 func _backup_existing_save() -> Error:
     # Never overwrite a backup left by an unresolved earlier failure.

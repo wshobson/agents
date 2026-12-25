@@ -149,6 +149,44 @@ func _run_tests() -> void:
     normal.delete_save()
     _check(not normal.has_save(), "delete after recovery removes both copies")
 
+    # Stringify can produce text that reads back unchanged but cannot be loaded.
+    var control_cases: Array[Dictionary] = [
+        {"label": "U+001B", "value": String.chr(0x1b)},
+        {"label": "vertical tab (U+000B)", "value": String.chr(0x0b)}
+    ]
+    for control_case in control_cases:
+        _clear()
+        # JSON numbers load as floats; keep the expected dictionary comparable.
+        var previous: Dictionary = {"hp": 91.0, "label": "previous save"}
+        var saves_before_seed: int = save_calls.size()
+        normal.save_game(previous)
+        _check(save_calls.size() == saves_before_seed + 1, "seed valid save for " + control_case.label)
+        _check(normal.load_game() == previous, "seed save loads for " + control_case.label)
+        var previous_hash: String = FileAccess.get_sha256("user://savegame.save")
+        _check(not previous_hash.is_empty(), "seed save has encrypted bytes for " + control_case.label)
+        var saves_before: int = save_calls.size()
+        var loads_before: int = load_calls.size()
+        var errors_before: int = errors.size()
+        normal.save_game({"hp": 0, "label": "before" + control_case.value + "after"})
+        _check(errors.size() == errors_before + 1, "rejected save emits one error for " + control_case.label)
+        _check(save_calls.size() == saves_before, "rejected save emits no save_completed for " + control_case.label)
+        _check(load_calls.size() == loads_before, "verification emits no load_completed for " + control_case.label)
+        _check(FileAccess.get_sha256("user://savegame.save") == previous_hash, "old encrypted save bytes survive " + control_case.label)
+        _check(not FileAccess.file_exists("user://savegame.save.tmp"), "rejected temporary save removed for " + control_case.label)
+        _check(not FileAccess.file_exists("user://savegame.save.bak"), "rejection leaves no backup for " + control_case.label)
+        _check(normal.load_game() == previous, "old save still loads after " + control_case.label)
+        _check(load_calls.size() == loads_before + 1, "old save emits load_completed after " + control_case.label)
+        _check(errors.size() == errors_before + 1, "loading old save adds no error after " + control_case.label)
+
+    # Standard JSON escapes and literal backslash sequences remain saveable.
+    var escaped_data: Dictionary = {"label": "tab\tnewline\nreturn\rquote\"slash\\literal\\u001b\\v"}
+    var saves_before_escaped: int = save_calls.size()
+    var errors_before_escaped: int = errors.size()
+    normal.save_game(escaped_data)
+    _check(save_calls.size() == saves_before_escaped + 1, "valid escaped strings can still replace a save")
+    _check(normal.load_game() == escaped_data, "valid escaped strings round-trip")
+    _check(errors.size() == errors_before_escaped, "valid escaped strings emit no error")
+
     # Invalid JSON numbers must not emit load_completed.
     _clear()
     var invalid: Array[String] = [
