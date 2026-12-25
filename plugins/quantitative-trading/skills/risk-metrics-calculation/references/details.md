@@ -11,17 +11,29 @@ from scipy import stats
 from typing import Dict, Optional, Tuple
 
 class RiskMetrics:
-    """Core risk metric calculations."""
+    """Core risk metric calculations.
+
+    VaR and CVaR are losses as positive numbers. Drawdowns are negative.
+    Beta, Sharpe, Sortino, Calmar and information ratio are NaN when there is no
+    risk to divide by. Omega is infinite when there are no losses.
+    """
+
+    EPS = 1e-12  # Anything smaller is float rounding, not risk
 
     def __init__(self, returns: pd.Series, rf_rate: float = 0.02):
         """
         Args:
-            returns: Series of periodic returns
+            returns: Daily simple returns, e.g. prices.pct_change() (not log returns)
             rf_rate: Annual risk-free rate
         """
-        self.returns = returns
+        self.returns = returns.dropna()  # pct_change() starts with NaN
+        if self.returns.empty:
+            raise ValueError("No returns to measure")
         self.rf_rate = rf_rate
         self.ann_factor = 252  # Trading days per year
+
+    def _ratio(self, value: float, risk: float) -> float:
+        return value / risk if risk > self.EPS else np.nan
 
     # Volatility Metrics
     def volatility(self, annualized: bool = True) -> float:
@@ -32,22 +44,20 @@ class RiskMetrics:
         return vol
 
     def downside_deviation(self, threshold: float = 0, annualized: bool = True) -> float:
-        """Standard deviation of returns below threshold."""
-        downside = self.returns[self.returns < threshold]
-        if len(downside) == 0:
-            return 0.0
-        dd = downside.std()
+        """Root mean square shortfall below threshold, over all returns."""
+        shortfall = (self.returns - threshold).clip(upper=0)
+        dd = np.sqrt((shortfall**2).mean())
         if annualized:
             dd *= np.sqrt(self.ann_factor)
         return dd
 
     def beta(self, market_returns: pd.Series) -> float:
         """Beta relative to market."""
-        aligned = pd.concat([self.returns, market_returns], axis=1).dropna()
+        aligned = pd.concat([self.returns, market_returns], axis=1, join="inner").dropna()
         if len(aligned) < 2:
             return np.nan
         cov = np.cov(aligned.iloc[:, 0], aligned.iloc[:, 1])
-        return cov[0, 1] / cov[1, 1] if cov[1, 1] != 0 else 0
+        return cov[0, 1] / cov[1, 1] if np.sqrt(cov[1, 1]) > self.EPS else np.nan
 
     # Value at Risk
     def var_historical(self, confidence: float = 0.95) -> float:
@@ -57,11 +67,11 @@ class RiskMetrics:
     def var_parametric(self, confidence: float = 0.95) -> float:
         """Parametric VaR assuming normal distribution."""
         z_score = stats.norm.ppf(confidence)
-        return self.returns.mean() - z_score * self.returns.std()
+        return z_score * self.returns.std() - self.returns.mean()
 
     def var_cornish_fisher(self, confidence: float = 0.95) -> float:
-        """VaR with Cornish-Fisher expansion for non-normality."""
-        z = stats.norm.ppf(confidence)
+        """VaR with Cornish-Fisher expansion, for mild skew and fat tails."""
+        z = stats.norm.ppf(1 - confidence)  # Losses are in the left tail
         s = stats.skew(self.returns)  # Skewness
         k = stats.kurtosis(self.returns)  # Excess kurtosis
 
@@ -76,13 +86,13 @@ class RiskMetrics:
     def cvar(self, confidence: float = 0.95) -> float:
         """Expected Shortfall / CVaR / Average VaR."""
         var = self.var_historical(confidence)
-        return -self.returns[self.returns <= -var].mean()
+        return -self.returns[self.returns <= -var + self.EPS].mean()
 
     # Drawdown Analysis
     def drawdowns(self) -> pd.Series:
         """Calculate drawdown series."""
         cumulative = (1 + self.returns).cumprod()
-        running_max = cumulative.cummax()
+        running_max = cumulative.cummax().clip(lower=1)  # Include the starting value
         return (cumulative - running_max) / running_max
 
     def max_drawdown(self) -> float:
@@ -92,16 +102,13 @@ class RiskMetrics:
     def avg_drawdown(self) -> float:
         """Average drawdown."""
         dd = self.drawdowns()
-        return dd[dd < 0].mean() if (dd < 0).any() else 0
+        in_drawdown = dd < -self.EPS
+        return dd[in_drawdown].mean() if in_drawdown.any() else 0
 
     def drawdown_duration(self) -> Dict[str, int]:
         """Drawdown duration statistics."""
         dd = self.drawdowns()
-        in_drawdown = dd < 0
-
-        # Find drawdown periods
-        drawdown_starts = in_drawdown & ~in_drawdown.shift(1).fillna(False)
-        drawdown_ends = ~in_drawdown & in_drawdown.shift(1).fillna(False)
+        in_drawdown = dd < -self.EPS
 
         durations = []
         current_duration = 0
@@ -127,19 +134,19 @@ class RiskMetrics:
         """Annualized Sharpe ratio."""
         excess_return = self.returns.mean() * self.ann_factor - self.rf_rate
         vol = self.volatility(annualized=True)
-        return excess_return / vol if vol > 0 else 0
+        return self._ratio(excess_return, vol)
 
     def sortino_ratio(self) -> float:
-        """Sortino ratio using downside deviation."""
+        """Sortino ratio: excess return over rf_rate / downside deviation below 0."""
         excess_return = self.returns.mean() * self.ann_factor - self.rf_rate
         dd = self.downside_deviation(threshold=0, annualized=True)
-        return excess_return / dd if dd > 0 else 0
+        return self._ratio(excess_return, dd)
 
     def calmar_ratio(self) -> float:
         """Calmar ratio (return / max drawdown)."""
         annual_return = (1 + self.returns).prod() ** (self.ann_factor / len(self.returns)) - 1
         max_dd = abs(self.max_drawdown())
-        return annual_return / max_dd if max_dd > 0 else 0
+        return self._ratio(annual_return, max_dd)
 
     def omega_ratio(self, threshold: float = 0) -> float:
         """Omega ratio."""
@@ -157,7 +164,7 @@ class RiskMetrics:
         active_returns = self.returns - benchmark_returns
         tracking_error = active_returns.std() * np.sqrt(self.ann_factor)
         active_return = active_returns.mean() * self.ann_factor
-        return active_return / tracking_error if tracking_error > 0 else 0
+        return self._ratio(active_return, tracking_error)
 
     # Summary
     def summary(self) -> Dict[str, float]:
@@ -208,10 +215,11 @@ class PortfolioRisk:
     ):
         """
         Args:
-            returns: DataFrame with asset returns (columns = assets)
+            returns: DataFrame with daily simple returns (columns = assets).
+                Only dates where every asset has a return are used.
             weights: Portfolio weights (default: equal weight)
         """
-        self.returns = returns
+        self.returns = returns.dropna()
         self.weights = weights if weights is not None else \
             pd.Series(1/len(returns.columns), index=returns.columns)
         self.ann_factor = 252
@@ -240,35 +248,30 @@ class PortfolioRisk:
         mrc = self.marginal_risk_contribution()
         return self.weights * mrc
 
-    def risk_parity_weights(self, target_vol: float = None) -> pd.Series:
-        """Calculate risk parity weights."""
+    def risk_parity_weights(self) -> pd.Series:
+        """Long-only weights that give every asset an equal share of portfolio risk."""
         from scipy.optimize import minimize
 
-        n = len(self.returns.columns)
-        cov_matrix = self.returns.cov() * self.ann_factor
+        vols = self.returns.std()
+        if not (np.isfinite(vols) & (vols > 1e-12)).all():
+            raise ValueError("Every asset needs returns that vary")
+        corr = self.returns.corr().values
+        n = len(vols)
 
-        def risk_budget_objective(weights):
-            port_vol = np.sqrt(weights @ cov_matrix @ weights)
-            mrc = (cov_matrix @ weights) / port_vol
-            rc = weights * mrc
-            target_rc = port_vol / n  # Equal risk contribution
-            return np.sum((rc - target_rc) ** 2)
-
-        constraints = [
-            {"type": "eq", "fun": lambda w: np.sum(w) - 1},  # Weights sum to 1
-        ]
-        bounds = [(0.01, 1.0) for _ in range(n)]  # Min 1%, max 100%
-        x0 = np.array([1/n] * n)
-
+        # Where the slope is zero, w * (corr @ w) = 1/n for every asset: equal risk
         result = minimize(
-            risk_budget_objective,
-            x0,
+            lambda w: w @ corr @ w / 2 - np.log(w).mean(),
+            x0=np.ones(n),
             method="SLSQP",
-            bounds=bounds,
-            constraints=constraints
+            bounds=[(1e-6, None)] * n,
+            options={"ftol": 1e-12}
         )
 
-        return pd.Series(result.x, index=self.returns.columns)
+        if not np.allclose(result.x * (corr @ result.x), 1/n, atol=1e-3):
+            raise ValueError("No weights give these assets equal risk")
+
+        weights = result.x / vols
+        return weights / weights.sum()
 
     def correlation_matrix(self) -> pd.DataFrame:
         """Asset correlation matrix."""
@@ -324,7 +327,9 @@ class RollingRiskMetrics:
         """Rolling Sharpe ratio."""
         rolling_return = self.returns.rolling(self.window).mean() * 252
         rolling_vol = self.rolling_volatility()
-        return (rolling_return - rf_rate) / rolling_vol
+        window = self.returns.rolling(self.window)
+        varies = window.max() - window.min() > 1e-12  # Rolling std of a flat window isn't exactly 0
+        return (rolling_return - rf_rate) / rolling_vol.where(varies)
 
     def rolling_var(self, confidence: float = 0.95) -> pd.Series:
         """Rolling historical VaR."""
@@ -337,25 +342,19 @@ class RollingRiskMetrics:
         """Rolling maximum drawdown."""
         def max_dd(returns):
             cumulative = (1 + returns).cumprod()
-            running_max = cumulative.cummax()
+            running_max = cumulative.cummax().clip(lower=1)  # Include the starting value
             drawdowns = (cumulative - running_max) / running_max
             return drawdowns.min()
 
         return self.returns.rolling(self.window).apply(max_dd, raw=False)
 
     def rolling_beta(self, market_returns: pd.Series) -> pd.Series:
-        """Rolling beta vs market."""
-        def calc_beta(window_data):
-            port_ret = window_data.iloc[:, 0]
-            mkt_ret = window_data.iloc[:, 1]
-            cov = np.cov(port_ret, mkt_ret)
-            return cov[0, 1] / cov[1, 1] if cov[1, 1] != 0 else 0
-
-        combined = pd.concat([self.returns, market_returns], axis=1)
-        return combined.rolling(self.window).apply(
-            lambda x: calc_beta(x.to_frame()),
-            raw=False
-        ).iloc[:, 0]
+        """Rolling beta vs market, on the dates both series share."""
+        aligned = pd.concat([self.returns, market_returns], axis=1, join="inner").dropna()
+        portfolio = aligned.iloc[:, 0].rolling(self.window)
+        market = aligned.iloc[:, 1].rolling(self.window)
+        market_var = market.var().where(market.max() - market.min() > 1e-12)
+        return portfolio.cov(aligned.iloc[:, 1]) / market_var
 
     def volatility_regime(
         self,
@@ -366,7 +365,9 @@ class RollingRiskMetrics:
         vol = self.rolling_volatility()
 
         def classify(v):
-            if v < low_threshold:
+            if pd.isna(v):
+                return np.nan  # The first window isn't full yet
+            elif v < low_threshold:
                 return "low"
             elif v > high_threshold:
                 return "high"
@@ -413,6 +414,10 @@ class StressTester:
             port_returns = (crisis_returns @ self.weights)
         else:
             port_returns = crisis_returns
+
+        port_returns = port_returns.dropna()
+        if port_returns.empty:
+            raise ValueError(f"No returns for {scenario_name} in historical_data")
 
         total_return = (1 + port_returns).prod() - 1
         max_dd = self._calculate_max_dd(port_returns)
@@ -475,7 +480,7 @@ class StressTester:
 
     def _calculate_max_dd(self, returns: pd.Series) -> float:
         cumulative = (1 + returns).cumprod()
-        running_max = cumulative.cummax()
+        running_max = cumulative.cummax().clip(lower=1)  # Include the starting value
         drawdowns = (cumulative - running_max) / running_max
         return drawdowns.min()
 ```

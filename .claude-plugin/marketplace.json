@@ -794,7 +794,7 @@
       "name": "quantitative-trading",
       "source": "./plugins/quantitative-trading",
       "description": "Quantitative analysis, algorithmic trading strategies, financial modeling, portfolio risk management, and backtesting",
-      "version": "1.2.4",
+      "version": "1.2.5",
       "author": {
         "name": "Seth Hobson",
         "email": "seth@major7apps.com"
