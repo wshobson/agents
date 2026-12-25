@@ -151,9 +151,10 @@ make generate HARNESS=cursor
 # 1. Open Cursor 2.5+
 # 2. Settings → Plugins → Add Local Plugin Source
 # 3. Point at /path/to/claude-agents/
-# 4. Verify the marketplace browser lists all 81 local plugins
+# 4. Verify the marketplace browser lists all 91 local plugins
 # 5. Verify .cursor/rules/*.mdc files activate per their `globs`
-# 6. Install a plugin; its skills (plugins/<name>/skills/) should auto-trigger from descriptions
+# 6. Install python-development and ask "Add retries with exponential backoff to this Python function";
+#    its python-resilience skill should auto-trigger from the description
 ```
 
 ### Copilot (no CLI round-trip yet)
