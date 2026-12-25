@@ -39,6 +39,8 @@ Comprehensive guide to writing effective, blameless postmortems that drive organ
 
 ## Quick Start
 
+When responders investigated in separate agent chats, run [distributed-agents-retro](https://github.com/wshobson/agents/blob/main/plugins/incident-response/skills/distributed-agents-retro/SKILL.md) in each chat and use the collected notes to build the timeline.
+
 ### Postmortem Timeline
 
 ```

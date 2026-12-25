@@ -12,6 +12,7 @@
   "license": "MIT",
   "keywords": [
     "connectivity-triage",
+    "distributed-agents-retro",
     "incident-runbook-templates",
     "on-call-handoff-patterns",
     "postmortem-writing"
