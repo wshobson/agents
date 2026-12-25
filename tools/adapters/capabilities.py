@@ -127,7 +127,7 @@ CAPABILITIES: dict[str, Capability] = {
         skill_body_max_bytes=_NO_CAP,
         tool_name_case="lowercase",
         bare_model_aliases=False,  # use 'inherit' for portability
-        notes="Reads .claude/skills/ and .claude/agents/ directly. 2.5 added .cursor-plugin/{plugin,marketplace}.json. .cursor/rules/*.mdc only allows description/globs/alwaysApply.",
+        notes="Reads skills/ and agents/ from each source plugin directory. 2.5 added .cursor-plugin/{plugin,marketplace}.json. .cursor/rules/*.mdc only allows description/globs/alwaysApply.",
     ),
     "opencode": Capability(
         harness_id="opencode",

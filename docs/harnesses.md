@@ -24,8 +24,8 @@ formats used by other tools.
 
 | Capability | Claude Code | Codex | Cursor | OpenCode | Antigravity | Copilot | Pi |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Skills (SKILL.md native) | ✅ | ✅ | ✅ via `.claude/` | ✅ via `.opencode/skills/` | ✅ (native, self-contained per plugin) | ✅ via `.copilot/skills/` | ✅ (recursive discovery) |
-| Subagents (markdown native) | ✅ | TOML format | ✅ via `.claude/` | ✅ (different frontmatter) | ✅ (`agents/<name>.md` + `invoke_subagent`/`define_subagent`) | ✅ (`.agent.md` profiles) | via the reference `subagent` extension (`agents/<plugin>__<agent>.md`) |
+| Skills (SKILL.md native) | ✅ | ✅ | ✅ from source `plugins/` | ✅ via `.opencode/skills/` | ✅ (native, self-contained per plugin) | ✅ via `.copilot/skills/` | ✅ (recursive discovery) |
+| Subagents (markdown native) | ✅ | TOML format | ✅ from source `plugins/` | ✅ (different frontmatter) | ✅ (`agents/<name>.md` + `invoke_subagent`/`define_subagent`) | ✅ (`.agent.md` profiles) | via the reference `subagent` extension (`agents/<plugin>__<agent>.md`) |
 | Slash commands | ✅ | converted to skills | ✅ | ✅ | TOML at `commands/<p>/<cmd>.toml` (agy reports these as "converted to skills") | converted to user-invocable skills | prompt templates at `prompts/<plugin>__<cmd>.md` |
 | Plugin marketplace | ✅ | ✅ (`codex plugin marketplace`) | ✅ (2.5+) | — | ✅ (`agy plugin install <name>@marketplace` / `agy plugin link`) | none | — (packages via npm, git, or a local path) |
 | Parallel subagents | ✅ | ✅ | ✅ | ✅ | ✅ | not declared | ✅ (extension) |
