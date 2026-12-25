@@ -283,8 +283,8 @@ function meetsWCAG(
 }
 
 // Usage
-meetsWCAG("#ffffff", "#3b82f6"); // true (4.5:1 for AA normal)
-meetsWCAG("#ffffff", "#60a5fa"); // false (below 4.5:1)
+meetsWCAG("#ffffff", "#2563eb"); // true (5.17:1)
+meetsWCAG("#ffffff", "#3b82f6"); // false (3.68:1)
 ```
 
 ### Accessible Color Pairs
