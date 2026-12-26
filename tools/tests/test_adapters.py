@@ -27,6 +27,44 @@ from tools.adapters.copilot import CopilotAdapter, _build_tools_list
 from tools.adapters.cursor import CursorAdapter
 from tools.adapters.opencode import OpenCodeAdapter, _opencode_skill_id
 
+
+@pytest.mark.parametrize(
+    ("harness", "registry", "manifest"),
+    [
+        ("codex", ".agents/plugins/marketplace.json", "plugins/{name}/.codex-plugin/plugin.json"),
+        ("cursor", ".cursor-plugin/marketplace.json", ".cursor-plugin/plugins/{name}.json"),
+    ],
+)
+def test_single_plugin_generation_keeps_the_worktree_marketplace(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, harness: str, registry: str, manifest: str
+):
+    from tools import generate
+    from tools.adapters import base
+
+    plugins = tmp_path / "plugins"
+    for name in ("demo", "other"):
+        skill = plugins / name / "skills" / "hello"
+        skill.mkdir(parents=True)
+        (skill / "SKILL.md").write_text("---\nname: hello\ndescription: Say hello\n---\nHello\n")
+
+    monkeypatch.setattr(base, "PLUGINS_DIR", plugins)
+    monkeypatch.setattr(generate, "PLUGINS_DIR", plugins)
+    monkeypatch.setattr(generate, "WORKTREE", tmp_path)
+    argv = ["generate.py", "--harness", harness, "--plugin", "demo"]
+    monkeypatch.setattr(sys, "argv", argv)
+    assert generate.main() == 0
+    entries = json.loads((tmp_path / registry).read_text())["plugins"]
+    assert [p["name"] for p in entries] == ["demo", "other"]
+    assert (tmp_path / manifest.format(name="demo")).is_file()
+    assert not (tmp_path / manifest.format(name="other")).exists()
+
+    scratch = tmp_path / "export"
+    monkeypatch.setattr(sys, "argv", [*argv, "--output-root", str(scratch)])
+    assert generate.main() == 0
+    entries = json.loads((scratch / registry).read_text())["plugins"]
+    assert [p["name"] for p in entries] == ["demo"]
+
+
 # ── Codex ────────────────────────────────────────────────────────────────────
 
 
