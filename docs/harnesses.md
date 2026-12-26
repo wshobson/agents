@@ -75,7 +75,7 @@ rules to write portable content.
 | `TodoWrite` in body | no equivalent — leave as-is | no equivalent — leave as-is | works as-is | no equivalent | rewritten to `todo` | no equivalent |
 | Skill body > 8 KB | split into `references/details.md` | passed through | passed through | passed through | passed through | passed through |
 | Agent named `worker` | namespaced to `<plugin>__worker` | passed through | passed through | passed through (no `<plugin>__` namespacing — the plugin dir already scopes it) | namespaced to `<plugin>__worker.agent.md` | namespaced to `<plugin>__worker.md` (the agents directory is flat) |
-| Slash command (`commands/<x>.md`) | converted to skill | passed through | rewritten to `.opencode/commands/` | TOML at `commands/<plugin>/<x>.toml`, body always inlined (never `@{path}`-injected) | user-invocable skill at `.copilot/skills/<plugin>-<x>/SKILL.md`; legacy command files also emitted | prompt template at `prompts/<plugin>__<x>.md`, the body is copied as written once Claude tool references are rewritten to Pi names, `$ARGUMENTS` is left in place for Pi to substitute, and no wrapper text is added |
+| Slash command (`commands/<x>.md`) | converted to skill | passed through | rewritten to `.opencode/commands/` | TOML at `commands/<plugin>/<x>.toml`, body always inlined (never `@{path}`-injected) | user-invocable skill at `.copilot/skills/<plugin>-<x>/SKILL.md`; legacy command files also emitted | prompt template at `prompts/<plugin>__<x>.md`. The adapter rewrites Claude tool references to Pi names and keeps existing placeholders. For `argument-hint` without a placeholder, it adds `$ARGUMENTS` inside `<arguments>` tags. |
 
 ## Output paths (committed vs gitignored)
 
