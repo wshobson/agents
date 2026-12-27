@@ -35,8 +35,14 @@ from tools.adapters.opencode import OpenCodeAdapter, _opencode_skill_id
         ("cursor", ".cursor-plugin/marketplace.json", ".cursor-plugin/plugins/{name}.json"),
     ],
 )
+@pytest.mark.parametrize("malformed_sibling", [False, True])
 def test_single_plugin_generation_keeps_the_worktree_marketplace(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, harness: str, registry: str, manifest: str
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    harness: str,
+    registry: str,
+    manifest: str,
+    malformed_sibling: bool,
 ):
     from tools import generate
     from tools.adapters import base
@@ -46,6 +52,18 @@ def test_single_plugin_generation_keeps_the_worktree_marketplace(
         skill = plugins / name / "skills" / "hello"
         skill.mkdir(parents=True)
         (skill / "SKILL.md").write_text("---\nname: hello\ndescription: Say hello\n---\nHello\n")
+    other_manifest = plugins / "other" / ".claude-plugin" / "plugin.json"
+    other_manifest.parent.mkdir()
+    other_manifest.write_text('{"description": "Other plugin", "version": "1.2.3"}')
+    (plugins / "no-skills").mkdir()
+    if malformed_sibling:
+        # The marketplace needs only the sibling's metadata and skill presence.
+        # An unfinished edit to its content must not block a targeted generation.
+        (plugins / "other" / "skills" / "hello" / "SKILL.md").write_bytes(b"\xff")
+        for kind in ("agents", "commands"):
+            folder = plugins / "other" / kind
+            folder.mkdir()
+            (folder / "broken.md").write_bytes(b"\xff")
 
     monkeypatch.setattr(base, "PLUGINS_DIR", plugins)
     monkeypatch.setattr(generate, "PLUGINS_DIR", plugins)
@@ -54,7 +72,11 @@ def test_single_plugin_generation_keeps_the_worktree_marketplace(
     monkeypatch.setattr(sys, "argv", argv)
     assert generate.main() == 0
     entries = json.loads((tmp_path / registry).read_text())["plugins"]
-    assert [p["name"] for p in entries] == ["demo", "other"]
+    expected = ["demo", "other"] if harness == "codex" else ["demo", "no-skills", "other"]
+    assert [p["name"] for p in entries] == expected
+    assert entries[-1]["description"] == "Other plugin"
+    if harness == "cursor":
+        assert entries[-1]["version"] == "1.2.3"
     assert (tmp_path / manifest.format(name="demo")).is_file()
     assert not (tmp_path / manifest.format(name="other")).exists()
 

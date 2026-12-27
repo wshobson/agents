@@ -296,7 +296,9 @@ def main() -> int:
     errors: list[str] = []
 
     for name in targets:
-        plugin = load_plugin(name)
+        plugin = load_plugin(
+            name, catalog_only=bool(args.plugin and full_catalog and name != args.plugin)
+        )
         if plugin is None:
             print(f"  ! skipped (not a plugin dir): {name}", file=sys.stderr)
             total.skipped.append(name)
