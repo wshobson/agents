@@ -21,6 +21,8 @@ with the public key.
 
 ## Quick Start
 
+**Codex on Windows** also needs [Git for Windows](https://git-scm.com/download/win): the hooks run through `hooks/windows.cjs`, which starts Git Bash and denies the call if it cannot.
+
 ```bash
 # 1. Install this plugin
 claude plugin install wshobson/agents/protect-mcp

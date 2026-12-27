@@ -239,6 +239,13 @@ else
     fail "hooks.json PostToolUse did not write a receipt for Read"
 fi
 
+# Codex on Windows runs commandWindows instead. The launcher is plain Node, so
+# it can be run here with this shell's bash standing in for Git Bash.
+WIN_CMD="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["hooks"]["PreToolUse"][0]["hooks"][0]["commandWindows"])' "$PLUGIN_ROOT/hooks/hooks.json")"
+CLAUDE_CODE_GIT_BASH_PATH="$(command -v bash)" CLAUDE_PLUGIN_ROOT="$PLUGIN_ROOT" PROTECT_MCP_POLICY=fixtures/test-policy.cedar \
+    bash -c "$WIN_CMD" < fixtures/pretool-deny-write.json >/dev/null 2>&1
+check_exit $? 2 "commandWindows denies Write (stdin payload)"
+
 # --- Test 12: an evaluator that cannot run must block, not fail open ----------
 # Simulate npx failing to execute (exit 126, as when a huge tool input exceeds the
 # argument-length limit). The hook must map that to exit 2.

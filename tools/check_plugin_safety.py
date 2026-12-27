@@ -36,8 +36,9 @@ from pathlib import Path, PurePosixPath
 REVIEWED = frozenset(
     {
         ("runs-by-itself", "plugins/protect-mcp/hooks/evaluate.sh", "7a2cbeab1ff5b9d4"),
-        ("runs-by-itself", "plugins/protect-mcp/hooks/hooks.json", "be7aed7e373f15e7"),
+        ("runs-by-itself", "plugins/protect-mcp/hooks/hooks.json", "e4da4fd54411e9a4"),
         ("runs-by-itself", "plugins/protect-mcp/hooks/sign.sh", "1072958f22e45dff"),
+        ("runs-by-itself", "plugins/protect-mcp/hooks/windows.cjs", "50798bf4702fb667"),
         (
             "runs-by-itself",
             "plugins/review-agent-governance/hooks/approval-lib.sh",
@@ -45,13 +46,14 @@ REVIEWED = frozenset(
         ),
         ("runs-by-itself", "plugins/review-agent-governance/hooks/approve.sh", "d7ad39343221c147"),
         ("runs-by-itself", "plugins/review-agent-governance/hooks/evaluate.sh", "4ca387b293c6e612"),
-        ("runs-by-itself", "plugins/review-agent-governance/hooks/hooks.json", "aafd22ea7a4c24f1"),
+        ("runs-by-itself", "plugins/review-agent-governance/hooks/hooks.json", "f980f2edbbff9b51"),
         ("runs-by-itself", "plugins/review-agent-governance/hooks/sign.sh", "099560b09da81425"),
         (
             "runs-by-itself",
             "plugins/review-agent-governance/hooks/strip-review-rules.cjs",
             "b88c59315f069005",
         ),
+        ("runs-by-itself", "plugins/review-agent-governance/hooks/windows.cjs", "50798bf4702fb667"),
     }
 )
 
