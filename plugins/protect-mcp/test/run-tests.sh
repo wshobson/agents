@@ -242,9 +242,16 @@ fi
 # Codex on Windows runs commandWindows instead. The launcher is plain Node, so
 # it can be run here with this shell's bash standing in for Git Bash.
 WIN_CMD="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["hooks"]["PreToolUse"][0]["hooks"][0]["commandWindows"])' "$PLUGIN_ROOT/hooks/hooks.json")"
-CLAUDE_CODE_GIT_BASH_PATH="$(command -v bash)" CLAUDE_PLUGIN_ROOT="$PLUGIN_ROOT" PROTECT_MCP_POLICY=fixtures/test-policy.cedar \
-    bash -c "$WIN_CMD" < fixtures/pretool-deny-write.json >/dev/null 2>&1
-check_exit $? 2 "commandWindows denies Write (stdin payload)"
+win_hook() {
+    CLAUDE_CODE_GIT_BASH_PATH="$(command -v bash)" CLAUDE_PLUGIN_ROOT="$PLUGIN_ROOT" PROTECT_MCP_POLICY=fixtures/test-policy.cedar \
+        bash -c "$WIN_CMD" 2>&1
+}
+win_hook < fixtures/pretool-allow-read.json >/dev/null
+check_exit $? 0 "commandWindows allows Read (stdin payload)"
+# The launcher also exits 2 when it cannot start, so require the policy's reason.
+out=$(win_hook < fixtures/pretool-deny-write.json); rc=$?
+check_exit "$rc" 2 "commandWindows denies Write (stdin payload)"
+if printf '%s' "$out" | grep -q 'cedar_deny'; then pass "commandWindows deny comes from the policy"; else fail "commandWindows deny did not come from the policy"; fi
 
 # --- Test 12: an evaluator that cannot run must block, not fail open ----------
 # Simulate npx failing to execute (exit 126, as when a huge tool input exceeds the
