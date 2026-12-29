@@ -318,8 +318,11 @@ def parse_stream_json(stdout: str, version: str, returncode: int = 0) -> Harness
     elif subtype != BUDGET_STOP and (
         result_event.get("is_error") is True or subtype.startswith("error") or returncode != 0
     ):
-        error = ", ".join(
-            part for part in (subtype, f"exit {returncode}" if returncode else "") if part
+        error = (
+            ", ".join(
+                part for part in (subtype, f"exit {returncode}" if returncode else "") if part
+            )
+            or "is_error"
         )
     return HarnessOutput(
         final_message=final_message,

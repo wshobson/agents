@@ -440,6 +440,14 @@ def test_parse_stream_json_flags_harness_errors() -> None:
     assert parse_stream_json(_result_line(subtype="error_during_execution"), "v").error == (
         "error_during_execution"
     )
+    bare_error = parse_stream_json(_result_line(is_error=True), "v", returncode=0)
+    assert bare_error.error == "is_error"
+    assert merge_turns([bare_error]).error == "is_error"
+    empty_subtype_error = parse_stream_json(
+        _result_line(is_error=True, subtype=""), "v", returncode=0
+    )
+    assert empty_subtype_error.error == "is_error"
+    assert merge_turns([empty_subtype_error]).error == "is_error"
 
 
 def test_harness_error_is_not_judged(tmp_path: Path) -> None:
