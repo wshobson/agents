@@ -1,3 +1,6 @@
+import os
+import subprocess
+import sys
 from pathlib import Path
 from unittest.mock import patch
 
@@ -63,6 +66,23 @@ class TestCLI:
         )
         assert result.exit_code == 0
         assert "warning" not in result.stderr.lower()
+
+    def test_report_encodes_arrow_when_stdout_encoding_is_cp1252(
+        self, sample_plugin_dir: Path
+    ) -> None:
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                "from plugin_eval.cli import app; app()",
+                "score",
+                str(sample_plugin_dir),
+            ],
+            env={**os.environ, "PYTHONIOENCODING": "cp1252"},
+            capture_output=True,
+        )
+        assert result.returncode == 0, result.stderr.decode("utf-8", errors="replace")
+        assert "\u2192" in result.stdout.decode("utf-8")
 
 
 def test_score_warns_when_judge_unmeasured(sample_skill_dir):
