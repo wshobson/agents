@@ -171,7 +171,7 @@ def test_volatility_regime_waits_for_a_full_window(skill: SimpleNamespace) -> No
 
 
 @pytest.mark.parametrize("correlation", [-0.9, -0.5, 0, 0.5])
-@pytest.mark.parametrize(("low", "high"), [(0.0001, 0.0004), (0.01, 0.04)])
+@pytest.mark.parametrize(("low", "high"), [(1e-13, 4e-13), (0.0001, 0.0004), (0.01, 0.04)])
 def test_risk_parity_with_two_assets_is_inverse_volatility(
     skill: SimpleNamespace, correlation: float, low: float, high: float
 ) -> None:

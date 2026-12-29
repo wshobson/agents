@@ -253,7 +253,7 @@ class PortfolioRisk:
         from scipy.optimize import minimize
 
         vols = self.returns.std()
-        if not (np.isfinite(vols) & (vols > 1e-12)).all():
+        if not (np.isfinite(vols) & (self.returns.nunique() > 1)).all():
             raise ValueError("Every asset needs returns that vary")
         corr = self.returns.corr().values
         n = len(vols)
