@@ -287,10 +287,32 @@ def prepare_workspace(
     return snapshot(workspace)
 
 
+def _python3_works() -> bool:
+    """True when `python3` on PATH actually runs. On Windows it can be the Microsoft Store
+    alias, which is found on PATH but exits with an error instead of running Python."""
+    if shutil.which("python3") is None:
+        return False
+    try:
+        proc = subprocess.run(
+            ["python3", "-c", "pass"], capture_output=True, timeout=COMMAND_TIMEOUT_SECONDS
+        )
+    except (subprocess.TimeoutExpired, OSError):
+        return False
+    return proc.returncode == 0
+
+
+def _resolve_command(command: list[str]) -> list[str]:
+    """Case commands name `python3`. Where that does not run, use the interpreter that runs
+    the judge, so the same case passes on every platform."""
+    if command and command[0] == "python3" and not _python3_works():
+        return [sys.executable, *command[1:]]
+    return command
+
+
 def _run(command: list[str], cwd: Path) -> bool:
     try:
         proc = subprocess.run(
-            command,
+            _resolve_command(command),
             cwd=cwd,
             capture_output=True,
             text=True,

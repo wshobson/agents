@@ -145,7 +145,7 @@ class ClaudeCode(Harness):
         else:
             cmd += ["--session-id", session_id]
         for plugin_dir in plugin_dirs:
-            cmd += ["--plugin-dir", str(plugin_dir)]
+            cmd += ["--plugin-dir", str(plugin_dir).replace("\\", "/")]
         return cmd
 
     def run(
