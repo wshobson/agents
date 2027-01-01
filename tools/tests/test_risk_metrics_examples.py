@@ -197,6 +197,8 @@ def test_risk_parity_gives_three_assets_equal_risk(skill: SimpleNamespace) -> No
     [
         ([0] * 30, "returns that vary"),
         ([0.001] * 30, "returns that vary"),  # Its computed deviation is 2e-19, not 0
+        # Steady growth: the returns from these prices differ only by float rounding
+        ((100 * 1.001 ** np.arange(31))[1:] / (100 * 1.001 ** np.arange(31))[:-1] - 1, "vary"),
         ([0, 1e155] * 15, "returns that vary"),  # Its deviation overflows to infinity
         ([-0.02, 0.02] * 15, "equal risk"),  # Cancels the stock, so no risk is left
     ],

@@ -253,7 +253,9 @@ class PortfolioRisk:
         from scipy.optimize import minimize
 
         vols = self.returns.std()
-        if not (np.isfinite(vols) & (self.returns.nunique() > 1)).all():
+        # Steady returns still differ by float rounding, so compare the spread to their size
+        spread = self.returns.max() - self.returns.min()
+        if not (np.isfinite(vols) & (spread > 1e-9 * self.returns.abs().max())).all():
             raise ValueError("Every asset needs returns that vary")
         corr = self.returns.corr().values
         n = len(vols)
