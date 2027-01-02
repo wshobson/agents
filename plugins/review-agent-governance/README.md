@@ -156,6 +156,8 @@ approval window for those. Other limits:
 
 ## Installation
 
+**Codex on Windows** also needs [Git for Windows](https://git-scm.com/download/win): the hooks run through `hooks/windows.cjs`, which starts Git Bash and denies the call if it cannot.
+
 ```bash
 claude plugin install wshobson/agents/review-agent-governance
 ```
