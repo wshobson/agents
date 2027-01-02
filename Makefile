@@ -224,7 +224,7 @@ check-safety:
 lint:
 	cd plugins/plugin-eval && uv run --extra dev ruff check $(RUFF_PATHS)
 	cd plugins/plugin-eval && uv run --extra dev ruff format --check $(RUFF_PATHS)
-	cd plugins/plugin-eval && uv run --extra dev ty check $(TY_PATHS)
+	cd plugins/plugin-eval && uv run --all-extras ty check $(TY_PATHS)
 
 format:
 	cd plugins/plugin-eval && uv run --extra dev ruff format $(RUFF_PATHS)
