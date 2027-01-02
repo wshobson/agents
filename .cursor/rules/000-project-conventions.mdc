@@ -11,7 +11,7 @@ artifacts (`.codex/`, `.cursor-plugin/`, `.opencode/`, `commands/`) are generate
 - Don't hand-edit anything under `.codex/`, `.cursor-plugin/`, `.opencode/`, or top-level `commands/`, `agents/`, `skills/` — regenerate via `make generate HARNESS=<x>`.
 - Python tooling: `uv` (package manager), `ruff` (lint/format), `ty` (type check). Do not use pip/mypy/black.
 - Plugin files: `plugins/<name>/{.claude-plugin/plugin.json, agents/*.md, skills/<name>/SKILL.md, commands/*.md}`. Auto-discovered.
-- Cursor reads `.claude/skills/` and `.claude/agents/` directly — no separate `.cursor/skills/` is generated.
+- Cursor installs from the `.cursor-plugin/` marketplace and reads `plugins/<p>/skills/` and `plugins/<p>/agents/` directly — no separate `.cursor/skills/` is generated.
 
 ## Never
 

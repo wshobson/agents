@@ -129,6 +129,43 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
         run: python3 tools/check_version_bumps.py --base "origin/$BASE_REF"
 
+  plugin-safety:
+    name: Plugin safety check
+    # Reads the files of the pull request and never runs them.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5  # v4
+        with:
+          persist-credentials: false
+
+      - name: Check plugins for unsafe content
+        run: python3 tools/check_plugin_safety.py
+
+  governance-hook-tests:
+    name: Hook tests (${{ matrix.plugin }})
+    # These hooks decide whether a tool call may run. Their tests start the real
+    # hooks with the pinned packages from npm.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        plugin: [protect-mcp, review-agent-governance]
+    env:
+      npm_config_ignore_scripts: "true"
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5  # v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
+        with:
+          node-version: 22
+
+      - name: Run the hook tests
+        run: bash "plugins/${{ matrix.plugin }}/test/run-tests.sh"
+
   plugin-eval-tests:
     name: plugin-eval pytest
     runs-on: ubuntu-latest
@@ -296,7 +333,7 @@ jobs:
         # change to Pi's skill, prompt-template, or agent discovery rules.
         # Only the direct version is pinned; the package's own dependencies still resolve
         # within their caret ranges, which is acceptable for a smoke-test CLI install.
-        run: npm install -g --ignore-scripts @earendil-works/pi-coding-agent@0.85.1
+        run: npm install -g --ignore-scripts @earendil-works/pi-coding-agent@1.11.0
 
       - name: Ensure GitHub CLI has `gh skill` (2.90+)
         # Runner images ship gh, but the skills smoke tests need the `gh skill`

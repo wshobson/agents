@@ -2,7 +2,7 @@
 
 <a id="claude-agents--multi-harness-agentic-plugin-marketplace"></a>
 
-The repository provides 93 plugins (91 local + 2 external), 199 agents, 185 skills, and 103 commands for seven coding tools: Claude Code, OpenAI Codex CLI, Cursor, OpenCode, Google Antigravity CLI (`agy`), GitHub Copilot, and Pi. Shared source files use the Claude Code format, and adapters provide the formats used by other tools. External entries have their own tool support.
+The repository provides 93 plugins (91 local + 2 external), 199 agents, 186 skills, and 103 commands for seven coding tools: Claude Code, OpenAI Codex CLI, Cursor, OpenCode, Google Antigravity CLI (`agy`), GitHub Copilot, and Pi. Shared source files use the Claude Code format, and adapters provide the formats used by other tools. External entries have their own tool support.
 
 AGENTS.md is the canonical context file. Codex, Cursor, OpenCode, Antigravity CLI, GitHub Copilot, and Pi read it directly. Claude Code reads it via `CLAUDE.md`, a symlink to this file.
 
@@ -17,6 +17,7 @@ AGENTS.md is the canonical context file. Codex, Cursor, OpenCode, Antigravity CL
 - **[docs/agent-skills.md](docs/agent-skills.md)** — skill reference (progressive disclosure model)
 - **[docs/usage.md](docs/usage.md)** — commands, workflows, examples
 - **[docs/authoring.md](docs/authoring.md)** — portable-content style guide (read before adding plugins)
+- **[docs/plugin-safety.md](docs/plugin-safety.md)** — safety rules for plugin content (`make check-safety`)
 - **[docs/harnesses.md](docs/harnesses.md)** — per-harness capability matrix
 - **[docs/plugin-eval.md](docs/plugin-eval.md)** — three-layer quality evaluation framework
 - **[docs/round-trip-results.md](docs/round-trip-results.md)** — real-CLI verification recipes
@@ -39,7 +40,7 @@ make test                  # full pytest suite (plugin-eval + tools/tests/)
 make smoke-test            # real-CLI subprocess tests against generated artifacts
 ```
 
-CI (`.github/workflows/validate.yml`) runs all four on every PR plus installs OpenCode + Antigravity CLI + Pi for live verification.
+CI (`.github/workflows/validate.yml`) runs all four on every PR plus the tests of the governance hooks, and installs OpenCode + Antigravity CLI + Pi for live verification.
 
 ## Regenerating per-harness artifacts
 
@@ -57,12 +58,12 @@ Small native-install registries are committed for tools that support that route.
 
 ## Skills (cross-harness)
 
-185 skills under `plugins/*/skills/<n>/SKILL.md` — discoverable by every harness:
+186 skills under `plugins/*/skills/<n>/SKILL.md` — discoverable by every harness:
 
 - **Claude Code**: auto-discovery via Anthropic's SKILL.md spec
 - **Codex CLI**: mirrored to `.codex/skills/<plugin>__<skill>/` (8 KB body cap; detail in `references/details.md`)
 - **OpenCode**: mirrored to `.opencode/skills/<plugin>-<skill>/` using hyphenated names for global install
-- **Cursor**: reads `.claude/skills/` directly (no re-emit)
+- **Cursor**: installs from the `.cursor-plugin/` marketplace and reads `plugins/<p>/skills/` directly (no re-emit)
 - **Antigravity CLI**: native plugins at `.antigravity/plugins/<p>/` — bare `skills/<skill>/SKILL.md` (no `<plugin>__` namespacing; the plugin dir already scopes it)
 - **GitHub Copilot**: mirrored to `.copilot/skills/<plugin>__<skill>/`. Commands also become user-invocable skills.
 - **Pi**: mirrored to `.pi/skills/<plugin>/<skill>/`; discovery is recursive so names stay bare
@@ -77,7 +78,7 @@ Small native-install registries are committed for tools that support that route.
 - **Antigravity CLI**: `.antigravity/plugins/<p>/agents/<agent>.md` (Markdown + YAML frontmatter, `model:` is a tier alias — `inherit`/`flash`/`pro`); TOML commands at `commands/<p>/<cmd>.toml` (agy reports these as "converted to skills"); global install via `make install-antigravity` symlinks each plugin into `~/.gemini/config/plugins/`
 - **GitHub Copilot**: `.copilot/agents/<plugin>__<agent>.agent.md` profiles with translated tool names and Claude model IDs.
 - **Pi**: `.pi/agents/<plugin>__<agent>.md` in the reference `subagent` extension's format (name, description, tools, model); commands become prompt templates at `.pi/prompts/<plugin>__<cmd>.md`
-- **Cursor**: reads `.claude/agents/` directly
+- **Cursor**: reads `plugins/<p>/agents/` directly (no re-emit)
 
 ## Why this file is short
 

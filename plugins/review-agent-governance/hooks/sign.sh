@@ -18,12 +18,35 @@ process.stdin.on("data", d => { s += d; }).on("end", () => {
 });
 ') || exit 1
 
+PROJECT_DIR=$(cd "${CLAUDE_PROJECT_DIR:-.}" 2>/dev/null && pwd -P)
+if [ -z "$PROJECT_DIR" ]; then
+  echo "review-agent-governance: cannot resolve the project directory; no receipt recorded." >&2
+  exit 1
+fi
+
+# The signer runs from another directory, so a relative TMPDIR would point
+# at the wrong place.
+case "${TMPDIR:-/}" in
+  /*) ;;
+  *) export TMPDIR="$PWD/$TMPDIR" ;;
+esac
+
+# Relative paths are resolved against the project root, because the agent can
+# `cd` (#914).
+receipts="${REVIEW_GOVERNANCE_RECEIPTS:-review-receipts/}"
+case "$receipts" in /*) ;; *) receipts="$PROJECT_DIR/$receipts" ;; esac
+key="${REVIEW_GOVERNANCE_KEY:-review-governance.key}"
+case "$key" in /*) ;; *) key="$PROJECT_DIR/$key" ;; esac
+
+# Run the signer from /: npx runs programs from node_modules in the current
+# folder and every parent first, and the agent can write to some of them (#914).
+# --ignore-scripts keeps the install scripts of its dependencies from running.
+#
 # --format claude would read stdin again after the parser consumed it and fail.
 # Capture the ordinary CLI summary while preserving stderr and nonzero exits.
-receipts="${REVIEW_GOVERNANCE_RECEIPTS:-./review-receipts/}"
-result=$(npx --yes protect-mcp@0.32.4 sign --tool "$tool" \
+result=$(cd / && npx --yes --ignore-scripts protect-mcp@0.32.5 sign --tool "$tool" \
   --receipts "$receipts" \
-  --key "${REVIEW_GOVERNANCE_KEY:-./review-governance.key}" </dev/null)
+  --key "$key" </dev/null)
 rc=$?
 [ "$rc" -eq 0 ] || exit "$rc"
 

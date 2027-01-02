@@ -154,6 +154,58 @@ class TestUnmeasuredPropagation:
         assert abs(result.score - 0.85) < 1e-9
 
 
+class TestTriggeringF1:
+    @staticmethod
+    def _reply(*pairs, **extra):
+        return {
+            "predictions": [
+                {"prompt": "p", "should_trigger": should, "would_trigger": would}
+                for should, would in pairs
+            ],
+            **extra,
+        }
+
+    async def _ask(self, monkeypatch, sample_skill_dir, reply):
+        async def fake_query_llm(prompt, system="", model="", usage_sink=None):
+            return reply
+
+        monkeypatch.setattr("plugin_eval.layers.judge.query_llm", fake_query_llm)
+        return await JudgeAnalyzer(JudgeConfig()).assess_triggering(sample_skill_dir)
+
+    @pytest.mark.parametrize(
+        ("pairs", "f1"),
+        [
+            ([(True, True)] * 5 + [(False, False)] * 5, 1.0),
+            # 3 hits, 2 missed, 1 false alarm: precision 3/4, recall 3/5
+            ([(True, True)] * 3 + [(True, False)] * 2 + [(False, True)], 2 / 3),
+            ([(True, False)] * 5 + [(False, False)] * 5, 0.0),
+        ],
+    )
+    async def test_calculated_from_the_predictions(self, monkeypatch, sample_skill_dir, pairs, f1):
+        reply = await self._ask(monkeypatch, sample_skill_dir, self._reply(*pairs))
+        assert reply["f1"] == pytest.approx(f1)
+
+    async def test_replaces_a_total_the_model_worked_out(self, monkeypatch, sample_skill_dir):
+        reply = self._reply((True, True), (False, False), f1=0.4)
+        assert (await self._ask(monkeypatch, sample_skill_dir, reply))["f1"] == 1.0
+
+    @pytest.mark.parametrize(
+        "reply",
+        [
+            {"predictions": []},
+            {"predictions": "none"},
+            {"predictions": [{"prompt": "p", "should_trigger": True}]},
+            {"predictions": [{"should_trigger": "yes", "would_trigger": "yes"}]},
+            {"predictions": ["p"]},
+            {"predictions": [{"should_trigger": False, "would_trigger": False}]},
+            {"unmeasured": True, "error": "judge LLM call returned an error result"},
+            [],
+        ],
+    )
+    async def test_unusable_predictions_give_no_score(self, monkeypatch, sample_skill_dir, reply):
+        assert _measured_score(await self._ask(monkeypatch, sample_skill_dir, reply), "f1") is None
+
+
 class TestMeasuredScoreNonDict:
     def test_list_result_is_unmeasured(self):
         assert _measured_score([], "f1") is None
@@ -262,8 +314,8 @@ class TestJudgeAnalyzerModelUsage:
 
         # triggering runs on haiku; orchestration/output_quality/scope on sonnet.
         assert result.metadata["model_usage"] == {
-            "claude-haiku-4-5-20251001": 10,
-            "claude-sonnet-5": 30,
+            "claude-haiku-5-5": 10,
+            "claude-sonnet-5-6": 30,
         }
 
     @pytest.mark.asyncio
@@ -294,7 +346,7 @@ class TestJudgeAnalyzerModelUsage:
             first.metadata["model_usage"]
             == second.metadata["model_usage"]
             == {
-                "claude-haiku-4-5-20251001": 10,
-                "claude-sonnet-5": 30,
+                "claude-haiku-5-5": 10,
+                "claude-sonnet-5-6": 30,
             }
         )

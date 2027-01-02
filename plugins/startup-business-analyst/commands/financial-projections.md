@@ -1,7 +1,7 @@
 ---
 description: "Create detailed 3-5 year financial model with revenue, costs, cash flow, and scenarios"
 allowed-tools:
-  ["Read", "Write", "Edit", "Glob", "Grep", "Bash", "WebSearch", "WebFetch"]
+  ["Read", "Write", "Edit", "Glob", "Grep", "WebSearch", "WebFetch"]
 ---
 
 # Financial Projections
@@ -165,7 +165,7 @@ Beginning Cash Balance
 - CapEx
 = Ending Cash Balance
 
-Monthly Burn = Revenue - Expenses (if negative)
+Monthly Burn = Expenses - Revenue (if positive)
 Runway = Cash Balance / Monthly Burn Rate
 ```
 

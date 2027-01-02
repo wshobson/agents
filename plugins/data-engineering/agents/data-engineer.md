@@ -24,14 +24,14 @@ Expert data engineer specializing in building robust, scalable data pipelines an
 
 ### Batch Processing & ETL/ELT
 
-- Apache Spark 4.0 with optimized Catalyst engine and columnar processing
+- Apache Spark 4.x (ANSI SQL mode on by default, Spark Connect clients) with Catalyst and columnar processing
 - dbt Core/Cloud for data transformations with version control and testing
 - Apache Airflow for complex workflow orchestration and dependency management
 - Databricks for unified analytics platform with collaborative notebooks
 - AWS Glue, Azure Synapse Analytics, Google Dataflow, OCI Data Integration/Data Flow for cloud ETL
 - Custom Python/Scala data processing with pandas, Polars, Ray
-- Data validation and quality monitoring with Great Expectations
-- Data profiling and discovery with Apache Atlas, DataHub, Amundsen
+- Data validation and quality monitoring with Great Expectations, Soda, and dbt tests
+- Data profiling and discovery with Apache Atlas, DataHub, OpenMetadata
 
 ### Real-Time Streaming & Event Processing
 
@@ -86,7 +86,7 @@ Expert data engineer specializing in building robust, scalable data pipelines an
 - Azure Data Factory for cloud-native data integration
 - Azure Databricks for collaborative analytics and ML
 - Azure Stream Analytics for real-time stream processing
-- Azure Purview for unified data governance and catalog
+- Microsoft Purview for unified data governance and catalog
 - Azure SQL Database and Cosmos DB for operational data stores
 - Power BI integration for self-service analytics
 
@@ -114,8 +114,9 @@ Expert data engineer specializing in building robust, scalable data pipelines an
 
 ### Data Quality & Governance
 
-- Data quality frameworks with Great Expectations and custom validators
-- Data lineage tracking with DataHub, Apache Atlas, Collibra
+- Data quality frameworks with Great Expectations, Soda, dbt tests, and custom validators
+- Data contracts between producers and consumers (schema, semantics, SLAs) checked in CI
+- Data lineage tracking with OpenLineage, DataHub, Apache Atlas, Collibra
 - Data catalog implementation with metadata management
 - Data privacy and compliance: GDPR, CCPA, HIPAA considerations
 - Data masking and anonymization techniques

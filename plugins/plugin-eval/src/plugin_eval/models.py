@@ -33,13 +33,16 @@ class Depth(StrEnum):
         }[self]
 
 
+MAX_JUDGES = 5
+
+
 class EvalConfig(BaseModel):
     depth: Depth = Depth.STANDARD
     concurrency: int = Field(default=4, ge=1, le=20)
     output_format: str = "json"
     verbose: bool = False
     corpus_path: str | None = None
-    judges: int = Field(default=1, ge=1, le=5)
+    judges: int = Field(default=1, ge=1, le=MAX_JUDGES)
     monte_carlo_n: int | None = None
 
 

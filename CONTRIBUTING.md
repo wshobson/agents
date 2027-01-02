@@ -8,8 +8,8 @@ The repository supports seven coding tools: Claude Code, OpenAI Codex CLI, Curso
 
 - **[AGENTS.md](AGENTS.md)** — canonical context (table of contents)
 - **[ARCHITECTURE.md](ARCHITECTURE.md)** — top-level architectural map
-- **[docs/authoring.md](docs/authoring.md)** — portable-content style guide
-  (read this before adding new components)
+- **[docs/authoring.md](docs/authoring.md)** — style guide (read this before adding components)
+- **[docs/plugin-safety.md](docs/plugin-safety.md)** — safety rules for plugin content (required)
 - **[docs/harnesses.md](docs/harnesses.md)** — per-harness capability matrix
 - **[docs/plugin-eval.md](docs/plugin-eval.md)** — quality evaluation framework
 
@@ -68,9 +68,8 @@ meet this bar:
 - **No data routed through your service as a side effect.** Skills must not
   send package names, repo contents, URLs, or other workspace data to a
   third-party endpoint when a direct, first-party alternative exists.
-- **External `git-subdir` entries carry a higher bar.** Installs pull whatever
-  your repo contains at that moment — this marketplace reviews the entry once,
-  never the future payload. Expect us to require: a demonstrably maintained
+- **External `git-subdir` entries carry a higher bar.** Pin the entry to a full
+  commit `sha`. We review a new `sha` like new code. Expect us to require: a demonstrably maintained
   project with real adoption (not a v0.x repo created weeks ago), full
   disclosure of every high-privilege surface in the payload (`hooks/`
   directories and `.mcp.json` manifests especially), and a review of those
@@ -86,9 +85,10 @@ Every PR runs these on CI (`.github/workflows/`); run them locally before pushin
 ```bash
 make validate STRICT=1     # structural validation across all harness outputs
 make garden                # drift, dead-link, stale-artifact detection
-make test                  # full pytest suite (plugin-eval + tools/tests/)
+make test                  # pytest suite, including catalog coverage
 make smoke-test            # real-CLI subprocess tests (OpenCode, Antigravity, Codex, Claude, Pi, gh skill, npx skills)
 make check-version-bumps   # every changed plugin raised its version
+make check-safety          # known signs of a malicious or unsafe skill
 ```
 
 `make garden STRICT=1` also fails on warnings. CI gates on errors only, but main
@@ -114,8 +114,8 @@ Your content ships to seven harnesses — some have stricter conventions than Cl
 - **OpenCode** requires lowercase tool names. Don't write `` `Read` `` inline — write
   *"open the file"* or use the lowercase form.
 - **Cursor** doesn't honor per-agent `tools:` allowlists — use it as a hint only.
-- **Copilot** maps Claude model aliases to native Claude model IDs, including `claude-opus-4.8`,
-  `claude-sonnet-5`, and `claude-haiku-4.5`. Agent `description` must be a plain string.
+- **Copilot** maps Claude model aliases to native Claude model IDs, including `claude-opus-5.6`,
+  `claude-sonnet-5.6`, and `claude-haiku-5.5`. Agent `description` must be a plain string.
 - **Antigravity CLI** passes unmapped tool names through its allowlist unchanged;
   maps model aliases to tier values (`pro`/`flash`/`inherit`); commands transpile
   to Gemini-style TOML with the body always inlined.
@@ -134,15 +134,17 @@ read [`docs/authoring.md`](docs/authoring.md) for the full guide.
 
 ## Workflow
 
-1. Open an issue first (template-driven). Use the appropriate issue template, and
-   wait for a maintainer to reply before you start the pull request.
-2. Fork the repo, branch from `main`.
-3. Make changes; run quality gates.
-4. Open a PR referencing the issue.
-5. CI must pass; reviewers approve; squash merge.
+1. For focused fixes or docs corrections, open a PR directly. For new plugins,
+   agents, skills, commands, external dependencies or broader changes, open an
+   issue and wait for a maintainer to reply. The disclosure rules still apply.
+2. Fork from `main`, run the quality gates and link any related issue in the PR.
+3. If GitHub offers **Allow edits by maintainers**, select it to let us fix
+   wording, formatting, versions or generated files on your branch.
+   We squash merge after CI and review pass.
 
 ## Reporting
 
 - **Bugs / features / new components**: use the GitHub issue templates.
+- **Security problems**: use **Report a vulnerability** in the Security tab to report privately.
 - **Code of Conduct violations**: see [`.github/CODE_OF_CONDUCT.md`](.github/CODE_OF_CONDUCT.md).
 - **Discussions**: <https://github.com/wshobson/agents/discussions>.

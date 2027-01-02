@@ -1,6 +1,6 @@
 ---
 name: scan
-description: Scans the codebase to generate project-doc.md and AGENTS.md. Use when bootstrapping a new agent-driven repo, refreshing project documentation after architectural changes, or running a delta scan to detect drift. Runs a full scan on first use and a smart delta scan on subsequent runs. Uses understand-anything + context-mode when available, falls back to native tools otherwise. Only updates AGENTS.md on detected architectural changes with human confirmation.
+description: Scans the codebase to generate project-doc.md and AGENTS.md. Use when bootstrapping a new agent-driven repo, refreshing project documentation after architectural changes, or running a delta scan to detect drift. Runs a full scan on first use and a smart delta scan on subsequent runs. Uses understand-anything + context-mode when available, falls back to native tools otherwise. Never replaces an existing AGENTS.md, and asks before changing it.
 ---
 
 # Codebase Scanner
@@ -96,7 +96,7 @@ Produce `.claude/pipeline/project-doc.md` using the following structure (based o
 [ISO timestamp]
 ```
 
-After writing `project-doc.md`, proceed to **Step 4** to generate `AGENTS.md`.
+After writing `project-doc.md`, proceed to **Step 4A**.
 
 ## Step 3B: Delta Scan
 
@@ -107,9 +107,23 @@ After writing `project-doc.md`, proceed to **Step 4** to generate `AGENTS.md`.
 5. Update the `Last Scanned` and `Changed Files` fields
 6. Proceed to **Step 4B** (architectural change detection)
 
-## Step 4A: Generate AGENTS.md (First Run Only)
+## Step 4A: Generate AGENTS.md (Full Scan Only)
 
-Write `AGENTS.md` to the repo root. This is NOT a copy of `project-doc.md` — it is rewritten as agent instructions, tailored to this specific project. Every agent reads this file first.
+Check for an existing `AGENTS.md` first, including one that is a link to another file such as `CLAUDE.md`.
+
+**If it exists, never replace it or change its text**, even on a full scan. Compare it with the template, then show the user the sections you would add and ask:
+
+```
+AGENTS.md already exists. These sections are missing:
+    [List the missing sections]
+
+  [y] Add them at the end. The existing text stays as it is.
+  [n] Leave AGENTS.md unchanged.
+```
+
+Only on `[y]`, add those sections at the end, without the template's title and header lines. If nothing is missing or you can't ask, leave the file unchanged. Then go to Step 5.
+
+**If it doesn't exist**, write `AGENTS.md` to the repo root. This is NOT a copy of `project-doc.md` — it is rewritten as agent instructions, tailored to this specific project. Every agent reads this file first.
 
 Before writing AGENTS.md, read and follow the complete [project-specific instruction template](references/agents-template.md), including its security rules and human-confirmed update requirements.
 
@@ -143,7 +157,7 @@ Print a summary:
 ```
 ✅ Scan complete ([FULL/DELTA])
    project-doc.md → updated
-   AGENTS.md      → [generated / patched / unchanged]
+   AGENTS.md      → [generated / sections added / patched / unchanged]
    Changed files  → [N files re-scanned / N/A for full scan]
    Coverage       → [X%]
 ```

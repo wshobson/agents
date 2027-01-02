@@ -1,6 +1,6 @@
 # Agent Skills
 
-Agent Skills provide specialized guidance for AI coding agents using the shared [Agent Skills Specification](https://agentskills.io/specification). The repository includes 185 local skills across 52 plugins, with support for seven coding tools. See the [capability matrix](./harnesses.md) for discovery and installation differences.
+Agent Skills provide specialized guidance for AI coding agents using the shared [Agent Skills Specification](https://agentskills.io/specification). The repository includes 186 local skills across 52 plugins, with support for seven coding tools. See the [capability matrix](./harnesses.md) for discovery and installation differences.
 
 Install a skill on its own into a tool supported by the Agent Skills installers:
 
@@ -28,7 +28,7 @@ Skills provide domain guidance that coding agents can load when relevant. Each s
 | **k8s-manifest-generator** | Create production-ready Kubernetes manifests for Deployments, Services, ConfigMaps, and Secrets following best practices |
 | **helm-chart-scaffolding** | Design, organize, and manage Helm charts for templating and packaging Kubernetes applications                            |
 | **gitops-workflow**        | Implement GitOps workflows with ArgoCD and Flux for automated, declarative deployments                                   |
-| **k8s-security-policies**  | Implement Kubernetes security policies including NetworkPolicy, PodSecurityPolicy, and RBAC                              |
+| **k8s-security-policies**  | Implement Kubernetes security policies including NetworkPolicy, Pod Security Standards, and RBAC                         |
 
 ### LLM Application Development (8 skills)
 
@@ -139,6 +139,17 @@ Skills provide domain guidance that coding agents can load when relevant. Each s
 | **python-testing-patterns**         | Implement comprehensive testing with pytest, fixtures, and mocking                    |
 | **python-packaging**                | Create distributable Python packages with proper structure and PyPI publishing        |
 | **python-performance-optimization** | Profile and optimize Python code using cProfile and performance best practices        |
+| **python-anti-patterns** | Spot common Python mistakes and choose simpler alternatives |
+| **python-background-jobs** | Run work in queues and background workers |
+| **python-code-style** | Apply naming, formatting, and documentation conventions |
+| **python-configuration** | Load and validate settings from the environment |
+| **python-design-patterns** | Choose how to organize and compose Python code |
+| **python-error-handling** | Validate inputs and handle partial failures |
+| **python-observability** | Add structured logs, metrics, and traces |
+| **python-project-structure** | Organize packages, imports, and public APIs |
+| **python-resilience** | Set timeouts and retry transient failures |
+| **python-resource-management** | Close files and connections with context managers |
+| **python-type-safety** | Use type hints, generics, and protocols |
 | **uv-package-manager**              | Master the uv package manager for fast dependency management and virtual environments |
 
 ### JavaScript/TypeScript (4 skills)
@@ -156,10 +167,11 @@ Skills provide domain guidance that coding agents can load when relevant. Each s
 | --------------------- | ------------------------------------------------------------------------------- |
 | **fastapi-templates** | Create production-ready FastAPI projects with async patterns and error handling |
 
-### Machine Learning Operations (1 skill)
+### Machine Learning Operations (2 skills)
 
 | Skill                    | Description                                                               |
 | ------------------------ | ------------------------------------------------------------------------- |
+| **recsys-pipeline-architect** | Design recommendation pipelines from candidate retrieval through ranking |
 | **ml-pipeline-workflow** | Build end-to-end MLOps pipelines from data preparation through deployment |
 
 ### Security Scanning (5 skills)
@@ -203,6 +215,12 @@ Skills provide domain guidance that coding agents can load when relevant. Each s
 | Skill         | Description                                                                                                                   |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | **superself** | Drive the Superself `self` CLI: read `self context` at session start, attach work to a unit, report with evidence, close with proof |
+
+### Motion Design (1 skill)
+
+| Skill             | Description                                                                                                                          |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| **shot-sheet-qc** | Plan video shots on a locked shot sheet (ingredients, plates, timed shots, negative locks), then verify the finished render against the sheet with a contact-sheet check |
 
 ### Data Engineering (4 skills)
 
@@ -267,12 +285,13 @@ Skills provide domain guidance that coding agents can load when relevant. Each s
 | **connectivity-triage**        | Diagnose active macOS connectivity failures and localize the likely fault domain |
 | **on-call-handoff-patterns**   | Design on-call handoffs with context preservation and alert routing   |
 
-### Quantitative Trading (2 skills)
+### Quantitative Trading (3 skills)
 
 | Skill                        | Description                                                             |
 | ---------------------------- | ----------------------------------------------------------------------- |
 | **backtesting-frameworks**   | Build backtesting systems with realistic slippage and transaction costs |
 | **risk-metrics-calculation** | Calculate VaR, Sharpe ratio, and drawdown metrics for portfolios        |
+| **forecast-audit**           | Audit matched forecast backtests when changing the history window changes which origins get scored |
 
 ### Systems Programming (3 skills)
 
@@ -410,6 +429,44 @@ Skills provide domain guidance that coding agents can load when relevant. Each s
 | **spark-training-gotchas**   | Preflight and diagnose the ten known failure modes for ML training on DGX Spark         |
 | **spark-memory-thermal-ops** | Manage unified memory and thermals during long-running ML jobs on GB10                  |
 
+### File Conversion (1 skill)
+
+| Skill | Description |
+| --- | --- |
+| **file-conversion** | Convert local images, audio, video, documents, and data files |
+
+### Hermes Tweet (1 skill)
+
+| Skill | Description |
+| --- | --- |
+| **hermes-tweet** | Guidance for X research and approval requests. Read and action tools require a [separate Hermes plugin](../plugins/hermes-tweet/README.md#setup) and `XQUIK_API_KEY`. |
+
+### Review Agent Governance (1 skill)
+
+| Skill | Description |
+| --- | --- |
+| **review-agent-setup** | Set up review policies and approval hooks |
+
+### Ship Mate (1 skill)
+
+| Skill | Description |
+| --- | --- |
+| **scan** | Inspect a repository to create project-doc.md and AGENTS.md |
+
+### Signed Audit Trails (1 skill)
+
+| Skill | Description |
+| --- | --- |
+| **signed-audit-trails-recipe** | Set up signed records of tool calls |
+
+### Skill Forge Essentials (3 skills)
+
+| Skill | Description |
+| --- | --- |
+| **ai-debt-detector** | Find missing cleanup and error handling in generated code |
+| **session-guard** | Keep track of instructions and decisions across long sessions |
+| **visual-edit-precision** | Use screenshots and annotations to target UI changes |
+
 ## How Skills Work
 
 ### Activation
@@ -454,7 +511,7 @@ fastapi-templates skill → Supplies production-ready templates
 
 ## Specification Compliance
 
-All 185 skills follow the [Agent Skills Specification](https://agentskills.io/specification):
+All 186 skills follow the [Agent Skills Specification](https://agentskills.io/specification):
 
 - ✓ Required `name` field (hyphen-case)
 - ✓ Required `description` field with "Use when" clause

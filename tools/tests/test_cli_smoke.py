@@ -36,6 +36,24 @@ from tools.adapters.base import WORKTREE, list_plugins, load_plugin  # noqa: E40
 
 _TIMEOUT = 60  # seconds per subprocess call
 
+# The only variables a CLI from npm may inherit. Everything else, such as provider keys
+# and GitHub tokens, stays out of the child process.
+_RUNTIME_KEYS = (
+    "PATH",
+    "HOME",
+    "USERPROFILE",
+    "TMPDIR",
+    "TMP",
+    "TEMP",
+    "SYSTEMROOT",
+    "WINDIR",
+    "COMSPEC",
+    "PATHEXT",
+    "LANG",
+    "LC_ALL",
+    "LC_CTYPE",
+)
+
 
 def _has(cli: str) -> bool:
     """Return True iff a CLI is on PATH."""
@@ -59,13 +77,20 @@ def _run(
     )
 
 
-def _run_stdout_to_file(args: list[str], cwd: Path, sink_dir: Path) -> subprocess.CompletedProcess:
+def _run_stdout_to_file(
+    args: list[str],
+    cwd: Path,
+    sink_dir: Path,
+    env: dict[str, str] | None = None,
+    timeout: int = _TIMEOUT,
+) -> subprocess.CompletedProcess:
     """Like `_run`, but stdout is written to a file instead of a pipe.
 
     `opencode agent list` prints every agent's expanded permission array (about
     330k lines for this catalog) and exits before a pipe is drained, so pipe
     capture intermittently drops the tail and the alphabetically last agents go
-    missing. A file sink is written synchronously, so the output is complete.
+    missing. `npx skills add --list` does the same once its list is longer than the
+    64 KB a pipe holds. A file sink is written synchronously, so the output is complete.
     """
     sink = sink_dir / "stdout.txt"
     with sink.open("w") as fh:
@@ -74,8 +99,9 @@ def _run_stdout_to_file(args: list[str], cwd: Path, sink_dir: Path) -> subproces
             stdout=fh,
             stderr=subprocess.PIPE,
             text=True,
-            timeout=_TIMEOUT,
+            timeout=timeout,
             cwd=str(cwd),
+            env=env,
         )
     return subprocess.CompletedProcess(args, proc.returncode, sink.read_text(), proc.stderr)
 
@@ -181,23 +207,7 @@ def _pi_env(config_dir: Path) -> dict[str, str]:
     """Offline Pi settings with only the runtime environment needed to launch the CLI."""
     # Do not inherit provider credentials or unrelated developer settings: pytest
     # can include fixture values in failure output.
-    runtime_keys = (
-        "PATH",
-        "HOME",
-        "USERPROFILE",
-        "PI_PACKAGE_DIR",
-        "TMPDIR",
-        "TMP",
-        "TEMP",
-        "SYSTEMROOT",
-        "WINDIR",
-        "COMSPEC",
-        "PATHEXT",
-        "LANG",
-        "LC_ALL",
-        "LC_CTYPE",
-    )
-    env = {key: os.environ[key] for key in runtime_keys if key in os.environ}
+    env = {key: os.environ[key] for key in (*_RUNTIME_KEYS, "PI_PACKAGE_DIR") if key in os.environ}
     env.update(
         {
             "PI_CODING_AGENT_DIR": str(config_dir),
@@ -282,7 +292,7 @@ def _pi_expand(message: str, env: dict[str, str]) -> str:
             "--no-session",
             "--approve",
             "--model",
-            "anthropic/claude-haiku-4-5",
+            "anthropic/claude-haiku-5-5",
             "-p",
             message,
         ],
@@ -475,19 +485,65 @@ class TestGitHubSkillSmoke:
         )
 
 
+# Read the package's changes before raising the version, and move the date with it. npm
+# ignores releases after the date, so the package's own dependencies stay fixed too.
+_SKILLS_CLI = "skills@1.11.0"
+_SKILLS_CLI_BEFORE = "2026-12-15"
+
+
+def _npx_env(home: Path) -> dict[str, str]:
+    """Runtime variables only, with an empty home so no saved login or npm config is used.
+
+    A version manager that finds Node through the home folder, such as Volta, can't start
+    `npx` this way. Put a regular Node install first on PATH to run the test."""
+    env = {key: os.environ[key] for key in _RUNTIME_KEYS if key in os.environ}
+    env.update(
+        {
+            "HOME": str(home),
+            "USERPROFILE": str(home),
+            "DISABLE_TELEMETRY": "1",
+            "NO_COLOR": "1",
+            "npm_config_before": _SKILLS_CLI_BEFORE,
+            "npm_config_ignore_scripts": "true",
+        }
+    )
+    return env
+
+
+def test_npx_env_excludes_ambient_secrets_and_the_real_home(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        os,
+        "environ",
+        {
+            "PATH": "/runtime/bin",
+            "HOME": "/runtime/home",
+            "USERPROFILE": "C:/Users/smoke",
+            "SMOKE_SECRET_CANARY": "synthetic-secret-not-for-the-child",
+            "npm_config_before": "2099-01-01",
+        },
+    )
+
+    env = _npx_env(tmp_path)
+
+    assert "SMOKE_SECRET_CANARY" not in env
+    assert env["PATH"] == "/runtime/bin"
+    assert env["HOME"] == env["USERPROFILE"] == str(tmp_path)
+    assert env["npm_config_before"] == _SKILLS_CLI_BEFORE
+
+
 @pytest.mark.skipif(not _has("npx"), reason="npx (Node.js) not installed")
 class TestVercelSkillsSmoke:
-    def test_npx_skills_discovers_every_source_skill(self):
+    def test_npx_skills_discovers_every_source_skill(self, tmp_path: Path):
         """`npx skills add <dir> --list` (vercel-labs/skills) walks the tree and lists
         skills by bare frontmatter name, with no plugin prefix. Every source skill must
         appear. On a generated checkout the listing is a superset: the gitignored
         `.codex/`, `.opencode/` and `.copilot/` trees are walked too, so only
         containment is asserted."""
-        env = {**os.environ, "DISABLE_TELEMETRY": "1", "NO_COLOR": "1"}
-        proc = _run(
-            ["npx", "--yes", "skills@latest", "add", ".", "--list", "-y"],
+        proc = _run_stdout_to_file(
+            ["npx", "--yes", _SKILLS_CLI, "add", ".", "--list", "-y"],
             cwd=WORKTREE,
-            env=env,
+            sink_dir=tmp_path,
+            env=_npx_env(tmp_path),
             timeout=180,  # first run downloads the package
         )
         assert proc.returncode == 0, (
@@ -531,3 +587,27 @@ class TestMarketplaceAgreement:
                     f"vs plugin.json={pj.get('version')}"
                 )
         assert not drift, "Version drift:\n  " + "\n  ".join(drift)
+
+    def test_every_external_entry_is_pinned_to_a_commit(self):
+        """An external plugin without a `sha` can change after we review it."""
+        mp = json.loads((WORKTREE / ".claude-plugin" / "marketplace.json").read_text())
+        unpinned = [
+            entry["name"]
+            for entry in mp["plugins"]
+            if isinstance(entry["source"], dict)
+            and not re.fullmatch(r"[0-9a-f]{40}", entry["source"].get("sha", ""))
+        ]
+        assert not unpinned, f"External plugins without a full commit sha: {unpinned}"
+
+    def test_every_skill_install_command_is_pinned_to_a_commit(self):
+        """A skill our plugins tell people to install from another repo can change too."""
+        install = re.compile(
+            r"\bnpx[ \t].*\bskills(?:@\S+)?[ \t]+add[ \t].*|\bgh[ \t]+skill[ \t]+install[ \t].*"
+        )
+        unpinned = [
+            f"{path.relative_to(WORKTREE)}: {command}"
+            for path in sorted((WORKTREE / "plugins").rglob("*.md"))
+            for command in install.findall(path.read_text())
+            if not re.search(r"(?:@|--pin[ =])[0-9a-f]{40}\b", command)
+        ]
+        assert not unpinned, f"Skill installs without a full commit: {unpinned}"

@@ -23,8 +23,8 @@ apt-get install shellcheck
 # From source
 git clone https://github.com/koalaman/shellcheck.git
 cd shellcheck
-make build
-make install
+cabal update
+cabal install
 
 # Verify installation
 shellcheck --version
@@ -52,14 +52,11 @@ disable=SC2086
 ### Environment Variables
 
 ```bash
-# Set default shell target
-export SHELLCHECK_SHELL=bash
+# Default flags, added to every run
+export SHELLCHECK_OPTS="--shell=bash --exclude=SC1091"
 
-# Enable strict mode
-export SHELLCHECK_STRICT=true
-
-# Specify configuration file location
-export SHELLCHECK_CONFIG=~/.shellcheckrc
+# There is no variable for the configuration file. Use the flag instead (0.10.0 or later).
+shellcheck --rcfile="$HOME/.shellcheckrc" script.sh
 ```
 
 ## Common ShellCheck Error Codes
@@ -67,14 +64,12 @@ export SHELLCHECK_CONFIG=~/.shellcheckrc
 ### SC1000-1099: Parser Errors
 
 ```bash
-# SC1004: Backslash continuation not followed by newline
-echo hello\
-world  # Error - needs line continuation
+# SC1007: Remove space after = if trying to assign a value
+var= "value"  # Should be: var="value"
 
-# SC1008: Invalid data for operator `=='
-if [[ $var =  "value" ]]; then  # Space before ==
-    true
-fi
+# SC1008: This shebang was unrecognized
+#!/bin/mywrapper
+# Add this line below the shebang: # shellcheck shell=bash
 ```
 
 ### SC2000-2099: Shell Issues
@@ -83,45 +78,44 @@ fi
 # SC2009: Consider using pgrep or pidof instead of grep|grep
 ps aux | grep -v grep | grep myprocess  # Use pgrep instead
 
-# SC2012: Use `ls` only for viewing. Use `find` for reliable output
+# SC2045: Iterating over ls output is fragile. Use globs
 for file in $(ls -la)  # Better: use find or globbing
 
 # SC2015: Avoid using && and || instead of if-then-else
-[[ -f "$file" ]] && echo "found" || echo "not found"  # Less clear
+[[ -f "$file" ]] && echo "found" || touch "$file"  # touch also runs if echo fails
 
 # SC2016: Expressions don't expand in single quotes
 echo '$VAR'  # Literal $VAR, not variable expansion
 
-# SC2026: This word is non-standard. Set POSIXLY_CORRECT
-# when using with scripts for other shells
+# SC2026: This word is outside of quotes
+alias server_uptime='ssh $host 'uptime -p''  # Should be: 'ssh $host '"'uptime -p'"
 ```
 
 ### SC2100-2199: Quoting Issues
 
 ```bash
 # SC2086: Double quote to prevent globbing and word splitting
-for i in $list; do  # Should be: for i in $list or for i in "$list"
-    echo "$i"
-done
+rm $file  # Should be: rm "$file"
 
-# SC2115: Literal tilde in path not expanded. Use $HOME instead
-~/.bashrc  # In strings, use "$HOME/.bashrc"
+# SC2088: Tilde does not expand in quotes. Use $HOME instead
+cat "~/.bashrc"  # Should be: cat "$HOME/.bashrc"
 
-# SC2181: Check exit code directly with `if`, not indirectly in a list
+# SC2181: Check exit code directly with `if`, not indirectly with `$?`
 some_command
 if [ $? -eq 0 ]; then  # Better: if some_command; then
 
 # SC2206: Quote to prevent word splitting or set IFS
-array=( $items )  # Should use: array=( $items )
+array=( $items )  # Words on one line: read -r -a array <<< "$items"
+                  # One item per line: mapfile -t array <<< "$items"
 ```
 
 ### SC3000-3999: POSIX Compliance Issues
 
 ```bash
-# SC3010: In POSIX sh, use 'case' instead of 'cond && foo'
-[[ $var == "value" ]] && do_something  # Not POSIX
+# SC3010: In POSIX sh, [[ ]] is undefined
+[[ $var == "value" ]] && do_something  # Use: [ "$var" = "value" ]
 
-# SC3043: In POSIX sh, use 'local' is undefined
+# SC3043: In POSIX sh, 'local' is undefined
 function my_func() {
     local var=value  # Not POSIX in some shells
 }
@@ -185,7 +179,7 @@ enable=avoid-nullary-conditions,require-variable-braces,check-unassigned-upperca
 # SC1091: Not following sourced files (many false positives)
 disable=SC1091
 
-# SC2119: Use function_name instead of function_name -- (arguments)
+# SC2119: Use foo "$@" if function's $1 should mean script's $1
 disable=SC2119
 
 # External files to source for context
@@ -231,7 +225,7 @@ jobs:
       - name: Run ShellCheck
         run: |
           sudo apt-get install shellcheck
-          find . -type f -name "*.sh" -exec shellcheck {} \;
+          find . -type f -name "*.sh" -exec shellcheck {} +
 ```
 
 ### GitLab CI Pipeline
@@ -241,7 +235,7 @@ shellcheck:
   stage: lint
   image: koalaman/shellcheck-alpine
   script:
-    - find . -type f -name "*.sh" -exec shellcheck {} \;
+    - find . -type f -name "*.sh" -exec shellcheck {} +
   allow_failure: false
 ```
 
@@ -251,23 +245,24 @@ shellcheck:
 
 ```bash
 #!/bin/bash
+# Disable for entire script (must come before the first command)
+# shellcheck disable=SC1091,SC2119
 
-# Disable warning for entire line
-# shellcheck disable=SC2086
+set -euo pipefail
+
+# Disable warning for the next command (here, the whole loop)
+# shellcheck disable=SC2045
 for file in $(ls -la); do
     echo "$file"
 done
 
-# Disable for entire script
-# shellcheck disable=SC1091,SC2119
-
 # Disable multiple warnings (format varies)
 command_that_fails() {
     # shellcheck disable=SC2015
-    [ -f "$1" ] && echo "found" || echo "not found"
+    [ -f "$1" ] && echo "found" || touch "$1"
 }
 
-# Disable specific check for source directive
+# Tell ShellCheck where the sourced file is
 # shellcheck source=./helper.sh
 source helper.sh
 ```
@@ -278,11 +273,11 @@ source helper.sh
 
 ```bash
 # Problem
-for i in $list; do done
+printf '%s\n' $list
 
 # Solution
-for i in $list; do done  # If $list is already quoted, or
-for i in "${list[@]}"; do done  # If list is an array
+printf '%s\n' "$list"  # If $list is one value, or
+printf '%s\n' "${list[@]}"  # If list is an array
 ```
 
 #### SC2181: Check exit code directly
@@ -304,13 +299,13 @@ fi
 
 ```bash
 # Problem
-[ -f "$file" ] && echo "exists" || echo "not found"
+[ -f "$file" ] && echo "exists" || touch "$file"
 
 # Solution - clearer intent
 if [ -f "$file" ]; then
     echo "exists"
 else
-    echo "not found"
+    touch "$file"
 fi
 ```
 
@@ -391,7 +386,9 @@ done
 shellcheck script.sh
 
 # Output:
-# script.sh:1:3: warning: foo is referenced but not assigned. [SC2154]
+# In script.sh line 2:
+# echo "$foo"
+#       ^--^ SC2154 (warning): foo is referenced but not assigned.
 ```
 
 ### GCC Format (for CI/CD)
@@ -400,7 +397,7 @@ shellcheck script.sh
 shellcheck --format=gcc script.sh
 
 # Output:
-# script.sh:1:3: warning: foo is referenced but not assigned.
+# script.sh:2:7: warning: foo is referenced but not assigned. [SC2154]
 ```
 
 ### JSON Format (for parsing)
@@ -409,7 +406,7 @@ shellcheck --format=gcc script.sh
 shellcheck --format=json script.sh
 
 # Output:
-# [{"file": "script.sh", "line": 1, "column": 3, "level": "warning", "code": 2154, "message": "..."}]
+# [{"file": "script.sh", "line": 2, "column": 7, "level": "warning", "code": 2154, "message": "..."}]
 ```
 
 ### Quiet Format

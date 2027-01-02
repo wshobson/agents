@@ -66,6 +66,7 @@ async fn mpsc_example() {
     tokio::spawn(async move {
         tx2.send("Hello".to_string()).await.unwrap();
     });
+    drop(tx); // recv() returns None only after every sender is dropped
 
     // Consume
     while let Some(msg) = rx.recv().await {
@@ -103,9 +104,8 @@ async fn watch_example() {
     let (tx, mut rx) = watch::channel("initial".to_string());
 
     tokio::spawn(async move {
-        loop {
-            // Wait for changes
-            rx.changed().await.unwrap();
+        // Wait for changes until the sender is dropped
+        while rx.changed().await.is_ok() {
             println!("New value: {}", *rx.borrow());
         }
     });
@@ -158,7 +158,7 @@ async fn get_user(id: &str) -> Result<User, ServiceError> {
 }
 
 // Timeout wrapper
-use tokio::time::timeout;
+use tokio::time::{timeout, Duration};
 
 async fn with_timeout<T, F>(duration: Duration, future: F) -> Result<T, ServiceError>
 where
@@ -173,7 +173,9 @@ where
 ### Pattern 4: Graceful Shutdown
 
 ```rust
+use anyhow::Result;
 use tokio::signal;
+use tokio::time::Duration;
 use tokio::sync::broadcast;
 use tokio_util::sync::CancellationToken;
 
@@ -232,6 +234,7 @@ async fn run_with_broadcast() -> Result<()> {
 ### Pattern 5: Async Traits
 
 ```rust
+use anyhow::Result;
 use async_trait::async_trait;
 
 #[async_trait]
@@ -287,6 +290,7 @@ async fn process(repo: &dyn Repository, id: &str) -> Result<()> {
 ```rust
 use futures::stream::{self, Stream, StreamExt};
 use async_stream::stream;
+use tokio::time::Duration;
 
 // Create stream from async iterator
 fn numbers_stream() -> impl Stream<Item = i32> {
@@ -316,7 +320,7 @@ async fn process_stream() {
 async fn process_in_chunks() {
     let stream = numbers_stream();
 
-    let mut chunks = stream.chunks(3);
+    let mut chunks = std::pin::pin!(stream.chunks(3));
 
     while let Some(chunk) = chunks.next().await {
         println!("Processing chunk: {:?}", chunk);
@@ -341,8 +345,9 @@ async fn merge_streams() {
 ### Pattern 7: Resource Management
 
 ```rust
-use std::sync::Arc;
-use tokio::sync::{Mutex, RwLock, Semaphore};
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+use tokio::sync::{RwLock, Semaphore};
 
 // Shared state with RwLock (prefer for read-heavy)
 struct Cache {
@@ -360,6 +365,7 @@ impl Cache {
 }
 
 // Connection pool with semaphore
+// Uses std Mutex because Drop cannot await
 struct Pool {
     semaphore: Semaphore,
     connections: Mutex<Vec<Connection>>,
@@ -375,7 +381,7 @@ impl Pool {
 
     async fn acquire(&self) -> PooledConnection<'_> {
         let permit = self.semaphore.acquire().await.unwrap();
-        let conn = self.connections.lock().await.pop().unwrap();
+        let conn = self.connections.lock().unwrap().pop().unwrap();
         PooledConnection { pool: self, conn: Some(conn), _permit: permit }
     }
 }
@@ -389,10 +395,7 @@ struct PooledConnection<'a> {
 impl Drop for PooledConnection<'_> {
     fn drop(&mut self) {
         if let Some(conn) = self.conn.take() {
-            let pool = self.pool;
-            tokio::spawn(async move {
-                pool.connections.lock().await.push(conn);
-            });
+            self.pool.connections.lock().unwrap().push(conn);
         }
     }
 }
@@ -407,7 +410,7 @@ impl Drop for PooledConnection<'_> {
 // Then: tokio-console
 
 // Instrument async functions
-use tracing::instrument;
+use tracing::{instrument, Instrument};
 
 #[instrument(skip(pool))]
 async fn fetch_user(pool: &PgPool, id: &str) -> Result<User> {

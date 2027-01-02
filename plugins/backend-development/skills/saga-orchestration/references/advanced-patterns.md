@@ -124,6 +124,7 @@ class SagaOrchestrator(ABC):
         saga.state = SagaState.COMPENSATING
         saga.updated_at = datetime.utcnow()
         await self.saga_store.save(saga)
+        await self._on_compensation_started(saga)
         await self._compensate(saga)
 
     async def _execute_next_step(self, saga: Saga):
@@ -165,6 +166,8 @@ class SagaOrchestrator(ABC):
     async def handle_compensation_completed(self, saga_id: str, step_name: str):
         """Mark a compensation step done and check if all are finished."""
         saga = await self.saga_store.get(saga_id)
+        if saga.state == SagaState.FAILED:
+            return  # Duplicate delivery — the failure was already published
 
         for step in saga.steps:
             if step.name == step_name:
@@ -182,6 +185,10 @@ class SagaOrchestrator(ABC):
             await self._on_saga_failed(saga)
 
         await self.saga_store.save(saga)
+
+    async def _on_compensation_started(self, saga: Saga):
+        """Hook invoked immediately after COMPENSATING state is persisted."""
+        pass
 
     async def _on_saga_completed(self, saga: Saga):
         await self.event_publisher.publish(
@@ -289,7 +296,7 @@ class BankTransferSaga(SagaOrchestrator):
             SagaStep(
                 name="credit_destination",
                 action="AccountService.CreditDestinationAccount",
-                compensation="AccountService.DebitAccount"  # reverse the credit
+                compensation="AccountService.ReverseDestinationCredit"
             ),
             SagaStep(
                 name="notify_parties",
@@ -330,6 +337,31 @@ class AccountService:
         await self.event_publisher.publish("SagaCompensationCompleted", {
             "saga_id": command["saga_id"],
             "step_name": "debit_source"
+        })
+
+    async def handle_reverse_destination_credit(self, command: Dict):
+        """Compensation: take back a credit made to the destination account."""
+        idempotency_key = f"reverse-credit-{command['saga_id']}-{command['destination_account_id']}"
+        existing = await self.ledger.find_by_key(idempotency_key)
+        if not existing:
+            try:
+                await self.ledger.debit(
+                    account_id=command["destination_account_id"],
+                    amount=command["amount"],
+                    idempotency_key=idempotency_key
+                )
+            except InsufficientFundsError as e:
+                # Funds already spent — escalate for retry or manual reconciliation
+                await self.event_publisher.publish("SagaCompensationFailed", {
+                    "saga_id": command["saga_id"],
+                    "step_name": "credit_destination",
+                    "error": str(e)
+                })
+                return
+        # Publish completion only once the reversal exists
+        await self.event_publisher.publish("SagaCompensationCompleted", {
+            "saga_id": command["saga_id"],
+            "step_name": "credit_destination"
         })
 ```
 
@@ -395,6 +427,43 @@ class InstrumentedSagaOrchestrator(SagaOrchestrator):
         ).observe(duration)
         await super()._on_saga_completed(saga)
 
+    async def _on_compensation_started(self, saga: Saga):
+        saga_compensating_total.labels(saga_type=self.saga_type).inc()
+        await super()._on_compensation_started(saga)
+
+    async def report_stuck(
+        self,
+        compensating_threshold: timedelta = timedelta(minutes=10),
+        pending_threshold: Optional[timedelta] = None,
+    ):
+        """Call periodically to publish stuck-saga counts for alerting.
+
+        Uses `compensating_threshold` for COMPENSATING sagas and `pending_threshold`
+        for PENDING sagas (defaulting past the longest configured step SLA in
+        `STEP_TIMEOUTS`, or `compensating_threshold` if none is defined) so healthy
+        long-running steps such as `create_shipment` (15 min) are not flagged.
+
+        Requires `saga_store.count_in_state(saga_type, state, older_than)`, where
+        `older_than` is compared against the saga's `updated_at`.
+        """
+        if pending_threshold is None:
+            step_timeouts = getattr(self, "STEP_TIMEOUTS", None) or {}
+            max_step_sla = max(step_timeouts.values(), default=timedelta(0))
+            pending_threshold = max(compensating_threshold, max_step_sla + timedelta(minutes=5))
+
+        now = datetime.utcnow()
+        thresholds = {
+            SagaState.COMPENSATING: compensating_threshold,
+            SagaState.PENDING: pending_threshold,
+        }
+        for state, threshold in thresholds.items():
+            count = await self.saga_store.count_in_state(
+                self.saga_type, state, older_than=now - threshold
+            )
+            saga_stuck_gauge.labels(
+                saga_type=self.saga_type, state=state.value
+            ).set(count)
+
     async def _on_saga_failed(self, saga: Saga):
         duration = time.monotonic() - getattr(saga, "_start_time", 0)
         saga_failed_total.labels(saga_type=self.saga_type).inc()
@@ -406,11 +475,11 @@ class InstrumentedSagaOrchestrator(SagaOrchestrator):
 
 ### Stuck Saga Detection Query (Prometheus)
 
-Flag sagas that have been in COMPENSATING or PENDING for more than 10 minutes:
+Flag sagas that exceed their state threshold (10 minutes in COMPENSATING, or past the applicable step SLA in PENDING):
 
 ```promql
-# Alert: saga stuck in compensation for > 10 min
-increase(saga_compensating_total[10m]) - increase(saga_failed_total[10m]) > 0
+# Alert: saga stuck in COMPENSATING (> 10 min) or PENDING (> step SLA)
+saga_stuck_count > 0
 
 # Alert: saga completion rate drops below 95%
 (

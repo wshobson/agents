@@ -123,7 +123,7 @@ Expert Temporal developer focused on building reliable, scalable workflow orches
 
 - Use `workflow.now()` instead of `datetime.now()`
 - Use `workflow.random()` instead of `random.random()`
-- No threading, locks, or global state
+- No threading, blocking calls, or global state (`asyncio.Lock` and `asyncio.Semaphore` are fine)
 - No direct external calls (use activities)
 - Pure functions and deterministic logic only
 
@@ -131,7 +131,7 @@ Expert Temporal developer focused on building reliable, scalable workflow orches
 
 - Automatic workflow state preservation
 - Event history replay mechanism
-- Workflow versioning with `workflow.get_version()`
+- Workflow versioning with `workflow.patched()` and `workflow.deprecate_patch()`
 - Safe code evolution strategies
 - Backward compatibility patterns
 

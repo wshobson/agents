@@ -117,7 +117,9 @@ Invoke the `scan` skill. On completion → set stage to `orchestrate` → contin
 Invoke the `orchestrate` skill. On completion → set stage to `architect` → continue.
 
 ### `architect`
-Invoke the `architect` skill.
+If `checkpoints.architect == "awaiting_approval"`, this is `/ship resume` after the plan pause, and running it means the plan is approved: set stage to `implement` → continue. Do not run the architect skill again.
+
+Otherwise invoke the `architect` skill.
 On completion → set `checkpoints.architect = "awaiting_approval"` → set stage to `architect` → **PAUSE**.
 
 Print:
@@ -149,7 +151,9 @@ Invoke the `review` skill.
 - If no critical flags: set `checkpoints.review = "completed"` → set stage to `qa` → continue.
 
 ### `qa`
-Invoke the `qa` skill.
+Delegate to Ship Mate’s QA tester. Use the registered agent name for this tool:
+`ship-mate__qa-tester` on Codex, OpenCode and Copilot, `ship-mate:qa-tester`
+on Claude Code, or `qa-tester` on Antigravity, Cursor and Pi.
 
 **After QA:**
 - If `flags.qa_bugs_pending == true`:

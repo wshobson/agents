@@ -103,7 +103,12 @@ def parse_skill(skill_dir: Path) -> ParsedSkill:
     total_lines = len(content.split("\n"))
     for ref_file in reference_files:
         ref_path = refs_dir / ref_file
-        total_lines += len(ref_path.read_text(encoding="utf-8").split("\n"))
+        try:
+            ref_content = ref_path.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            # Images, PDFs and files like .DS_Store have no text lines to count.
+            continue
+        total_lines += len(ref_content.split("\n"))
 
     must_pattern = re.compile(r"\b(MUST|NEVER|ALWAYS)\b")
     must_count = len(must_pattern.findall(content))

@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
+import math
 import re
 from dataclasses import dataclass
+from itertools import combinations
 from pathlib import Path
 from typing import Any
 
-from plugin_eval.layers._sdk import collect_sdk_output, usage_total_tokens
+from plugin_eval.layers._sdk import collect_sdk_output, isolated_options, usage_total_tokens
 from plugin_eval.models import LayerResult
 from plugin_eval.parser import ParsedSkill, parse_skill
 
@@ -38,9 +41,9 @@ Score 1.0 — Perfectly calibrated: Minimal surface area, maximum cohesion, idea
 # ---------------------------------------------------------------------------
 
 _MODEL_MAP: dict[str, str] = {
-    "haiku": "claude-haiku-4-5-20251001",
-    "sonnet": "claude-sonnet-5",
-    "opus": "claude-opus-4-8",
+    "haiku": "claude-haiku-5-5",
+    "sonnet": "claude-sonnet-5-6",
+    "opus": "claude-opus-5-6",
 }
 
 
@@ -85,7 +88,7 @@ def _extract_and_parse(messages: list) -> dict:
 async def query_llm(
     prompt: str,
     system: str = "",
-    model: str = "claude-sonnet-5",
+    model: str = "claude-sonnet-5-6",
     usage_sink: dict[str, int] | None = None,
 ) -> dict:
     """Call Claude via the Agent SDK and return a parsed JSON dict.
@@ -100,10 +103,7 @@ async def query_llm(
     calls even when routing or fallback selects a different model.
     """
     try:
-        from claude_agent_sdk import (  # type: ignore[import-untyped]
-            ClaudeAgentOptions,
-            query,
-        )
+        from claude_agent_sdk import query  # type: ignore[import-untyped]
     except ImportError:
         return {
             "unmeasured": True,
@@ -116,7 +116,7 @@ async def query_llm(
             message
             async for message in query(
                 prompt=full_prompt,
-                options=ClaudeAgentOptions(model=model, allowed_tools=[]),
+                options=isolated_options(model),
             )
         ]
     except Exception as exc:  # noqa: BLE001 — judge is best-effort; degrade to unmeasured
@@ -149,10 +149,91 @@ def _measured_score(result: Any, key: str) -> float | None:
     return float(val) if isinstance(val, (int, float)) else None
 
 
+def _predictions_f1(reply: Any) -> float | None:
+    """F1 of the triggering predictions, or None if they can't be scored."""
+    predictions = reply.get("predictions") if isinstance(reply, dict) else None
+    if not isinstance(predictions, list):
+        return None
+    pairs = []
+    for p in predictions:
+        if not isinstance(p, dict):
+            return None
+        should, would = p.get("should_trigger"), p.get("would_trigger")
+        if not isinstance(should, bool) or not isinstance(would, bool):
+            return None
+        pairs.append((should, would))
+    if not any(should for should, _ in pairs):
+        return None
+    hits = sum(should and would for should, would in pairs)
+    misses = sum(should != would for should, would in pairs)
+    return 2 * hits / (2 * hits + misses)
+
+
+# Dimension -> (assessment it comes from, key that holds the score in the reply)
+_DIMENSION_SOURCES: dict[str, tuple[str, str]] = {
+    "triggering_accuracy": ("triggering", "f1"),
+    "orchestration_fitness": ("orchestration", "score"),
+    "output_quality": ("output_quality", "score"),
+    "scope_calibration": ("scope", "score"),
+}
+
+JUDGE_DIMENSIONS = tuple(_DIMENSION_SOURCES)
+
+# Model calls one judge makes: one per assessment.
+CALLS_PER_JUDGE = len(_DIMENSION_SOURCES)
+
+# Distance between neighbouring anchors in the five-point rubrics above.
+RUBRIC_STEP = 0.25
+
+
+def _panel_score(result: Any, key: str) -> float | None:
+    """Like _measured_score, but also rejects values that cannot be a 0-1 score.
+
+    Without this, one judge's NaN, boolean, or out-of-range value would be
+    averaged into the other judges' scores.
+    """
+    try:
+        score = _measured_score(result, key)
+    except OverflowError:  # an integer too large for a float
+        return None
+    if score is None or isinstance(result[key], bool):
+        return None
+    # NaN fails the range check too.
+    return score if 0.0 <= score <= 1.0 else None
+
+
+def summarize_dimension(scores: list[float | None]) -> dict[str, Any]:
+    """Combine one dimension's scores, one entry per judge (None = no usable score).
+
+    The mean covers only the judges that answered. `spread` (highest minus
+    lowest) and `pairs_within_step` (share of judge pairs at most one rubric
+    step apart) need two answers, so they are None below that.
+    """
+    answered = [s for s in scores if s is not None]
+    gaps = [abs(a - b) for a, b in combinations(answered, 2)]
+    return {
+        "scores": scores,
+        "answered": len(answered),
+        "mean": math.fsum(answered) / len(answered) if answered else None,
+        "spread": max(gaps) if gaps else None,
+        # The small allowance keeps float rounding from splitting an exact step.
+        "pairs_within_step": (
+            sum(gap <= RUBRIC_STEP + 1e-9 for gap in gaps) / len(gaps) if gaps else None
+        ),
+    }
+
+
 @dataclass
 class JudgeConfig:
     judges: int = 1
     concurrency: int = 4
+    # Read a single judge's reply as strictly as a panel's. `score --calibration` needs
+    # this, because `calibrate` counts a reply like `true` or 5 as No Answer.
+    strict: bool = False
+
+    def __post_init__(self) -> None:
+        if self.judges < 1:
+            raise ValueError(f"judges must be at least 1, got {self.judges}")
 
 
 # ---------------------------------------------------------------------------
@@ -172,24 +253,37 @@ class JudgeAnalyzer:
     # ------------------------------------------------------------------
 
     async def analyze_skill(self, skill_or_dir: Path | ParsedSkill) -> LayerResult:
-        """Run all 4 assessments concurrently and return a LayerResult."""
+        """Run the 4 assessments once per judge, concurrently, and return a LayerResult.
+
+        With one judge, metadata holds that judge's four replies. With more,
+        each dimension's sub-score is the mean of the judges that answered, and
+        metadata["judges"] holds every reply, the answer counts, and the spread.
+        """
         skill = skill_or_dir if isinstance(skill_or_dir, ParsedSkill) else parse_skill(skill_or_dir)
         # Local to this call so concurrent/repeated analyze_skill invocations on
         # the same analyzer instance never mix or accumulate token counts.
         model_usage: dict[str, int] = {}
-        triggering, orchestration, output_quality, scope = await asyncio.gather(
-            self.assess_triggering(skill, model_usage),
-            self.assess_orchestration(skill, model_usage),
-            self.assess_output_quality(skill, model_usage),
-            self.assess_scope(skill, model_usage),
-        )
+        replies, dimensions = await self.ask_panel(skill, model_usage)
 
-        raw_scores: dict[str, float | None] = {
-            "triggering_accuracy": _measured_score(triggering, "f1"),
-            "orchestration_fitness": _measured_score(orchestration, "score"),
-            "output_quality": _measured_score(output_quality, "score"),
-            "scope_calibration": _measured_score(scope, "score"),
-        }
+        raw_scores: dict[str, float | None]
+        judge_metadata: dict[str, Any]
+        if len(replies) == 1 and not self.config.strict:
+            raw_scores = {
+                dim: _measured_score(replies[0][source], key)
+                for dim, (source, key) in _DIMENSION_SOURCES.items()
+            }
+        else:
+            raw_scores = {dim: summary["mean"] for dim, summary in dimensions.items()}
+        if len(replies) == 1:
+            judge_metadata = replies[0]
+        else:
+            judge_metadata = {
+                "judges": {
+                    "requested": len(replies),
+                    "dimensions": dimensions,
+                    "replies": replies,
+                }
+            }
         sub_scores: dict[str, float] = {k: v for k, v in raw_scores.items() if v is not None}
         unmeasured = sorted(k for k, v in raw_scores.items() if v is None)
 
@@ -198,10 +292,7 @@ class JudgeAnalyzer:
         score = sum(sub_scores.values()) / len(sub_scores) if sub_scores else 0.0
 
         metadata: dict = {
-            "triggering": triggering,
-            "orchestration": orchestration,
-            "output_quality": output_quality,
-            "scope": scope,
+            **judge_metadata,
             "unmeasured": unmeasured,
             "model_usage": model_usage,
         }
@@ -212,6 +303,40 @@ class JudgeAnalyzer:
             sub_scores=sub_scores,
             metadata=metadata,
         )
+
+    async def ask_panel(
+        self, skill: ParsedSkill, usage_sink: dict[str, int]
+    ) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]]]:
+        """Run every judge on a skill; return their replies and a summary per dimension."""
+        replies = await asyncio.gather(
+            *(self._ask_judge(skill, usage_sink) for _ in range(self.config.judges))
+        )
+        dimensions = {
+            dim: summarize_dimension([_panel_score(reply[source], key) for reply in replies])
+            for dim, (source, key) in _DIMENSION_SOURCES.items()
+        }
+        return replies, dimensions
+
+    async def _query(
+        self, prompt: str, system: str, model: str, usage_sink: dict[str, int] | None
+    ) -> dict:
+        async with self._sem:
+            return await query_llm(prompt, system=system, model=model, usage_sink=usage_sink)
+
+    async def _ask_judge(self, skill: ParsedSkill, usage_sink: dict[str, int]) -> dict[str, Any]:
+        """One judge: the 4 assessments, run concurrently."""
+        triggering, orchestration, output_quality, scope = await asyncio.gather(
+            self.assess_triggering(skill, usage_sink),
+            self.assess_orchestration(skill, usage_sink),
+            self.assess_output_quality(skill, usage_sink),
+            self.assess_scope(skill, usage_sink),
+        )
+        return {
+            "triggering": triggering,
+            "orchestration": orchestration,
+            "output_quality": output_quality,
+            "scope": scope,
+        }
 
     # ------------------------------------------------------------------
     # Individual assessments
@@ -243,14 +368,12 @@ Return JSON matching this schema:
   "predictions": [
     {{"prompt": "...", "should_trigger": true, "would_trigger": true}},
     ...
-  ],
-  "precision": <float 0-1>,
-  "recall": <float 0-1>,
-  "f1": <float 0-1>
+  ]
 }}"""
 
-        async with self._sem:
-            return await query_llm(prompt, system=system, model=model, usage_sink=usage_sink)
+        reply = await self._query(prompt, system, model, usage_sink)
+        f1 = _predictions_f1(reply)
+        return reply if f1 is None else {**reply, "f1": f1}
 
     async def assess_orchestration(
         self, skill: Path | ParsedSkill, usage_sink: dict[str, int] | None = None
@@ -284,8 +407,7 @@ Return JSON:
   "evidence": ["<quote or observation>", ...]
 }}"""
 
-        async with self._sem:
-            return await query_llm(prompt, system=system, model=model, usage_sink=usage_sink)
+        return await self._query(prompt, system, model, usage_sink)
 
     async def assess_output_quality(
         self, skill: Path | ParsedSkill, usage_sink: dict[str, int] | None = None
@@ -315,8 +437,7 @@ Return JSON:
   ]
 }}"""
 
-        async with self._sem:
-            return await query_llm(prompt, system=system, model=model, usage_sink=usage_sink)
+        return await self._query(prompt, system, model, usage_sink)
 
     async def assess_scope(
         self, skill: Path | ParsedSkill, usage_sink: dict[str, int] | None = None
@@ -346,5 +467,57 @@ Return JSON:
   "assessment": "<one sentence>"
 }}"""
 
-        async with self._sem:
-            return await query_llm(prompt, system=system, model=model, usage_sink=usage_sink)
+        return await self._query(prompt, system, model, usage_sink)
+
+
+# ---------------------------------------------------------------------------
+# Fingerprint
+# ---------------------------------------------------------------------------
+
+
+class _RequestRecorder(JudgeAnalyzer):
+    """Collects what each assessment would send, without calling a model."""
+
+    def __init__(self) -> None:
+        super().__init__(JudgeConfig())
+        self.requests: list[tuple[str, str, str]] = []
+
+    async def _query(
+        self, prompt: str, system: str, model: str, usage_sink: dict[str, int] | None
+    ) -> dict:
+        self.requests.append((model, system, prompt))
+        return {}
+
+
+def judge_fingerprint() -> str:
+    """Hash the models and full prompts the judge uses, filled in with a made-up skill.
+
+    A calibration report holds for one judge only. Comparing fingerprints shows whether
+    a model, rubric, prompt, or the cut-off for long skills has changed since.
+    """
+    skill = ParsedSkill(
+        path=Path("fingerprint"),
+        name="fingerprint",
+        description="fingerprint description",
+        line_count=1,
+        h2_count=0,
+        h3_count=0,
+        code_block_count=0,
+        code_block_languages=[],
+        has_examples=False,
+        has_troubleshooting=False,
+        has_references=False,
+        has_assets=False,
+        reference_files=[],
+        asset_files=[],
+        total_content_lines=1,
+        must_never_always_count=0,
+        cross_references=[],
+        # Numbered and long, so that moving the cut-off changes the prompt.
+        raw_content=" ".join(str(n) for n in range(20_000)),
+        frontmatter={},
+    )
+    recorder = _RequestRecorder()
+    asyncio.run(recorder._ask_judge(skill, {}))
+    payload = json.dumps([sorted(recorder.requests), _DIMENSION_SOURCES])
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()

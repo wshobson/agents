@@ -7,10 +7,8 @@ argument-hint: "<path-to-receipt.json> [public-key-hex]"
 
 Verify an Ed25519 signed receipt produced by `protect-mcp` with
 `@veritasacta/verify` from npm. The check itself makes no network requests
-and needs no vendor lookup. `npx` downloads `@veritasacta/verify@0.11.1` the first time it runs. For an
-offline machine, install it in the project first with
-`npm install --no-save @veritasacta/verify@0.11.1`, and `npx` then runs the
-local copy without network access.
+and needs no vendor lookup. `npx` downloads `@veritasacta/verify@0.11.1` the first time it runs. After that,
+`npx --offline` runs the copy in npm's cache without network access.
 
 ## Usage
 
@@ -18,7 +16,7 @@ local copy without network access.
 /verify-receipt ./receipt.json
 ```
 
-protect-mcp 0.32.4 appends receipts to `./receipts/receipts.jsonl`, one per
+protect-mcp 0.32.5 appends receipts to `./receipts/receipts.jsonl`, one per
 line. Save one line to its own file first, e.g., the newest one with
 `tail -n 1 ./receipts/receipts.jsonl > receipt.json`. Use `/audit-chain` to
 verify the whole file.
@@ -28,7 +26,8 @@ verify the whole file.
 1. Reads the receipt JSON file
 2. Validates the structure (required fields, correct types)
 3. Takes the public key from the second argument, or from the `publicKey`
-   value in `./protect-mcp.key` (do not trust the embedded key on its own)
+   value in `protect-mcp.key` in the project root, or in the file named by
+   `PROTECT_MCP_KEY` (do not trust the embedded key on its own)
 4. Reconstructs the canonical form (JCS, RFC 8785)
 5. Verifies the Ed25519 signature over the canonical bytes
 6. Reports the result
@@ -38,8 +37,20 @@ verify the whole file.
 Run this in a shell:
 
 ```bash
-PUB="${2:-$(node -p 'JSON.parse(require("fs").readFileSync("./protect-mcp.key")).publicKey')}"
-npx @veritasacta/verify@0.11.1 "$1" --key "$PUB"
+FILE="$1"; PUB="$2"
+case "$FILE" in /*) ;; *) FILE="$PWD/$FILE" ;; esac
+if [ -z "$PUB" ]; then
+    # Start at the project root, as the hook does: after a `cd`, the current
+    # directory can hold another key.
+    ROOT="${CLAUDE_PROJECT_DIR}"
+    [ -n "$ROOT" ] || ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+    KEY="${PROTECT_MCP_KEY:-protect-mcp.key}"
+    case "$KEY" in /*) ;; *) KEY="$ROOT/$KEY" ;; esac
+    PUB=$(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1])).publicKey' "$KEY") || exit 2
+fi
+# npx runs programs from node_modules in the current folder and its parents first.
+# Start it in /, because the agent can write in the project and in /tmp.
+(cd / && npx @veritasacta/verify@0.11.1 "$FILE" --key "$PUB")
 ```
 
 Where `$1` is the receipt path provided by the user, and `$2` is an optional
@@ -94,7 +105,7 @@ MALFORMED ✗
 The file is not a valid Veritas Acta receipt. Missing or invalid fields:
 <list the specific structural issues>
 
-A protect-mcp 0.32.4 receipt includes `payload` and an object `signature`.
+A protect-mcp 0.32.5 receipt includes `payload` and an object `signature`.
 The payload includes `type`, `tool_name`, `decision`, `reason`, `issued_at`,
 `issuer_id`, and `public_key`; the signature includes `alg`, `kid`, and `sig`.
 ```

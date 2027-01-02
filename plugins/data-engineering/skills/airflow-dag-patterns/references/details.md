@@ -2,13 +2,12 @@
 
 ## Patterns
 
-### Pattern 1: TaskFlow API (Airflow 2.0+)
+### Pattern 1: TaskFlow API
 
 ```python
 # dags/taskflow_example.py
 from datetime import datetime
-from airflow.decorators import dag, task
-from airflow.models import Variable
+from airflow.sdk import dag, task
 
 @dag(
     dag_id='taskflow_etl',
@@ -20,32 +19,43 @@ from airflow.models import Variable
 def taskflow_etl():
     """ETL pipeline using TaskFlow API"""
 
+    # Context keys named as parameters (ds, data_interval_end) are injected by Airflow;
+    # Jinja is not rendered inside @task code. XCom carries staging paths, not data.
+    # Staging paths include run_id: Airflow 3 runs can share a logical date.
+    # In Airflow 3 a manual/API run can have logical_date=None; then ds and the data
+    # interval are absent, so fail fast instead of writing "None" paths.
     @task()
-    def extract(source: str) -> dict:
-        """Extract data from source"""
+    def extract(source: str, ds=None, run_id=None) -> str:
+        """Extract data from source to a staging path"""
         import pandas as pd
 
-        df = pd.read_csv(f's3://bucket/{source}/{{ ds }}.csv')
-        return {'data': df.to_dict(), 'rows': len(df)}
+        if ds is None:
+            raise ValueError('This task needs a logical date; trigger with one')
+        df = pd.read_csv(f's3://bucket/{source}/{ds}.csv')
+        path = f's3://bucket/staging/{source}/{ds}/{run_id}/extracted.parquet'
+        df.to_parquet(path)
+        return path
 
     @task()
-    def transform(extracted: dict) -> dict:
+    def transform(extracted_path: str, data_interval_end=None) -> str:
         """Transform extracted data"""
         import pandas as pd
 
-        df = pd.DataFrame(extracted['data'])
-        df['processed_at'] = datetime.now()
+        df = pd.read_parquet(extracted_path)
+        df['processed_at'] = data_interval_end  # same value on retries and backfills
         df = df.dropna()
-        return {'data': df.to_dict(), 'rows': len(df)}
+        path = extracted_path.replace('extracted.parquet', 'transformed.parquet')
+        df.to_parquet(path)
+        return path
 
     @task()
-    def load(transformed: dict, target: str):
+    def load(transformed_path: str, target: str, ds=None) -> int:
         """Load data to target"""
         import pandas as pd
 
-        df = pd.DataFrame(transformed['data'])
-        df.to_parquet(f's3://bucket/{target}/{{ ds }}.parquet')
-        return transformed['rows']
+        df = pd.read_parquet(transformed_path)
+        df.to_parquet(f's3://bucket/{target}/{ds}.parquet')
+        return len(df)
 
     @task()
     def notify(rows_loaded: int):
@@ -67,10 +77,8 @@ taskflow_etl()
 ```python
 # dags/dynamic_dag_factory.py
 from datetime import datetime, timedelta
-from airflow import DAG
-from airflow.operators.python import PythonOperator
-from airflow.models import Variable
-import json
+from airflow.sdk import DAG
+from airflow.providers.standard.operators.python import PythonOperator
 
 # Configuration for multiple similar pipelines
 PIPELINE_CONFIGS = [
@@ -139,9 +147,9 @@ for config in PIPELINE_CONFIGS:
 
 ```python
 # dags/branching_example.py
-from airflow.decorators import dag, task
-from airflow.operators.python import BranchPythonOperator
-from airflow.operators.empty import EmptyOperator
+from datetime import datetime
+from airflow.sdk import dag, task
+from airflow.providers.standard.operators.empty import EmptyOperator
 from airflow.utils.trigger_rule import TriggerRule
 
 @dag(
@@ -158,11 +166,9 @@ def branching_pipeline():
         quality_score = 0.95  # Simulated
         return {'score': quality_score, 'rows': 10000}
 
-    def choose_branch(**context) -> str:
+    @task.branch()
+    def choose_branch(metrics: dict) -> str:
         """Determine which branch to execute"""
-        ti = context['ti']
-        metrics = ti.xcom_pull(task_ids='check_data_quality')
-
         if metrics['score'] >= 0.9:
             return 'high_quality_path'
         elif metrics['score'] >= 0.7:
@@ -170,12 +176,7 @@ def branching_pipeline():
         else:
             return 'low_quality_path'
 
-    quality_check = check_data_quality()
-
-    branch = BranchPythonOperator(
-        task_id='branch',
-        python_callable=choose_branch,
-    )
+    branch = choose_branch(check_data_quality())
 
     high_quality = EmptyOperator(task_id='high_quality_path')
     medium_quality = EmptyOperator(task_id='medium_quality_path')
@@ -187,7 +188,7 @@ def branching_pipeline():
         trigger_rule=TriggerRule.NONE_FAILED_MIN_ONE_SUCCESS,
     )
 
-    quality_check >> branch >> [high_quality, medium_quality, low_quality] >> join
+    branch >> [high_quality, medium_quality, low_quality] >> join
 
 branching_pipeline()
 ```
@@ -197,11 +198,10 @@ branching_pipeline()
 ```python
 # dags/sensor_patterns.py
 from datetime import datetime, timedelta
-from airflow import DAG
-from airflow.sensors.filesystem import FileSensor
+from airflow.sdk import DAG, PokeReturnValue, task
 from airflow.providers.amazon.aws.sensors.s3 import S3KeySensor
-from airflow.sensors.external_task import ExternalTaskSensor
-from airflow.operators.python import PythonOperator
+from airflow.providers.standard.sensors.external_task import ExternalTaskSensor
+from airflow.providers.standard.operators.python import PythonOperator
 
 with DAG(
     dag_id='sensor_example',
@@ -218,29 +218,36 @@ with DAG(
         aws_conn_id='aws_default',
         timeout=60 * 60 * 2,  # 2 hours
         poke_interval=60 * 5,  # Check every 5 minutes
-        mode='reschedule',  # Free up worker slot while waiting
+        deferrable=True,  # Waits in the triggerer, no worker slot held
     )
 
-    # Wait for another DAG to complete
+    # Wait for another DAG to complete (matches the same logical_date by default).
+    # Prefer Asset scheduling when you own both DAGs: the upstream task declares
+    # outlets=[Asset(...)] and this DAG uses schedule=[Asset(...)], no sensor needed.
     wait_for_upstream = ExternalTaskSensor(
         task_id='wait_for_upstream_dag',
         external_dag_id='upstream_etl',
         external_task_id='final_task',
-        execution_date_fn=lambda dt: dt,  # Same execution date
         timeout=60 * 60 * 3,
-        mode='reschedule',
+        # Some standard-provider releases enforce only execution_timeout while
+        # deferred, so set both to keep the 3-hour deadline
+        execution_timeout=timedelta(hours=3),
+        deferrable=True,
     )
 
-    # Custom sensor using @task.sensor decorator
+    # Custom sensor using @task.sensor decorator (no deferrable mode, so reschedule)
     @task.sensor(poke_interval=60, timeout=3600, mode='reschedule')
     def wait_for_api() -> PokeReturnValue:
         """Custom sensor for API availability"""
         import requests
 
-        response = requests.get('https://api.example.com/health')
+        try:
+            response = requests.get('https://api.example.com/health', timeout=10)
+        except requests.RequestException:
+            return PokeReturnValue(is_done=False)  # retry at the next poke
         is_done = response.status_code == 200
 
-        return PokeReturnValue(is_done=is_done, xcom_value=response.json())
+        return PokeReturnValue(is_done=is_done, xcom_value=response.json() if is_done else None)
 
     api_ready = wait_for_api()
 
@@ -261,10 +268,9 @@ with DAG(
 ```python
 # dags/error_handling.py
 from datetime import datetime, timedelta
-from airflow import DAG
-from airflow.operators.python import PythonOperator
+from airflow.sdk import DAG
+from airflow.providers.standard.operators.python import PythonOperator
 from airflow.utils.trigger_rule import TriggerRule
-from airflow.models import Variable
 
 def task_failure_callback(context):
     """Callback on task failure"""
@@ -276,7 +282,7 @@ def task_failure_callback(context):
     Task Failed!
     DAG: {task_instance.dag_id}
     Task: {task_instance.task_id}
-    Execution Date: {context['ds']}
+    Logical Date: {context.get('logical_date')}
     Error: {exception}
     Log URL: {task_instance.log_url}
     """
@@ -349,6 +355,7 @@ def dagbag():
 
 def test_dag_loaded(dagbag):
     """Test that all DAGs load without errors"""
+    # A cycle also fails DAG import, so this test covers cycle detection too
     assert len(dagbag.import_errors) == 0, f"DAG import errors: {dagbag.import_errors}"
 
 def test_dag_structure(dagbag):
@@ -357,7 +364,7 @@ def test_dag_structure(dagbag):
 
     assert dag is not None
     assert len(dag.tasks) == 3
-    assert dag.schedule_interval == '0 6 * * *'
+    assert dag.schedule == '0 6 * * *'
 
 def test_task_dependencies(dagbag):
     """Test task dependencies are correct"""
@@ -366,11 +373,6 @@ def test_task_dependencies(dagbag):
     extract_task = dag.get_task('extract')
     assert 'start' in [t.task_id for t in extract_task.upstream_list]
     assert 'end' in [t.task_id for t in extract_task.downstream_list]
-
-def test_dag_integrity(dagbag):
-    """Test DAG has no cycles and is valid"""
-    for dag_id, dag in dagbag.dags.items():
-        assert dag.test_cycle() is None, f"Cycle detected in {dag_id}"
 
 # Test individual task logic
 def test_extract_function():

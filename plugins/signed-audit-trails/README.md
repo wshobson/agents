@@ -65,6 +65,11 @@ owner before the next session (use your configured key path if overridden):
 chmod 600 ./protect-mcp.key
 ```
 
+Updating the plugin doesn't change your `protect.cedar`. If you copied an older
+sample, add the rule marked "Protect the gate itself" from the
+[example policy](skills/signed-audit-trails-recipe/references/cedar-policy.md), and limit
+`Write` and `Edit` to the folders the agent needs. Keep your own rules.
+
 Keep the existing key and receipts; the setup command does not replace the key.
 New keys use `protect-mcp@0.32.4 init`, which no longer sends the older
 initializer's opt-out installation ping.

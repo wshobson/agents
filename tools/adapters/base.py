@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -31,6 +32,9 @@ def read_plugin_json(plugin_dir: Path) -> dict:
             return json.load(f)
     except (OSError, json.JSONDecodeError):
         return {}
+
+
+_SINGLE_QUOTED_SCALAR_RE = re.compile(r"^'(?:[^']|'')*'$")
 
 
 def _is_one_level_mapping_entry(line: str) -> bool:
@@ -82,6 +86,11 @@ def parse_frontmatter(content: str) -> tuple[dict, str]:
                     fields[current_key] = []
                 else:
                     fields[current_key] = _split_inline_list(inner)
+                in_list = False
+                continue
+            if _SINGLE_QUOTED_SCALAR_RE.fullmatch(val):
+                # A single-quoted scalar is always a string, even when it holds `[` or nothing.
+                fields[current_key] = val[1:-1].replace("''", "'")
                 in_list = False
                 continue
             val = val.strip('"')
@@ -297,6 +306,25 @@ _YAML_RESERVED_WORDS = frozenset(
 _YAML_IMPLICIT_NUMBER = re.compile(r"^[-+]?\.?[0-9]|^[-+]?\.(?:inf|Inf|INF|nan|NaN|NAN)$")
 
 
+_YAML_CTRL_RE = re.compile(r"[\x00-\x1f\x7f]")
+_YAML_NAMED_ESCAPES = {
+    "\\": "\\\\",
+    '"': '\\"',
+    "\b": "\\b",
+    "\f": "\\f",
+    "\n": "\\n",
+    "\r": "\\r",
+    "\t": "\\t",
+}
+
+
+def quote_yaml_double(value: str) -> str:
+    """Render a string as a YAML double-quoted scalar with control-char escaping."""
+    escaped = "".join(_YAML_NAMED_ESCAPES.get(ch, ch) for ch in value)
+    escaped = _YAML_CTRL_RE.sub(lambda m: f"\\x{ord(m.group(0)):02x}", escaped)
+    return f'"{escaped}"'
+
+
 def yaml_scalar(value: object) -> str:
     """Render a value as a YAML scalar, quoting when needed to avoid ambiguity.
 
@@ -308,29 +336,62 @@ def yaml_scalar(value: object) -> str:
     Quotes when the value:
     - is empty / pure whitespace
     - starts with a YAML special character
-    - contains `:` followed by whitespace (would be interpreted as a key)
+    - ends with `:` or contains `:` followed by whitespace (mapping ambiguity)
     - contains ` #` (would be interpreted as a comment)
+    - contains ASCII control characters (0x00-0x1f, 0x7f), including \\n, \\r, \\t
     - has leading or trailing whitespace
     - starts with a digit (number-like)
     - is an implicit number led by `+` or `.`, such as `+1`, `.5`, `.inf` or `.nan`
     - matches a YAML 1.1 implicit-boolean/null reserved word
     """
-    s = str(value).replace("\n", " ")
+    s = str(value)
     needs_quote = (
         s == ""
         or s != s.strip()
         or s.startswith(_YAML_SPECIAL_LEADS)
+        or s.endswith(":")
         or ": " in s
         or " #" in s
+        or _YAML_CTRL_RE.search(s) is not None
         or s[:1].isdigit()
         or _YAML_IMPLICIT_NUMBER.match(s) is not None
         or s in _YAML_RESERVED_WORDS
     )
     if needs_quote:
-        # Use double quotes; escape embedded double-quotes and backslashes.
-        escaped = s.replace("\\", "\\\\").replace('"', '\\"')
-        return f'"{escaped}"'
+        return quote_yaml_double(s)
     return s
+
+
+# TOML 1.0 forbids bare control chars U+0000..U+0008, U+000B, U+000C,
+# U+000E..U+001F, and U+007F inside basic/multiline basic strings (only U+0009
+# tab is allowed unescaped, plus LF / CRLF in multiline strings).
+_TOML_EXTRA_CTRL_RE = re.compile(r"[\x00-\x07\x0b\x0e-\x1f\x7f]")
+_TOML_LONE_CR_RE = re.compile(r"\r(?!\n)")
+
+
+def escape_toml_basic(s: str) -> str:
+    """Escape a string for a TOML 1.0 single-line basic string (`\"...\"`)."""
+    escaped = (
+        s.replace("\\", "\\\\")
+        .replace('"', '\\"')
+        .replace("\b", "\\b")
+        .replace("\f", "\\f")
+        .replace("\n", "\\n")
+        .replace("\r", "\\r")
+    )
+    return _TOML_EXTRA_CTRL_RE.sub(lambda m: f"\\u{ord(m.group(0)):04x}", escaped)
+
+
+def escape_toml_multiline(s: str) -> str:
+    """Escape a string for a TOML 1.0 multi-line basic string (`\"\"\"...\"\"\"`)."""
+    escaped = (
+        s.replace("\\", "\\\\")
+        .replace('"""', '\\"\\"\\"')
+        .replace("\b", "\\b")
+        .replace("\f", "\\f")
+    )
+    escaped = _TOML_LONE_CR_RE.sub(r"\\r", escaped)
+    return _TOML_EXTRA_CTRL_RE.sub(lambda m: f"\\u{ord(m.group(0)):04x}", escaped)
 
 
 # ── Source-of-truth dataclasses ───────────────────────────────────────────────
@@ -563,11 +624,14 @@ class HarnessAdapter(ABC):
         return target
 
     def mirror_file(self, src: Path, rel_path: str | Path) -> Path:
-        """Copy `src` to `self.output_root / rel_path`, preserving binary content.
+        """Copy `src` to `self.output_root / rel_path`, preserving binary content and permissions.
 
-        Use this for `references/` assets (PDFs, images, etc.) that may not be UTF-8 text.
+        Use this for skill support files and `references/` assets (scripts, PDFs,
+        images, etc.) that may be executable or non-UTF-8 text.
         """
-        return self.write_bytes(rel_path, src.read_bytes())
+        target = self.write_bytes(rel_path, src.read_bytes())
+        shutil.copymode(src, target)
+        return target
 
     def strip_claude_tool_refs(self, body: str, tool_case: str = "lower") -> str:
         """Rewrite Claude Code tool names embedded in prose into harness-neutral verbs.

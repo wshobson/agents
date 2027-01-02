@@ -30,6 +30,13 @@ surface on each major platform:
 `gh release create`, `gh release edit`, `gh api repos/.../comments`,
 `gh api repos/.../reviews`, `gh api repos/.../pulls/.../merge`
 
+**GitHub (via its MCP server):** `merge_pull_request`, `update_pull_request`,
+`pull_request_review_write`, `add_issue_comment`, `issue_write`,
+`discussion_comment_write`, `create_or_update_file`, `push_files`,
+`delete_file`, `update_dependabot_alert`. Match the tool name at
+`context.mcp_tool`, because each user chooses the server name in
+`mcp__<server>__<tool>`.
+
 **GitLab (via `glab`):**
 `glab mr comment`, `glab mr approve`, `glab mr merge`, `glab mr close`,
 `glab issue comment`, `glab issue close`, `glab release create`
@@ -57,7 +64,9 @@ When writing a review-governance policy:
 
 2. **Extend for the project's specific surfaces.** If the team uses Linear,
    Jira, Notion, or a custom review tool, add `forbid` rules for the CLI
-   commands those tools use.
+   commands those tools use. Annotate each one, and any default rule you
+   edit, with `@approval("review")`: an approval window lifts only unedited
+   default rules and annotated ones.
 
 3. **Do NOT gate read-only operations.** `gh pr view`, `gh issue list`, API
    GETs — all fine for agents to do unattended. The gate is on write /
@@ -89,6 +98,7 @@ When writing a review-governance policy:
 ### Teams that use Linear for issue triage
 
 ```cedar
+@approval("review")
 forbid (
     principal,
     action == Action::"MCP::Tool::call",
@@ -113,15 +123,16 @@ endpoints at the network or proxy layer instead.
 `protect-mcp evaluate` runs every call as the principal `Agent::"unknown"`
 and passes only the tool name and input, so a rule cannot tell a bot account
 from a developer, and there is no `context.human_approved` attribute. The
-approval flag file is the approval mechanism: the hook skips the policy while
-`./.review-approved` exists.
+approval flag file is the approval mechanism: the hook leaves out the review
+rules while the flag that `/approve-review` writes outside the project exists.
+A flag inside the project is ignored, because the agent can write there.
 
 ## Auditing an existing policy
 
 When reviewing a `review-governance.cedar`:
 
-1. Confirm every review-surface CLI command the team uses has a matching
-   `forbid` rule.
+1. Confirm every review-surface CLI command and MCP tool the team uses has a
+   matching `forbid` rule. A policy copied before 0.4.0 has no MCP rules.
 2. Check for gaps in API coverage. The default gates every `gh api` call
    with `graphql`, a method flag, or a field / input flag; without that rule,
    an agent can `gh api -X POST repos/X/Y/pulls/42/reviews` and bypass the

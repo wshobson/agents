@@ -21,8 +21,8 @@ async def analyze_sentiment(text: str) -> SentimentAnalysis:
     client = Anthropic()
 
     message = client.messages.create(
-        model="claude-sonnet-5",
-        max_tokens=500,
+        model="claude-sonnet-5-6",
+        max_tokens=4000,  # includes thinking
         messages=[{
             "role": "user",
             "content": f"""Analyze the sentiment of this text.
@@ -39,7 +39,8 @@ Respond with JSON matching this schema:
         }]
     )
 
-    return SentimentAnalysis(**json.loads(message.content[0].text))
+    text = next((block.text for block in message.content if block.type == "text"), "")
+    return SentimentAnalysis(**json.loads(text))
 ```
 
 ### Pattern 2: Chain-of-Thought with Self-Verification
@@ -195,13 +196,13 @@ async def answer_with_fallback(
 
     try:
         response = await llm.ainvoke(prompt)
-        return ResponseWithConfidence(**json.loads(response.content))
+        return ResponseWithConfidence(**json.loads(response.text))
     except (json.JSONDecodeError, ValidationError) as e:
         # Fallback: try to extract answer without structure
         simple_prompt = f"Based on: {context}\n\nAnswer: {question}"
         simple_response = await llm.ainvoke(simple_prompt)
         return ResponseWithConfidence(
-            answer=simple_response.content,
+            answer=simple_response.text,
             confidence=0.5,
             sources=["fallback extraction"],
             alternative_interpretations=[]
@@ -324,8 +325,8 @@ client = Anthropic()
 
 # Use prompt caching for repeated system prompts
 response = client.messages.create(
-    model="claude-sonnet-5",
-    max_tokens=1000,
+    model="claude-sonnet-5-6",
+    max_tokens=4000,  # includes thinking
     system=[
         {
             "type": "text",

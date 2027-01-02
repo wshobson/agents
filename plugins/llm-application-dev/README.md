@@ -5,7 +5,7 @@ Build production-ready LLM applications, advanced RAG systems, and intelligent a
 ## Version 2.0.0 Highlights
 
 - **LangGraph Integration**: Updated from deprecated LangChain patterns to LangGraph StateGraph workflows
-- **Modern Model Support**: Claude Opus 4.8/Sonnet 5/Haiku 4.5 and GPT-5.4/GPT-5-mini
+- **Modern Model Support**: Claude Opus 5.6/Sonnet 5.6/Haiku 5.5 and GPT-5.4/GPT-5-mini
 - **Voyage AI Embeddings**: Recommended embedding models for Claude applications
 - **Structured Outputs**: Pydantic-based structured output patterns
 
@@ -94,3 +94,12 @@ Zilliz employee. It uses the open-source `langchain-milvus`, `pymilvus`, and
 `milvus-lite` packages with local persistence by default, and reuses the
 application's embedding provider. Zilliz also offers a paid managed service;
 that service is not required or configured by the example.
+
+## Web documentation ingestion disclosure
+
+The web documentation ingestion section in the RAG implementation reference was
+contributed by Juan from the Firecrawl team. The code examples use open-source
+packages (`httpx`, `beautifulsoup4`, `markdownify`, `playwright`, and
+`langchain-core`) and mention self-hosted Firecrawl (AGPL-3.0) as an option for
+JavaScript-rendered sites. Firecrawl also offers a paid hosted API (Firecrawl
+Cloud); it is not required or configured by the examples.

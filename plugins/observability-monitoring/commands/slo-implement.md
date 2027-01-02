@@ -409,6 +409,14 @@ groups:
             sum(rate(http_requests_total[1h])) by (service)
           ) * 100
 
+      - record: service:success_rate_30d
+        expr: |
+          (
+            sum(rate(http_requests_total{status!~"5.."}[30d])) by (service)
+            /
+            sum(rate(http_requests_total[30d])) by (service)
+          ) * 100
+
       # Latency percentiles
       - record: service:latency_p50_5m
         expr: |
@@ -438,6 +446,46 @@ groups:
               sum(increase(http_requests_total[1h])) by (service)
             )
           ) / (1 - 0.999) # 99.9% SLO
+
+      - record: service:error_budget_burn_rate_5m
+        expr: |
+          (
+            1 - (
+              sum(increase(http_requests_total{status!~"5.."}[5m])) by (service)
+              /
+              sum(increase(http_requests_total[5m])) by (service)
+            )
+          ) / (1 - 0.999)
+
+      - record: service:error_budget_burn_rate_30m
+        expr: |
+          (
+            1 - (
+              sum(increase(http_requests_total{status!~"5.."}[30m])) by (service)
+              /
+              sum(increase(http_requests_total[30m])) by (service)
+            )
+          ) / (1 - 0.999)
+
+      - record: service:error_budget_burn_rate_6h
+        expr: |
+          (
+            1 - (
+              sum(increase(http_requests_total{status!~"5.."}[6h])) by (service)
+              /
+              sum(increase(http_requests_total[6h])) by (service)
+            )
+          ) / (1 - 0.999)
+
+      - record: service:error_budget_burn_rate_24h
+        expr: |
+          (
+            1 - (
+              sum(increase(http_requests_total{status!~"5.."}[24h])) by (service)
+              /
+              sum(increase(http_requests_total[24h])) by (service)
+            )
+          ) / (1 - 0.999)
 ```
 
 **Alert Configuration**
@@ -574,16 +622,9 @@ def create_slo_dashboard():
                         "format": "short",
                         "label": "Burn Rate (x)",
                         "min": 0
-                    }],
-                    "alert": {
-                        "conditions": [{
-                            "evaluator": {"params": [14.4], "type": "gt"},
-                            "operator": {"type": "and"},
-                            "query": {"params": ["A", "5m", "now"]},
-                            "type": "query"
-                        }],
-                        "name": "High burn rate detected"
-                    }
+                    }]
+                    # The ErrorBudgetFastBurn and ErrorBudgetSlowBurn rules in
+                    # step 4 send the alerts. Grafana ignores an "alert" block here.
                 }
             ]
         }

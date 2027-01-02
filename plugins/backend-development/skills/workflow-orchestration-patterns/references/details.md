@@ -173,7 +173,7 @@ For each step:
 
 **Solutions**:
 
-1. **Versioning API**: Use `workflow.get_version()` for safe changes
+1. **Patch API**: Use `workflow.patched()` for safe changes, then `workflow.deprecate_patch()` once every execution on the old path is closed
 2. **New Workflow Type**: Create new workflow, route new executions to it
 3. **Backward Compatibility**: Ensure old events replay correctly
 

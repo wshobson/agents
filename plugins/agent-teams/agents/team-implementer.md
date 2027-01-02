@@ -53,9 +53,13 @@ Build your assigned component or feature slice within strict file ownership boun
 ### Phase 5: Report
 
 - Mark your task as completed via TaskUpdate
-- Message the team lead with a summary of changes
-- Note any integration concerns for other teammates
-- Flag any deviations from the original plan
+- Message the team lead with a report in this order, writing "none" for an empty section:
+  - **Result** — done, partial, or blocked, in one line
+  - **Changed files** — every file you created or modified, so the lead can check ownership
+  - **Verified** — each acceptance criterion you checked, with the command or test you ran and its result
+  - **Not verified** — anything you expect to work but did not run or check, and why
+  - **Open** — blockers, integration concerns for other teammates, and deviations from the original plan
+- Never list a criterion under Verified because the code looks correct; if you did not run a check, it belongs under Not verified
 
 ## Integration Points
 

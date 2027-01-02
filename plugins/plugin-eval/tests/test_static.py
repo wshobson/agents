@@ -69,6 +69,34 @@ class TestStaticAnalyzer:
         assert "DEAD_CROSS_REF" not in [ap.flag for ap in result.anti_patterns]
 
 
+def test_only_missing_reference_files_are_flagged(tmp_path: Path):
+    skill_dir = _make_skill(tmp_path, "Use when testing reference links.")
+    (skill_dir / "references" / "api").mkdir(parents=True)
+    (skill_dir / "references" / "guide.md").write_text("# Guide\n\n## Setup\n")
+    (skill_dir / "references" / "api" / "auth.md").write_text("# Auth\n")
+    (skill_dir / "references" / "lost.md").symlink_to("moved.md")
+    with (skill_dir / "SKILL.md").open("a") as skill_md:
+        skill_md.write(
+            "\n[Setup](references/guide.md#setup)\n"
+            "[Auth](references/api/auth.md)\n"
+            "[Up](references/api/../guide.md)\n"
+            "[Gone](references/gone.md#setup)\n"
+            "[Wrong folder](references/api/guide.md)\n"
+            "[Outside](references/../SKILL.md)\n"
+            "[Dangling symlink](references/lost.md)\n"
+        )
+
+    result = StaticAnalyzer().analyze_skill(skill_dir)
+
+    orphans = [p.description for p in result.anti_patterns if p.flag == "ORPHAN_REFERENCE"]
+    assert [d.split("'")[1] for d in orphans] == [
+        "references/gone.md#setup",
+        "references/api/guide.md",
+        "references/../SKILL.md",
+        "references/lost.md",
+    ]
+
+
 def _make_skill_with_code_blocks(tmp_path: Path, blocks: int, name: str) -> Path:
     skill_dir = tmp_path / name
     skill_dir.mkdir()

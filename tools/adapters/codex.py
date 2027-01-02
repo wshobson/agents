@@ -27,6 +27,8 @@ from tools.adapters.base import (
     HarnessAdapter,
     PluginSource,
     SkillSource,
+    escape_toml_basic,
+    escape_toml_multiline,
     yaml_scalar,
 )
 from tools.adapters.capabilities import TOOL_NAME_MAPS, resolve_model
@@ -56,12 +58,12 @@ _CLAUDE_ONLY_AGENT_FIELDS = {
 
 
 def _escape_toml_basic(s: str) -> str:
-    return s.replace("\\", "\\\\").replace('"', '\\"')
+    return escape_toml_basic(s)
 
 
 def _escape_toml_multiline(s: str) -> str:
-    # Triple-quoted multi-line basic strings. Escape only triple-double-quote sequences.
-    return s.replace("\\", "\\\\").replace('"""', '\\"\\"\\"')
+    # Triple-quoted multi-line basic strings.
+    return escape_toml_multiline(s)
 
 
 def _toml_kv(key: str, value) -> str:
@@ -197,7 +199,8 @@ def _split_body_if_oversized(body: str, cap_bytes: int) -> tuple[str, str | None
 
     Two-stage split:
     1. Walk `## ` section boundaries (skipping headings inside fenced code blocks);
-       accumulate sections into `head` while we fit.
+       accumulate sections into `head` until one does not fit. That section and every
+       later one go to the overflow, so head + overflow read in source order.
     2. If `head` itself still exceeds cap (e.g. the H1 + intro is already huge), hard-cut
        at a UTF-8 codepoint boundary (preferring a newline) to guarantee output ≤ cap
        without dropping multibyte chars.
@@ -218,12 +221,14 @@ def _split_body_if_oversized(body: str, cap_bytes: int) -> tuple[str, str | None
     head = sections[0] if sections else body
     overflow_parts: list[str] = []
     running = head
-    for section in sections[1:]:
+    for index, section in enumerate(sections[1:], start=1):
         candidate = running.rstrip("\n") + "\n\n" + section
         if len(candidate.encode("utf-8")) > effective_cap:
-            overflow_parts.append(section)
-        else:
-            running = candidate
+            # Stop here. Taking a smaller later section into the head would put it
+            # ahead of this one, e.g. a checkpoint before the phase it approves.
+            overflow_parts = sections[index:]
+            break
+        running = candidate
 
     # If running is still over cap (the head/H1 intro itself is too big), UTF-8-safe hard cut.
     if len(running.encode("utf-8")) > effective_cap:
@@ -357,6 +362,7 @@ class CodexAdapter(HarnessAdapter):
     # ── Internals ──────────────────────────────────────────────────────────
 
     def _emit_skill(self, plugin: PluginSource, skill: SkillSource, result: EmitResult) -> None:
+        """Emit one SKILL.md and mirror its visible support files into `.codex/skills/`."""
         skill_id = f"{plugin.name}__{skill.name}"
         skill_dir = Path(".codex") / "skills" / skill_id
 
@@ -384,16 +390,21 @@ class CodexAdapter(HarnessAdapter):
         content = _frontmatter_block(fm) + "\n\n" + head
         result.written.append(self.write(skill_dir / "SKILL.md", content))
 
-        # Mirror any existing references/ assets — use binary copy so non-text assets
-        # (PDFs, images, fonts) don't crash the run with UnicodeDecodeError.
+        # Mirror every support file (references/, scripts/, assets/, resources/, ...),
+        # not just references/: a skill that names `scripts/x.py` has to ship it.
+        # Binary copy so non-text assets (PDFs, images, fonts) don't crash the run with
+        # UnicodeDecodeError. As in the Copilot adapter, hidden files stay out and
+        # symlinks are refused, so a link cannot pull outside data into the output.
         # The overflow vs source-details collision was handled above by routing
         # overflow to references/_overflow.md when source already has details.md.
-        if skill.references_dir:
-            for ref in sorted(skill.references_dir.rglob("*")):
-                if not ref.is_file():
-                    continue
-                rel = ref.relative_to(skill.references_dir)
-                result.written.append(self.mirror_file(ref, skill_dir / "references" / rel))
+        for src in sorted(skill.dir.rglob("*")):
+            rel = src.relative_to(skill.dir)
+            if rel == Path("SKILL.md") or any(part.startswith(".") for part in rel.parts):
+                continue
+            if src.is_symlink():
+                raise ValueError(f"refusing skill support symlink: {src}")
+            if src.is_file():
+                result.written.append(self.mirror_file(src, skill_dir / rel))
 
     def _emit_agent(self, plugin: PluginSource, agent: AgentSource, result: EmitResult) -> None:
         agent_id = f"{plugin.name}__{agent.name}"

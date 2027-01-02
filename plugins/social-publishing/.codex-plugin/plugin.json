@@ -1,6 +1,6 @@
 {
   "name": "social-publishing",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "description": "Schedule and publish social media posts across 13 platforms (X, LinkedIn Profile + Page, Instagram Business + Standalone, Facebook Pages, TikTok, Discord, Telegram, YouTube, Reddit, WordPress, Pinterest) via SocialClaw \u2014 one workspace API key covers everything",
   "skills": "./skills/",
   "author": {

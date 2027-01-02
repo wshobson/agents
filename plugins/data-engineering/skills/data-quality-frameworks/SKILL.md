@@ -35,89 +35,65 @@ Production patterns for implementing data quality with Great Expectations, dbt t
           /\
          /  \     Integration Tests (cross-table)
         /────\
-       /      \   Unit Tests (single column)
+       /      \   Column Checks (single column)
       /────────\
      /          \ Schema Tests (structure)
     /────────────\
 ```
+
+Separate from these data checks, dbt unit tests (`unit_tests:`, dbt 1.8+) test
+transformation logic against fixed input rows before a model runs on real data.
+SodaCL (Soda Core) is a declarative alternative to Great Expectations for the same
+checks; pick one tool per pipeline.
 
 ## Quick Start
 
 ### Great Expectations Setup
 
 ```bash
-# Install
-pip install great_expectations
-
-# Initialize project
-great_expectations init
-
-# Create datasource
-great_expectations datasource new
+pip install great_expectations  # GX 1.x
 ```
 
 ```python
-# great_expectations/checkpoints/daily_validation.yml
 import great_expectations as gx
+import great_expectations.expectations as gxe
+import pandas as pd
 
-# Create context
+orders_df = pd.DataFrame({"order_id": [1, 2, 3]})
+
+# Create context (ephemeral when no GX project exists). With a file-backed
+# context, the add() calls below raise on rerun: use add_or_update() (GX 1.3.2+) or get()
 context = gx.get_context()
 
-# Create expectation suite
-suite = context.add_expectation_suite("orders_suite")
+# Data source -> asset -> batch definition (add_spark for Spark DataFrames)
+data_source = context.data_sources.add_pandas(name="orders_source")
+asset = data_source.add_dataframe_asset(name="orders")
+batch_definition = asset.add_batch_definition_whole_dataframe("orders_batch")
 
-# Add expectations
-suite.add_expectation(
-    gx.expectations.ExpectColumnValuesToNotBeNull(column="order_id")
+# Create expectation suite and add expectations
+suite = context.suites.add(gx.ExpectationSuite(name="orders_suite"))
+suite.add_expectation(gxe.ExpectColumnValuesToNotBeNull(column="order_id"))
+suite.add_expectation(gxe.ExpectColumnValuesToBeUnique(column="order_id"))
+
+# Validation definition + checkpoint
+validation_definition = context.validation_definitions.add(
+    gx.ValidationDefinition(name="orders_validation", data=batch_definition, suite=suite)
 )
-suite.add_expectation(
-    gx.expectations.ExpectColumnValuesToBeUnique(column="order_id")
+checkpoint = context.checkpoints.add(
+    gx.Checkpoint(
+        name="daily_orders",
+        validation_definitions=[validation_definition],
+        actions=[gx.checkpoint.UpdateDataDocsAction(name="update_data_docs")],
+    )
 )
 
 # Validate
-results = context.run_checkpoint(checkpoint_name="daily_orders")
+results = checkpoint.run(batch_parameters={"dataframe": orders_df})
 ```
 
 ## Detailed patterns and worked examples
 
 Detailed pattern documentation lives in `references/details.md`. Read that file when the navigation tier above is insufficient.
-
-## Summary: {total_passed}/{total_tables} tables passed")
-        report.append("")
-
-        for table, result in results.items():
-            status = "✅" if result.passed else "❌"
-            report.append(f"### {status} {table}")
-            report.append(f"- Expectations: {result.total_expectations}")
-            report.append(f"- Failed: {result.failed_expectations}")
-
-            if not result.passed:
-                report.append("- Failed checks:")
-                for detail in result.details:
-                    if not detail["success"]:
-                        report.append(f"  - {detail['expectation']}: {detail['observed_value']}")
-            report.append("")
-
-        return "\n".join(report)
-
-# Usage
-context = gx.get_context()
-pipeline = DataQualityPipeline(context)
-
-tables_to_validate = {
-    "orders": "orders_suite",
-    "customers": "customers_suite",
-    "products": "products_suite",
-}
-
-results = pipeline.run_all(tables_to_validate)
-report = pipeline.generate_report(results)
-
-# Fail pipeline if any table failed
-if not all(r.passed for r in results.values()):
-    print(report)
-    raise ValueError("Data quality checks failed!")
-```
 
 ## Best Practices
 

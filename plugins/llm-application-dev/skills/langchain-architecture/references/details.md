@@ -19,7 +19,7 @@ class RAGState(TypedDict):
     answer: str
 
 # Initialize components
-llm = ChatAnthropic(model="claude-sonnet-5")
+llm = ChatAnthropic(model="claude-sonnet-5-6")
 embeddings = VoyageAIEmbeddings(model="voyage-3-large")
 vectorstore = PineconeVectorStore(index_name="docs", embedding=embeddings)
 retriever = vectorstore.as_retriever(search_kwargs={"k": 4})
@@ -45,7 +45,7 @@ async def generate(state: RAGState) -> RAGState:
     response = await llm.ainvoke(
         prompt.format(context=context_text, question=state["question"])
     )
-    return {"answer": response.content}
+    return {"answer": response.text}
 
 # Build graph
 builder = StateGraph(RAGState)
@@ -123,13 +123,13 @@ async def extract_entities(state: WorkflowState) -> WorkflowState:
     """Extract key entities from text."""
     prompt = f"Extract key entities from: {state['text']}\n\nReturn as JSON list."
     response = await llm.ainvoke(prompt)
-    return {"entities": response.content, "current_step": "analyze"}
+    return {"entities": response.text, "current_step": "analyze"}
 
 async def analyze_entities(state: WorkflowState) -> WorkflowState:
     """Analyze extracted entities."""
     prompt = f"Analyze these entities: {state['entities']}\n\nProvide insights."
     response = await llm.ainvoke(prompt)
-    return {"analysis": response.content, "current_step": "summarize"}
+    return {"analysis": response.text, "current_step": "summarize"}
 
 async def generate_summary(state: WorkflowState) -> WorkflowState:
     """Generate final summary."""
@@ -139,7 +139,7 @@ async def generate_summary(state: WorkflowState) -> WorkflowState:
 
     Provide a concise summary."""
     response = await llm.ainvoke(prompt)
-    return {"summary": response.content, "current_step": "complete"}
+    return {"summary": response.text, "current_step": "complete"}
 
 def route_step(state: WorkflowState) -> Literal["analyze", "summarize", "end"]:
     """Route to next step based on current state."""
@@ -203,7 +203,7 @@ async def supervisor(state: MultiAgentState) -> MultiAgentState:
     Respond with just the agent name."""
 
     response = await llm.ainvoke(prompt)
-    return {"next_agent": response.content.strip().lower()}
+    return {"next_agent": response.text.strip().lower()}
 
 def route_to_agent(state: MultiAgentState) -> Literal["researcher", "writer", "reviewer", "end"]:
     """Route based on supervisor decision."""
@@ -307,7 +307,7 @@ os.environ["LANGCHAIN_API_KEY"] = "your-api-key"
 os.environ["LANGCHAIN_PROJECT"] = "my-project"
 
 # All LangChain/LangGraph operations are automatically traced
-llm = ChatAnthropic(model="claude-sonnet-5")
+llm = ChatAnthropic(model="claude-sonnet-5-6")
 ```
 
 ### Custom Callback Handler
@@ -348,11 +348,11 @@ result = await agent.ainvoke(
 ```python
 from langchain_anthropic import ChatAnthropic
 
-llm = ChatAnthropic(model="claude-sonnet-5", streaming=True)
+llm = ChatAnthropic(model="claude-sonnet-5-6", streaming=True)
 
 # Stream tokens
 async for chunk in llm.astream("Tell me a story"):
-    print(chunk.content, end="", flush=True)
+    print(chunk.text, end="", flush=True)
 
 # Stream agent events
 async for event in agent.astream_events(
@@ -360,7 +360,7 @@ async for event in agent.astream_events(
     version="v2"
 ):
     if event["event"] == "on_chat_model_stream":
-        print(event["data"]["chunk"].content, end="")
+        print(event["data"]["chunk"].text, end="")
     elif event["event"] == "on_tool_start":
         print(f"\n[Using tool: {event['name']}]")
 ```

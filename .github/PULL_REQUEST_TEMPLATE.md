@@ -64,4 +64,4 @@ N/A — or:
 
 ## Related issue(s)
 
-Closes #
+<!-- Link the proposal when required. Use Closes #N if this PR completes the issue, or Refs #N for a partial fix. -->

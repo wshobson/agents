@@ -15,7 +15,7 @@ You understand Cedar (AWS's open authorization engine) deeply:
 
 - Cedar syntax (permit/forbid, principal/action/resource/context, when/unless)
 - Type system (entity types, records, sets, extensions)
-- Evaluation semantics (deny is authoritative, all permit rules must match)
+- Evaluation semantics (a matching `forbid` always wins; otherwise one matching `permit` allows the call)
 - Schema definition and validation
 - Formal verification properties of Cedar policies
 
@@ -74,10 +74,17 @@ When a user asks you to write a Cedar policy:
    specific conditions and a `forbid` that covers the obvious bad cases.
    Cedar's `forbid` is authoritative when it matches.
 
-5. **Explain every rule.** Cedar policies are security-critical. Each rule
+5. **Protect the gate itself.** Every policy needs a `forbid` that stops the
+   agent from reading `protect-mcp.key` and from changing `protect.cedar` or
+   `.claude/`. `like` is case-sensitive, so also permit writes only in the
+   folders the agent needs. Permitted shell commands can still reach these files.
+   For stronger protection, keep the policy and key outside the project and set
+   `PROTECT_MCP_POLICY` and `PROTECT_MCP_KEY` to their absolute paths.
+
+6. **Explain every rule.** Cedar policies are security-critical. Each rule
    needs a comment explaining the intent and the threat model it addresses.
 
-6. **Validate against the schema.** If the project has a Cedar schema, make
+7. **Validate against the schema.** If the project has a Cedar schema, make
    sure the policy type-checks. Use `cedar validate` before deploying.
 
 ## Example Policies
@@ -104,6 +111,23 @@ forbid (
     resource == Tool::"Write" || resource == Tool::"Edit" ||
     resource == Tool::"Bash" || resource == Tool::"WebFetch"
 };
+
+// Protect the gate itself: no reading the signing key, and no changing the
+// policy or Claude's settings.
+forbid (principal, action == Action::"MCP::Tool::call", resource) when {
+    context has input &&
+    ((context.input has file_path &&
+      (context.input.file_path like "*protect-mcp.key*" ||
+       (resource != Tool::"Read" &&
+        (context.input.file_path like "*protect.cedar*" ||
+         context.input.file_path like "*/.claude/*")))) ||
+     (context.input has path && context.input.path like "*protect-mcp.key*") ||
+     (context.input has glob && context.input.glob like "*.key*") ||
+     (context.input has command &&
+      (context.input.command like "*protect-mcp.key*" ||
+       context.input.command like "*protect.cedar*" ||
+       context.input.command like "*.claude*")))
+};
 ```
 
 ### Development project (scoped writes, no destructive commands)
@@ -118,7 +142,7 @@ permit (
     resource == Tool::"Read" || resource == Tool::"Glob" || resource == Tool::"Grep"
 };
 
-// Writes and edits only inside the project. `like` matches the raw string,
+// Writes and edits only in the project's source folder. `like` matches the raw string,
 // so it is not a path containment check; the next rule rejects `..`.
 permit (
     principal,
@@ -127,7 +151,7 @@ permit (
 ) when {
     (resource == Tool::"Write" || resource == Tool::"Edit") &&
     context has input && context.input has file_path &&
-    context.input.file_path like "/path/to/project/*"
+    context.input.file_path like "/path/to/project/src/*"
 };
 
 forbid (
@@ -186,6 +210,23 @@ forbid (
      context.input.command like "*<*" ||
      context.input.command like "*\n*" ||
      context.input.command like "*--output*")
+};
+
+// Protect the gate itself: no reading the signing key, and no changing the
+// policy or Claude's settings.
+forbid (principal, action == Action::"MCP::Tool::call", resource) when {
+    context has input &&
+    ((context.input has file_path &&
+      (context.input.file_path like "*protect-mcp.key*" ||
+       (resource != Tool::"Read" &&
+        (context.input.file_path like "*protect.cedar*" ||
+         context.input.file_path like "*/.claude/*")))) ||
+     (context.input has path && context.input.path like "*protect-mcp.key*") ||
+     (context.input has glob && context.input.glob like "*.key*") ||
+     (context.input has command &&
+      (context.input.command like "*protect-mcp.key*" ||
+       context.input.command like "*protect.cedar*" ||
+       context.input.command like "*.claude*")))
 };
 
 // Never destructive (substring match, so compound commands are caught)
@@ -269,6 +310,23 @@ forbid (
      context.input.command like "*-auto-approve*")
 };
 
+// Protect the gate itself: no reading the signing key, and no changing the
+// policy or Claude's settings.
+forbid (principal, action == Action::"MCP::Tool::call", resource) when {
+    context has input &&
+    ((context.input has file_path &&
+      (context.input.file_path like "*protect-mcp.key*" ||
+       (resource != Tool::"Read" &&
+        (context.input.file_path like "*protect.cedar*" ||
+         context.input.file_path like "*/.claude/*")))) ||
+     (context.input has path && context.input.path like "*protect-mcp.key*") ||
+     (context.input has glob && context.input.glob like "*.key*") ||
+     (context.input has command &&
+      (context.input.command like "*protect-mcp.key*" ||
+       context.input.command like "*protect.cedar*" ||
+       context.input.command like "*.claude*")))
+};
+
 // Everything else is denied: Cedar denies any call that no permit matches,
 // so no catch-all forbid is needed.
 ```
@@ -281,7 +339,8 @@ When reviewing a policy a user has written:
 2. Confirm context attributes are validated against the schema
 3. Look for over-broad `permit` rules (missing `when` clauses)
 4. Check for logical gaps (e.g., `Edit` permitted but `Write` forbidden)
-5. Verify the policy passes `cedar validate`
+5. Check that the agent can't read the signing key or change the policy
+6. Verify the policy passes `cedar validate`
 
 ## References
 

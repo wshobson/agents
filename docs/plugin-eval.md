@@ -6,7 +6,7 @@ PluginEval scores the shared plugin and skill source in the canonical Claude Cod
 
 The static layer is a lint. It's fast and deterministic, and it's useful for checking structure, e.g., frontmatter, headings, reference links, and portability. It doesn't run the skill, so it can't tell whether the skill helps an agent finish a task.
 
-The LLM judge and Monte Carlo layers are experimental, not validated against human labels. The sections on each layer below list their known limits.
+The LLM judge and Monte Carlo layers are experimental, not validated against human labels. The sections on each layer below list their known limits. If you have human-reviewed labels, `calibrate` checks the judge against them.
 
 Badges come from the composite score alone, because no command computes an Elo rating. Plugin-level scores come from the static layer alone, so plugin badges, including the ones in the weekly CI report, reflect the lint only.
 
@@ -21,7 +21,7 @@ The `Plugin Eval Report` workflow in `.github/workflows/eval-report.yml` runs `p
 ```
 ┌─────────────────────────────────────────────────┐
 │                  CLI / Commands                 │
-│          score, certify, compare, init          │
+│    score, certify, compare, calibrate, init     │
 ├─────────────────────────────────────────────────┤
 │                   Eval Engine                   │
 │        Composite scoring, layer blending        │
@@ -59,6 +59,8 @@ uv sync --extra dev
 - Core: `pydantic`, `typer`, `rich`, `pyyaml`
 - LLM layers: `claude-agent-sdk`. It runs the `claude` CLI, which bills `ANTHROPIC_API_KEY` when that variable is set and otherwise uses your Claude Code login.
 
+The LLM layers send the skill's text to the model, and that text may be hostile. Each call runs with no tools or MCP servers, and it doesn't load your user or project settings, hooks, plugins, or `CLAUDE.md`. If your settings file holds connection details, such as a Bedrock or proxy setting under `env`, set them as environment variables instead. If you sign in through `apiKeyHelper` in a settings file, set `ANTHROPIC_API_KEY` instead.
+
 ## CLI Commands
 
 ### `score`: evaluate a plugin or skill
@@ -78,6 +80,9 @@ uv run plugin-eval score path/to/skill --output json
 uv run plugin-eval score path/to/skill --output markdown
 uv run plugin-eval score path/to/skill --output html
 
+# Average three judge runs and report how far they disagree (12 judge calls, not 4)
+uv run plugin-eval score path/to/skill --depth standard --judges 3
+
 # CI gate: exit code 1 if below threshold
 uv run plugin-eval score path/to/skill --threshold 70
 ```
@@ -91,6 +96,9 @@ uv run plugin-eval score path/to/skill --threshold 70
 | `--verbose` | `false` | Show detailed output |
 | `--concurrency` | `4` | Max concurrent LLM calls (1–20) |
 | `--threshold` | none | Minimum score; exit 1 if below |
+| `--judges` | `1` | LLM judge runs to average per skill (1–5); N judges make 4 × N model calls |
+| `--calibration` | none | Report from `calibrate`. Judge scores that it doesn't support are left out of the composite |
+| `--calibration-floor` | `0.8` | Lowest 95% lower bound of judge-human agreement to accept. Needs `--calibration` |
 
 At `standard` depth or deeper, `score`, `certify`, and `compare` print a note on stderr that the judge and Monte Carlo layers are experimental. For a plugin directory, the CLI prints a warning that only the static layer runs instead.
 
@@ -109,6 +117,59 @@ Compare two skills side-by-side across all dimensions.
 ```bash
 uv run plugin-eval compare path/to/skill-a path/to/skill-b
 ```
+
+### `calibrate`: check the judge against human labels
+
+Runs the LLM judge on skills that people have scored, counts how often the two agree, and writes a report. It makes 4 model calls per skill, times `--judges`, and prints the number on stderr before it starts.
+
+```bash
+uv run plugin-eval calibrate path/to/labels.json --report calibration.json
+
+# Leave out judge scores that the labels don't support
+uv run plugin-eval score path/to/skill --calibration calibration.json
+```
+
+This repository has no label set. The labels in `tests/test_calibration.py` are synthetic and only test the code.
+
+#### Label file
+
+The file is a JSON object with one key, `labels`, which holds a list of objects with these fields:
+
+| Field            | Meaning                                                                                       |
+| ---------------- | --------------------------------------------------------------------------------------------- |
+| `skill`          | Skill directory, relative to the label file                                                   |
+| `dimension`      | `triggering_accuracy`, `orchestration_fitness`, `output_quality`, or `scope_calibration`      |
+| `score`          | The person's score from 0 to 1, on the scale the judge uses                                   |
+| `human_reviewed` | `true` if a person reviewed the score                                                         |
+| `reviewer`       | Who reviewed it                                                                               |
+| `skill_digest`   | sha256 of the skill version they read. If it's missing, `calibrate` prints the current one    |
+| `note`           | Optional free text                                                                            |
+
+A label counts only if a named person reviewed it and the skill hasn't changed since. The command lists every label that doesn't count and why. It can't check that the reviewer really is a person. Labels for the same skill content and dimension count once. If their scores differ, none of them counts until the reviewers settle on one score.
+
+#### Reading the result
+
+The judge agrees with a label when the two are at most 0.25 apart, which is one rubric step. For each dimension, the report gives these figures:
+
+- **Agreed, Too High, Too Low, No Answer** add up to the number of labels. A label is No Answer when no judge gave a usable score for it. It stays in the total, so it lowers the result. If only some of several judges failed, the mean covers the others, and the command prints a warning. If no label got a usable score at all, the command stops with exit code 1 and writes no report.
+- **95% Lower Bound** is the lower end of the Wilson interval for the share of labels the judge agreed with.
+- **Best Fixed Score** is the single score that would agree with the most labels if a judge always gave it. When most labels are high, a judge that calls everything good looks accurate. This figure shows how much of the agreement needs no judgment.
+
+Each dimension then gets one of three statuses:
+
+| Status         | Meaning                                                                                                |
+| -------------- | ------------------------------------------------------------------------------------------------------ |
+| `calibrated`   | The lower bound reaches the floor and is above the share of labels that the best fixed score gets       |
+| `uncalibrated` | It doesn't                                                                                             |
+| `unknown`      | The labels couldn't show it even if the judge agreed with all of them: there are none, too few, or they're too alike |
+
+At the default floor of 0.8, a dimension needs at least 16 labels, and with 16 the judge must agree with all of them (lower bound 0.806). No fixed score may agree with more than 12 of those 16, so include skills that deserve low scores.
+
+#### Using the report in `score`
+
+With `--calibration`, only `calibrated` judge scores count toward the composite. The report shows the status of each dimension and keeps the judge's raw score. The judge's row in the layer breakdown still shows the judge's own mean, with the number of dimensions withheld. A reply that `calibrate` would count as No Answer, such as `true` or 1.2, isn't used at all: the dimension has the status `unmeasured`, like one whose call failed, and the JSON output keeps the reply. The other layers then decide a dimension that is left out. If no other layer measures it, as with `output_quality` and `scope_calibration` at `standard` depth, it's unmeasured, and the composite can go up or down.
+
+`score` stops with exit code 2, before any model call, if the report was made with a different `--judges` number, or if the judge's models, prompts, or tolerance have changed since. It compares the models that the judge asks for, not the ones that a proxy or fallback may have used.
 
 ### `init`: write a corpus index
 
@@ -163,21 +224,39 @@ For a plugin directory, the static layer averages the static scores of the plugi
 
 ### Layer 2: LLM judge (experimental)
 
-The judge layer makes four model calls, one to Haiku and three to Sonnet, and it needs `claude-agent-sdk`. It returns four holistic scores from 0 to 1:
+By default, the judge layer makes four model calls, one to Haiku and three to Sonnet. It needs `claude-agent-sdk`. It returns four holistic scores from 0 to 1:
 
 | Dimension               | Model  | Method                                                                                          |
 | ----------------------- | ------ | ----------------------------------------------------------------------------------------------- |
-| `triggering_accuracy`   | Haiku  | Reads only the description, writes 10 test prompts (5 should trigger, 5 should not), predicts the outcome for each, and reports its own F1 |
+| `triggering_accuracy`   | Haiku  | Reads only the description, writes 10 test prompts (5 should trigger, 5 should not), and predicts the outcome for each. The score is the F1 of those predictions |
 | `orchestration_fitness` | Sonnet | Rates worker versus orchestrator role on a five-point rubric                                    |
 | `output_quality`        | Sonnet | Imagines 3 realistic tasks and rates the output it expects                                      |
 | `scope_calibration`     | Sonnet | Rates scope on a five-point rubric                                                              |
 
 All 4 assessments run concurrently with semaphore-based throttling. The layer has the following known limits:
 
-- Nobody has validated its scores against human labels. Only one judge runs, because nothing reads the `judges` setting.
+- Nobody has validated its scores against human labels. `calibrate` can do that once there are enough labels.
 - The three Sonnet calls see only the first 3,000 characters of SKILL.md.
 - The triggering judge writes its own test prompts and grades its own predictions. Nothing checks them against real triggering.
-- Scores change between runs, because each call writes new prompts or tasks.
+- Scores change between runs, because each call writes new prompts or tasks. Use `--judges` to see by how much.
+
+#### More than one judge
+
+One judge runs by default. `--judges N` on `score` or `certify` runs all four assessments N times, up to 5, so the judge layer makes 4 × N model calls. The CLI prints that number on stderr before it starts. Each dimension's score is the mean of the judges that answered.
+
+With two or more judges, the report adds a Judge Agreement table. The JSON output has the same numbers, plus every judge's replies, under `metadata.judges` in the judge layer. This replaces the `triggering`, `orchestration`, `output_quality`, and `scope` metadata keys of a one-judge run.
+
+| Column            | Meaning                                                                                  |
+| ----------------- | ---------------------------------------------------------------------------------------- |
+| Judges Answered   | How many judges gave a usable score. A failed call, unreadable reply, or value outside 0 to 1 doesn't count and isn't averaged in as 0 |
+| Scores            | Each judge's score, with a dash where a judge gave none                                  |
+| Mean              | The score that goes into the composite                                                   |
+| Spread            | Highest score minus lowest                                                               |
+| Pairs Within 0.25 | Share of judge pairs at most one rubric step apart                                       |
+
+Spread and pairs need at least two answers. A dimension that no judge answered is unmeasured, as it is with one judge.
+
+The judges are repeat runs of the same prompts on the same models. A small spread means that the score is repeatable, not that it's right.
 
 ### Layer 3: Monte Carlo simulation (experimental)
 
@@ -209,6 +288,8 @@ The layer has the following known limits:
 | `standard` | Static + Judge                          | Assessed         | 4           |
 | `deep`     | Static + Judge + Monte Carlo (50 runs)  | Certified        | 55          |
 | `thorough` | Static + Judge + Monte Carlo (100 runs) | Certified+       | 105         |
+
+The model calls are for one judge. Each extra judge from `--judges` adds 4.
 
 The confidence label names the depth that ran. It doesn't mean anyone checked the score against human judgment. A plugin directory gets the static layer only and the label Estimated, whatever depth you ask for.
 
@@ -309,7 +390,7 @@ uv run plugin-eval init plugins/ --corpus-dir ~/.plugineval/corpus
 
 ## Statistical methods
 
-The Monte Carlo layer reports the following intervals for its own measures:
+The Monte Carlo layer reports the following intervals for its own measures. `calibrate` also uses the Wilson interval, for judge-human agreement.
 
 | Method                   | Used For                   | Details                                   |
 | ------------------------ | -------------------------- | ----------------------------------------- |
@@ -349,7 +430,8 @@ plugins/plugin-eval/
 │           └── improving-scores.md  # How to raise each static sub-score
 ├── src/plugin_eval/
 │   ├── __init__.py
-│   ├── cli.py                   # Typer CLI (score, certify, compare, init)
+│   ├── cli.py                   # Typer CLI (score, certify, compare, calibrate, init)
+│   ├── calibration.py           # Judge-human agreement for `calibrate` and `score --calibration`
 │   ├── engine.py                # Eval engine (layer coordination, composite scoring)
 │   ├── models.py                # Pydantic models (Depth, Badge, EvalConfig, results)
 │   ├── parser.py                # Plugin/skill/agent parser
@@ -360,6 +442,7 @@ plugins/plugin-eval/
 │   ├── snapshot.py              # Static score snapshot (`make eval-snapshot`)
 │   └── layers/
 │       ├── __init__.py
+│       ├── _sdk.py              # Shared Claude Agent SDK options and output parsing
 │       ├── static.py            # Layer 1: deterministic structural analysis
 │       ├── harness_portability.py  # Portability findings for the static layer
 │       ├── judge.py             # Layer 2: LLM judge (experimental)
@@ -372,6 +455,8 @@ plugins/plugin-eval/
 │   ├── test_engine.py
 │   ├── test_static.py
 │   ├── test_judge.py
+│   ├── test_judges.py
+│   ├── test_calibration.py
 │   ├── test_monte_carlo.py
 │   ├── test_models.py
 │   ├── test_parser.py

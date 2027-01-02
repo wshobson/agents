@@ -13,7 +13,8 @@ Ed25519-signed receipt; denied calls never reach the signing hook.
 
 Install it in projects where a Claude Code agent:
 
-- Reviews, comments on, or merges pull requests (`gh pr review`, `gh pr merge`)
+- Reviews, comments on, or merges pull requests (`gh pr review`, `gh pr merge`,
+  or the GitHub MCP server)
 - Triages issues (`gh issue comment`, `gh issue close`)
 - Publishes releases (`gh release create`)
 - Modifies CI configuration (`.github/workflows/`, `.gitlab-ci.yml`)
@@ -50,14 +51,13 @@ policies.
 mkdir -p ./review-receipts
 echo "/review-receipts/" >> .gitignore
 echo "/review-governance.key" >> .gitignore
-echo "/.review-approved" >> .gitignore
 if [ ! -e ./review-governance.key ]; then
-  d=$(mktemp -d) && npx protect-mcp@0.32.4 init --dir "$d" && mv "$d/keys/gateway.json" ./review-governance.key
+  d=$(mktemp -d) && (cd / && npx protect-mcp@0.32.5 init --dir "$d") && mv "$d/keys/gateway.json" ./review-governance.key
 fi
 chmod 600 ./review-governance.key
 ```
 
-protect-mcp 0.32.4 `sign` does not create the key, so the last command creates
+protect-mcp 0.32.5 `sign` does not create the key, so the last command creates
 it, and it never replaces an existing key. Without a key, the receipts are
 unsigned. To rotate the key, archive `./review-governance.key` and
 `./review-receipts/receipts.jsonl` first, then run the command again. Give auditors the `publicKey`
@@ -67,30 +67,28 @@ holds the private key.
 ## Per-session workflow
 
 The Cedar policy denies review-surface actions unconditionally. To approve
-a specific action, open an approval window before it and close it after.
-
-### Flag file (simplest)
-
-```bash
-# Before the action you want to approve
-touch ./.review-approved
-
-# Let Claude Code run the review / comment / merge
-
-# Immediately after
-rm ./.review-approved
-```
+a specific action, open an approval window before it and close it after. The
+window lifts the shipped review rules and any rule annotated
+`@approval("review")`; every other rule in the policy still applies.
 
 ### Slash command (from within Claude Code)
 
 ```
 /approve-review "Reviewing PR #123 authored by contributor X"
+# Let Claude Code run the review / comment / merge
+/approve-review close
 ```
 
-This creates `./.review-approved` with the given reason embedded as a note,
-and records the reason in an unsigned approval log under
-`./review-receipts/approvals/`. A follow-up `rm` is still needed to close the
-window.
+The plugin's `UserPromptExpansion` hook runs when the user types the
+command, not for the agent's tool calls (a nested `claude -p` the agent
+starts from Bash is the exception; the PreToolUse hook denies it on a
+best-effort string match). It writes the approval flag
+outside the project, under
+`${XDG_STATE_HOME:-~/.local/state}/review-agent-governance-approvals/`, and
+records the reason in an unsigned log under `./review-receipts/approvals/`.
+A `./.review-approved` file in the project opens nothing. Without the
+`UserPromptExpansion` event, run `<plugin root>/hooks/approve.sh open "reason"`
+and `approve.sh close` in your own terminal from the project root.
 
 ### Dry-run everything (force full policy evaluation)
 
@@ -115,7 +113,9 @@ Verify every receipt offline with the public key:
 
 ```bash
 PUB=$(node -p 'JSON.parse(require("fs").readFileSync("./review-governance.key")).publicKey')
-npx @veritasacta/verify@0.11.1 --replay-chain ./review-receipts/receipts.jsonl --key "$PUB"
+# npx runs programs from node_modules in the current folder and its parents first.
+# Start it in /, because the agent can write in the project and in /tmp.
+(cd / && npx @veritasacta/verify@0.11.1 --replay-chain "$OLDPWD/review-receipts/receipts.jsonl" --key "$PUB")
 ```
 
 Exit 0 means every receipt verified. Exit 1 means a receipt failed
@@ -143,14 +143,14 @@ $ /list-pending
 
 # 2. Human decides the first one is appropriate, approves it
 $ /approve-review "Approving LGTM on PR 42 after visual inspection"
-  ./.review-approved created
+  Review approval window opened
 
 # 3. Agent retries the action; this time it succeeds
 $ agent: gh pr review 42 --approve --body "LGTM"
   [receipt appended to ./review-receipts/receipts.jsonl, decision=allow]
 
 # 4. Human closes the window
-$ rm ./.review-approved
+$ /approve-review close
 ```
 
 The allowed call has a signed receipt that anyone with the public key can

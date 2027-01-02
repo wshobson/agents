@@ -332,7 +332,7 @@ def get_user(id: str) -> UserModel:  # SQLAlchemy model
 @app.get("/users/{id}")
 def get_user(id: str) -> UserResponse:
     user = db.query(UserModel).get(id)
-    return UserResponse.from_orm(user)
+    return UserResponse.model_validate(user, from_attributes=True)
 ```
 
 **Don't mix I/O with business logic:**

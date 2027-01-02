@@ -21,9 +21,9 @@ function quiet(result, status = 0) {
   assert.equal(result.stdout, '', 'PostToolUse must never emit a CLI summary');
 }
 try {
-  ok(npm('protect-mcp@0.32.4', ['init', '--dir', work]));
+  ok(npm('protect-mcp@0.32.5', ['init', '--dir', work]));
   const key = join(work, 'keys/gateway.json');
-  check('0.32.4 init creates an owner-only key', () => assert.equal(statSync(key).mode & 0o777, 0o600));
+  check('0.32.5 init creates an owner-only key', () => assert.equal(statSync(key).mode & 0o777, 0o600));
   const originalKey = readFileSync(key, 'utf8');
   const publicKey = JSON.parse(originalKey).publicKey;
   const verify = file => npm('@veritasacta/verify@0.11.1', ['--replay-chain', file, '--key', publicKey, '--json']);
@@ -116,6 +116,30 @@ process.stdout.write(first.stdout);
       quiet(hook(event, { PATH: `${fake}:${process.env.PATH}`, HOOK_TEST_REAL_PATH: process.env.PATH, [`${prefix}_RECEIPTS`]: concurrent }));
       assert.equal(readFileSync(join(concurrent, 'receipts.jsonl'), 'utf8').trim().split('\n').length, 2);
     });
+    // #914: the agent can `cd`, so the default paths must follow the project root.
+    const project = join(work, `${plugin}-project`), sub = join(project, 'sub');
+    mkdirSync(join(sub, 'reltmp'), { recursive: true });
+    const [keyName, receiptsName] = plugin === 'protect-mcp' ? ['protect-mcp.key', 'receipts'] : ['review-governance.key', 'review-receipts'];
+    writeFileSync(join(project, keyName), originalKey, { mode: 0o600 });
+    const fromSub = extra => run('bash', ['-c', command], {
+      cwd: sub, input: JSON.stringify(event),
+      env: { ...env, CLAUDE_PROJECT_DIR: project, [`${prefix}_KEY`]: undefined, [`${prefix}_RECEIPTS`]: undefined, ...extra }
+    });
+    check(`${plugin}: default key and receipts resolve against the project root after a cd`, () => {
+      quiet(fromSub());
+      assert.equal(readFileSync(join(project, receiptsName, 'receipts.jsonl'), 'utf8').trim().split('\n').length, 1);
+      assert.deepEqual(readdirSync(sub), ['reltmp']);
+    });
+    check(`${plugin}: a relative TMPDIR writes nothing into the plugin`, () => {
+      quiet(fromSub({ TMPDIR: 'reltmp' }));
+      assert.equal(existsSync(join(root, 'hooks', 'reltmp')), false);
+    });
+    check(`${plugin}: npx starts in /`, () => {
+      const cwdFile = join(work, `${plugin}-npx-cwd`);
+      writeFileSync(join(fake, 'npx'), `#!/bin/sh\npwd -P > "${cwdFile}"\nexit 42\n`);
+      quiet(fromSub({ PATH: `${fake}:${process.env.PATH}` }), 42);
+      assert.equal(readFileSync(cwdFile, 'utf8').trim(), '/');
+    });
     check(`${plugin}: signing preserves the existing key`, () => assert.equal(readFileSync(key, 'utf8'), originalKey));
   }
 
@@ -124,7 +148,7 @@ process.stdout.write(first.stdout);
   for (let i = 0; i < 3; i++) ok(npm('protect-mcp@0.7.4', ['sign', '--tool', 'Read', '--key', key, '--receipts', mixedDir]));
   const mixedLog = join(mixedDir, 'receipts.jsonl');
   check('0.11.1 verifies legacy 0.7.4 receipts with the independent key', () => ok(verify(mixedLog)));
-  ok(npm('protect-mcp@0.32.4', ['sign', '--tool', 'Read', '--key', key, '--receipts', mixedDir]));
+  ok(npm('protect-mcp@0.32.5', ['sign', '--tool', 'Read', '--key', key, '--receipts', mixedDir]));
   check('0.11.1 verifies the mixed legacy and modern log', () => ok(verify(mixedLog)));
   const mixed = readFileSync(mixedLog, 'utf8').trim().split('\n');
   check('first modern receipt links to the last legacy receipt', () => assert.match(JSON.parse(mixed[3]).payload.previousReceiptHash, /^sha256:[0-9a-f]{64}$/));

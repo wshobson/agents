@@ -13,7 +13,7 @@ dependencies = [
 
 [project.optional-dependencies]
 llm = [
-    "claude-agent-sdk>=0.2.138",
+    "claude-agent-sdk>=0.2.201",
 ]
 dev = [
     "pytest>=9.1.1",

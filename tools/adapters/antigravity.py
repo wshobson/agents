@@ -37,17 +37,20 @@ from tools.adapters.base import (
     HarnessAdapter,
     PluginSource,
     SkillSource,
+    escape_toml_basic,
+    escape_toml_multiline,
+    quote_yaml_double,
     yaml_scalar,
 )
 from tools.adapters.capabilities import TOOL_NAME_MAPS, resolve_model
 
 
 def _escape_toml_basic(s: str) -> str:
-    return s.replace("\\", "\\\\").replace('"', '\\"')
+    return escape_toml_basic(s)
 
 
 def _escape_toml_multiline(s: str) -> str:
-    return s.replace("\\", "\\\\").replace('"""', '\\"\\"\\"')
+    return escape_toml_multiline(s)
 
 
 def _generate_command_toml(description: str, prompt: str) -> str:
@@ -71,10 +74,9 @@ def _yaml_flow_scalar(value: object) -> str:
     position, which is enough in block context but not here: `a {b` would emit as
     `[a {b]`, and a YAML parser reads the `{` as the start of a flow mapping and fails.
     """
-    s = str(value).replace("\n", " ")
+    s = str(value)
     if any(delimiter in s for delimiter in _YAML_FLOW_DELIMITERS):
-        escaped = s.replace("\\", "\\\\").replace('"', '\\"')
-        return f'"{escaped}"'
+        return quote_yaml_double(s)
     return yaml_scalar(s)
 
 

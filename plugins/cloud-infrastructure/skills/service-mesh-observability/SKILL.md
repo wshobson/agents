@@ -37,9 +37,9 @@ Complete guide to observability patterns for Istio, Linkerd, and service mesh de
 
 | Signal         | Description               | Alert Threshold   |
 | -------------- | ------------------------- | ----------------- |
-| **Latency**    | Request duration P50, P99 | P99 > 500ms       |
+| **Latency**    | Request duration P50, P99 | P99 > 1000ms      |
 | **Traffic**    | Requests per second       | Anomaly detection |
-| **Errors**     | 5xx error rate            | > 1%              |
+| **Errors**     | 5xx error rate            | > 5%              |
 | **Saturation** | Resource utilization      | > 80%             |
 
 ## Templates and detailed worked examples

@@ -6,7 +6,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/evaluate.sh"
+            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/evaluate.sh",
+            "onFailure": "block"
           }
         ]
       }
@@ -18,6 +19,17 @@
           {
             "type": "command",
             "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/sign.sh"
+          }
+        ]
+      }
+    ],
+    "UserPromptExpansion": [
+      {
+        "matcher": ".*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/approve.sh"
           }
         ]
       }

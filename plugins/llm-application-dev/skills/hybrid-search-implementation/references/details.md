@@ -17,7 +17,8 @@ def reciprocal_rank_fusion(
     Combine multiple ranked lists using RRF.
 
     Args:
-        result_lists: List of (doc_id, score) tuples per search method
+        result_lists: List of ranked (doc_id, score) tuples per search method;
+            only the first occurrence of each ID in a list contributes
         k: RRF constant (higher = more weight to lower ranks)
         weights: Optional weights per result list
 
@@ -30,9 +31,12 @@ def reciprocal_rank_fusion(
     scores = defaultdict(float)
 
     for result_list, weight in zip(result_lists, weights):
-        for rank, (doc_id, _) in enumerate(result_list):
-            # RRF formula: 1 / (k + rank)
-            scores[doc_id] += weight * (1.0 / (k + rank + 1))
+        seen = set()
+        for doc_id, _ in result_list:
+            if doc_id in seen:
+                continue
+            seen.add(doc_id)
+            scores[doc_id] += weight * (1.0 / (k + len(seen)))
 
     # Sort by fused score
     return sorted(scores.items(), key=lambda x: x[1], reverse=True)
@@ -472,14 +476,14 @@ class HybridRAGPipeline:
         scores = {}
         content_map = {}
 
-        for rank, result in enumerate(vector_results):
-            scores[result.id] = scores.get(result.id, 0) + 1 / (k + rank + 1)
-            content_map[result.id] = result
-
-        for rank, result in enumerate(keyword_results):
-            scores[result.id] = scores.get(result.id, 0) + 1 / (k + rank + 1)
-            if result.id not in content_map:
-                content_map[result.id] = result
+        for results in (vector_results, keyword_results):
+            seen = set()
+            for result in results:
+                if result.id in seen:
+                    continue
+                seen.add(result.id)
+                scores[result.id] = scores.get(result.id, 0) + 1 / (k + len(seen))
+                content_map.setdefault(result.id, result)
 
         sorted_ids = sorted(scores.keys(), key=lambda x: scores[x], reverse=True)
 

@@ -126,6 +126,7 @@ interface IFlashLoanReceiver {
         address asset,
         uint256 amount,
         uint256 fee,
+        address initiator,
         bytes calldata params
     ) external returns (bool);
 }
@@ -159,9 +160,16 @@ contract FlashLoanProvider {
                 address(token),
                 amount,
                 fee,
+                msg.sender,
                 params
             ),
             "Flash loan failed"
+        );
+
+        // Take the repayment that the receiver approved
+        require(
+            token.transferFrom(receiver, address(this), amount + fee),
+            "Repayment failed"
         );
 
         // Verify repayment
@@ -174,12 +182,36 @@ contract FlashLoanProvider {
 
 // Example flash loan receiver
 contract FlashLoanReceiver is IFlashLoanReceiver {
+    FlashLoanProvider public immutable provider;
+    address public immutable owner;
+
+    constructor(FlashLoanProvider _provider) {
+        provider = _provider;
+        owner = msg.sender;
+    }
+
+    function requestFlashLoan(uint256 amount, bytes calldata params) external {
+        require(msg.sender == owner, "Not the owner");
+        provider.flashLoan(address(this), amount, params);
+    }
+
+    function withdraw(IERC20 asset, uint256 amount) external {
+        require(msg.sender == owner, "Not the owner");
+        require(asset.transfer(owner, amount), "Withdrawal failed");
+    }
+
     function executeOperation(
         address asset,
         uint256 amount,
         uint256 fee,
+        address initiator,
         bytes calldata params
     ) external override returns (bool) {
+        // Without these checks, anyone could call this function and get an
+        // approval to take the tokens that this contract holds
+        require(msg.sender == address(provider), "Caller is not the provider");
+        require(initiator == address(this), "Loan not requested by this contract");
+
         // Decode params and execute arbitrage, liquidation, etc.
         // ...
 

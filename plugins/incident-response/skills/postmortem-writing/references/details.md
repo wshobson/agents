@@ -41,6 +41,8 @@ On January 15, 2024, the payment processing service experienced a 47-minute outa
 
 ## Root Cause Analysis
 
+_Example for a confirmed cause: the code diff and connection metrics tie the failure to the v2.3.4 change, and rolling back that single change cleared it._
+
 ### What Happened
 
 The v2.3.4 deployment included a change to the database query pattern that inadvertently removed connection pooling for a frequently-called endpoint. Each request opened a new database connection instead of reusing pooled connections.
@@ -55,12 +57,10 @@ The v2.3.4 deployment included a change to the database query pattern that inadv
    - Staging environment has lower traffic, masking the issue
    - Database connection metrics alert threshold was too high (90%)
 
-3. **5 Whys Analysis**:
+3. **5 Whys Analysis** (stopped at the last step the evidence supports):
    - Why did the service fail? → Database connections exhausted
    - Why were connections exhausted? → Each request opened new connection
    - Why did each request open new connection? → Code bypassed connection pool
-   - Why did code bypass connection pool? → Developer unfamiliar with codebase patterns
-   - Why was developer unfamiliar? → No documentation on connection management patterns
 
 ### System Diagram
 ```
@@ -164,4 +164,29 @@ The deployment completed at 14:23, but the first alert didn't fire until 14:31 (
 ## References
 - [Connection Pool Best Practices](internal-wiki/connection-pools)
 - [Deployment Runbook](internal-wiki/deployment-runbook)
+```
+
+### Variant: root cause not yet confirmed
+
+Use this form when theories compete or two fixes landed together.
+
+```markdown
+## Root Cause Analysis
+
+Root cause: not yet confirmed.
+
+| Hypothesis | Evidence for | Evidence against |
+| --- | --- | --- |
+| Pool bypass in v2.3.4 | Connections hit 100/100 after the deploy | Not reproduced in staging |
+| Batch job holding connections | Job held 40 connections from 14:20 | Same job ran last week with no errors |
+
+5 Whys (stopped at the evidence):
+- Why did the service fail? → Database connections were exhausted.
+- Why were connections exhausted? → Not yet confirmed. See hypotheses.
+
+Recovery actions are in the timeline. The rollback and the job kill landed two minutes apart, so neither is credited.
+
+| Priority | Action | Owner | Due Date |
+| --- | --- | --- | --- |
+| P0 | Replay v2.3.4 traffic in staging with the batch job off, then on | @alice | 2024-01-19 |
 ```

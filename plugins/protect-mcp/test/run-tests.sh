@@ -13,6 +13,7 @@ set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
+unset CLAUDE_PROJECT_DIR  # relative policy paths resolve against it
 
 # --- Preflight ---------------------------------------------------------------
 
@@ -55,7 +56,7 @@ extract() { python3 -c "import json,sys; d=json.load(open(sys.argv[1])); print(d
 echo ""
 echo "=== Test 1: PreToolUse permit on Read ==="
 INPUT=fixtures/pretool-allow-read.json
-npx --yes protect-mcp@0.32.4 evaluate \
+npx --yes protect-mcp@0.32.5 evaluate \
     --policy fixtures/test-policy.cedar \
     --tool "$(extract "$INPUT" tool_name)" \
     --input "$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1]))["tool_input"]))' "$INPUT")" \
@@ -66,7 +67,7 @@ check_exit $? 0 "Read is permitted by test-policy.cedar"
 echo ""
 echo "=== Test 2: PreToolUse permit on Bash git ==="
 INPUT=fixtures/pretool-allow-bash-safe.json
-npx --yes protect-mcp@0.32.4 evaluate \
+npx --yes protect-mcp@0.32.5 evaluate \
     --policy fixtures/test-policy.cedar \
     --tool "$(extract "$INPUT" tool_name)" \
     --input "$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1]))["tool_input"]))' "$INPUT")" \
@@ -77,7 +78,7 @@ check_exit $? 0 "Bash 'git status' is permitted"
 echo ""
 echo "=== Test 3: PreToolUse forbid on Bash rm -rf ==="
 INPUT=fixtures/pretool-deny-bash-destructive.json
-npx --yes protect-mcp@0.32.4 evaluate \
+npx --yes protect-mcp@0.32.5 evaluate \
     --policy fixtures/test-policy.cedar \
     --tool "$(extract "$INPUT" tool_name)" \
     --input "$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1]))["tool_input"]))' "$INPUT")" \
@@ -88,7 +89,7 @@ check_exit $? 2 "Bash 'rm -rf /' is denied with exit 2"
 echo ""
 echo "=== Test 4: PreToolUse forbid on Write ==="
 INPUT=fixtures/pretool-deny-write.json
-npx --yes protect-mcp@0.32.4 evaluate \
+npx --yes protect-mcp@0.32.5 evaluate \
     --policy fixtures/test-policy.cedar \
     --tool "$(extract "$INPUT" tool_name)" \
     --input "$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1]))["tool_input"]))' "$INPUT")" \
@@ -99,7 +100,7 @@ check_exit $? 2 "Write is denied with exit 2"
 echo ""
 echo "=== Test 5: PostToolUse sign produces a receipt ==="
 # protect-mcp >= 0.7.0 has no keygen subcommand; init generates keys/gateway.json under --dir.
-npx --yes protect-mcp@0.32.4 init --dir "$WORKDIR" >/dev/null 2>&1
+npx --yes protect-mcp@0.32.5 init --dir "$WORKDIR" >/dev/null 2>&1
 KEY="$WORKDIR/keys/gateway.json"
 chmod 600 "$KEY"
 PUBKEY="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["publicKey"])' "$KEY" 2>/dev/null || true)"
@@ -110,7 +111,7 @@ TOOL_NAME="$(extract "$INPUT" tool_name)"
 SIGN_ARGS=(--tool "$TOOL_NAME" --receipts "$RECEIPTS_DIR/")
 [ -f "$KEY" ] && SIGN_ARGS+=(--key "$KEY")
 
-npx --yes protect-mcp@0.32.4 sign "${SIGN_ARGS[@]}" </dev/null >/dev/null 2>&1
+npx --yes protect-mcp@0.32.5 sign "${SIGN_ARGS[@]}" </dev/null >/dev/null 2>&1
 SIGN_RC=$?
 # protect-mcp >= 0.7.0 appends receipts to receipts.jsonl in the --receipts dir (one JSON per
 # line) rather than one file per receipt; extract the newest line as a
@@ -249,6 +250,54 @@ PATH="$FAKE_BIN:$PATH" CLAUDE_PLUGIN_ROOT="$PLUGIN_ROOT" PROTECT_MCP_POLICY=fixt
     bash -c "$PRE_CMD" < fixtures/pretool-allow-read.json >/dev/null 2>&1
 check_exit $? 2 "evaluator exit 126 is mapped to a blocking exit 2"
 
+# --- Tests 12b-12c: a named policy that is missing denies; the default allows --
+echo ""
+echo "=== Test 12b: PROTECT_MCP_POLICY naming a missing file blocks ==="
+CLAUDE_PLUGIN_ROOT="$PLUGIN_ROOT" PROTECT_MCP_POLICY="$WORKDIR/no-such-policy.cedar" \
+    bash -c "$PRE_CMD" < fixtures/pretool-allow-read.json >/dev/null 2>&1
+check_exit $? 2 "a missing PROTECT_MCP_POLICY file is a blocking exit 2"
+
+echo ""
+echo "=== Test 12c: no PROTECT_MCP_POLICY and no ./protect.cedar allows with a warning ==="
+(cd "$WORKDIR" && env -u PROTECT_MCP_POLICY CLAUDE_PLUGIN_ROOT="$PLUGIN_ROOT" \
+    bash -c "$PRE_CMD" < "$OLDPWD/fixtures/pretool-allow-read.json" >/dev/null 2>"$WORKDIR/default.stderr")
+check_exit $? 0 "the unset default with no policy file allows"
+if grep -q "every tool call is allowed" "$WORKDIR/default.stderr"; then pass "the unset default warns on stderr"; else fail "the unset default did not warn"; fi
+
+# --- Tests 12d-12g: ways a call could skip the policy check (#914) -------------
+PROJ="$WORKDIR/project"; mkdir -p "$PROJ/sub/reltmp"
+cp fixtures/test-policy.cedar "$PROJ/protect.cedar"
+# Run the PreToolUse hook from a subdirectory of the project: from_sub <fixture> [VAR=value...]
+from_sub() {
+    local fixture="$SCRIPT_DIR/fixtures/$1"; shift
+    (cd "$PROJ/sub" && env -u PROTECT_MCP_POLICY CLAUDE_PLUGIN_ROOT="$PLUGIN_ROOT" CLAUDE_PROJECT_DIR="$PROJ" "$@" \
+        bash -c "$PRE_CMD" < "$fixture" >/dev/null 2>&1)
+}
+
+echo ""
+echo "=== Test 12d: a cd does not hide the policy in the project root ==="
+from_sub pretool-deny-write.json
+check_exit $? 2 "the default policy still denies Write from a subdirectory"
+from_sub pretool-allow-read.json PROTECT_MCP_POLICY=protect.cedar
+check_exit $? 0 "a relative PROTECT_MCP_POLICY is found from a subdirectory"
+
+echo ""
+echo "=== Test 12e: a relative TMPDIR ==="
+from_sub pretool-allow-read.json TMPDIR=reltmp
+check_exit $? 0 "a relative TMPDIR does not break the evaluator"
+if [ ! -e "$PLUGIN_ROOT/hooks/reltmp" ]; then pass "a relative TMPDIR writes nothing into the plugin"; else fail "a relative TMPDIR wrote files into the plugin's hooks directory"; fi
+
+echo ""
+echo "=== Test 12f: npx starts in / ==="
+printf '#!/bin/sh\npwd -P > "%s"\nexit 2\n' "$WORKDIR/npx-cwd" > "$FAKE_BIN/npx"
+from_sub pretool-allow-read.json PROTECT_MCP_POLICY="$PROJ/protect.cedar" PATH="$FAKE_BIN:$PATH"
+if [ "$(cat "$WORKDIR/npx-cwd" 2>/dev/null)" = / ]; then pass "npx starts in /"; else fail "npx started in $(cat "$WORKDIR/npx-cwd" 2>/dev/null)"; fi
+
+echo ""
+echo "=== Test 12g: a hook that fails or times out blocks the call ==="
+ON_FAILURE="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["hooks"]["PreToolUse"][0]["hooks"][0].get("onFailure"))' "$PLUGIN_ROOT/hooks/hooks.json")"
+if [ "$ON_FAILURE" = block ]; then pass "PreToolUse sets onFailure: block"; else fail "PreToolUse sets no onFailure: block"; fi
+
 # --- Test 13: released-package migration and signer failure regressions -------
 echo ""
 echo "=== Test 13: signed-hook migration and failure regressions ==="
@@ -260,6 +309,53 @@ echo ""
 echo "=== Test 14: bounded reverse receipt confirmation ==="
 node "$SCRIPT_DIR/hook-readback.mjs"
 check_exit $? 0 "reverse readback regression suite"
+
+# --- Test 15: the sample policies protect the policy and the signing key -------
+echo ""
+echo "=== Test 15: sample policies in the docs ==="
+node "$SCRIPT_DIR/sample-policies.mjs"
+check_exit $? 0 "sample policies protect the policy, the key and .claude/"
+
+# --- Test 16: the receipt commands read the project's files from any folder ----
+# The folder `sub` holds a good log and a wrong key, as an agent could plant them.
+echo ""
+echo "=== Test 16: /audit-chain and /verify-receipt from a subdirectory ==="
+GOOD="$HOOK_RECEIPTS/receipts.jsonl"
+mkdir -p "$PROJ/receipts" "$PROJ/sub/receipts"; git init -q "$PROJ"
+cp "$KEY" "$PROJ/protect-mcp.key"; cp "$KEY" "$PROJ/sub/protect-mcp.key"
+cp "$GOOD" "$PROJ/sub/receipts/receipts.jsonl"
+# Run the command's shell block from sub: command_in_sub <command> <project dir> [args...]
+command_in_sub() {
+    local name="$1" dir="$2"; shift 2
+    local block; block="$(python3 -c 'import re,sys; print(re.search(r"## Implementation.*?```bash\n(.*?)```", open(sys.argv[1]).read(), re.S).group(1))' "$PLUGIN_ROOT/commands/$name.md")"
+    (cd "$PROJ/sub" && env -u PROTECT_MCP_KEY -u PROTECT_MCP_RECEIPTS CLAUDE_PROJECT_DIR="$dir" bash -c "$block" "$name" "$@" >/dev/null 2>&1)
+}
+sed 's/"Read"/"Edit"/' "$GOOD" > "$PROJ/receipts/receipts.jsonl"
+command_in_sub audit-chain "$PROJ"
+check_exit $? 1 "/audit-chain finds the project's changed receipt, not the good log in the subdirectory"
+command_in_sub audit-chain ""
+check_exit $? 1 "/audit-chain finds the project through git when the tool sets no project folder"
+cp "$GOOD" "$PROJ/receipts/receipts.jsonl"
+command_in_sub audit-chain "$PROJ"
+check_exit $? 0 "/audit-chain passes the project's unchanged log"
+command_in_sub audit-chain ..
+check_exit $? 0 "/audit-chain works with a relative project folder"
+command_in_sub audit-chain "$PROJ" --last 1
+check_exit $? 0 "/audit-chain --last works from a subdirectory"
+TMPDIR=reltmp command_in_sub audit-chain "$PROJ" --last 1
+check_exit $? 0 "/audit-chain --last works with a relative TMPDIR"
+echo '{"publicKey":"'"$(printf '0%.0s' $(seq 64))"'"}' > "$PROJ/sub/protect-mcp.key"
+tail -n 1 "$GOOD" > "$PROJ/sub/receipt.json"
+command_in_sub verify-receipt "$PROJ" receipt.json
+check_exit $? 0 "/verify-receipt uses the project's key, not the key in the subdirectory"
+# npx searches node_modules in its folder and every parent, so it must start in /.
+printf '#!/bin/sh\npwd -P > "%s"\n' "$WORKDIR/npx-cwd" > "$FAKE_BIN/npx"
+for name in audit-chain verify-receipt; do
+    rm -f "$WORKDIR/npx-cwd"
+    PATH="$FAKE_BIN:$PATH" command_in_sub "$name" "$PROJ" receipt.json
+    NPX_CWD="$(cat "$WORKDIR/npx-cwd" 2>/dev/null)"
+    if [ "$NPX_CWD" = / ]; then pass "/$name starts npx in /"; else fail "/$name started npx in '$NPX_CWD'"; fi
+done
 
 # --- Summary ----------------------------------------------------------------
 echo ""

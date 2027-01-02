@@ -1,10 +1,10 @@
 """Cursor adapter (thin manifests + curated rules).
 
-Cursor 2.5 added a real plugin marketplace AND reads `.claude/skills/` + `.claude/agents/`
-directly. So the adapter:
+Cursor 2.5 added a real plugin marketplace and reads `skills/` + `agents/` directly from each
+plugin's source directory. So the adapter:
 
 1. Emits `.cursor-plugin/plugin.json` per plugin (manifest only; no component refs — Cursor
-   auto-discovers under `.claude/`).
+   auto-discovers them in the plugin directory).
 2. Emits `.cursor-plugin/marketplace.json` at root mirroring `.claude-plugin/marketplace.json`
    with Cursor's required `owner` field and `source` (not `path`) per-entry.
 3. Copies hand-curated `.cursor/rules/*.mdc` from `tools/adapters/cursor_rules/`.
@@ -137,7 +137,7 @@ class CursorAdapter(HarnessAdapter):
     def emit_plugin(self, plugin: PluginSource) -> EmitResult:
         """Emit `.cursor-plugin/plugin.json` per plugin (manifest only).
 
-        Cursor auto-discovers components from `.claude/` directories, so we don't
+        Cursor auto-discovers components in each plugin's directory, so we don't
         re-emit agents/skills/commands.
         """
         result = EmitResult()
@@ -208,7 +208,7 @@ class CursorAdapter(HarnessAdapter):
         """Per-plugin .cursor-plugin/plugin.json.
 
         Only `name` is required. We omit component arrays — Cursor auto-discovers
-        agents/skills/commands from `.claude/` paths.
+        agents/skills/commands in the plugin's own directory.
         """
         author = _normalize_author(plugin.author)
         manifest: dict = {

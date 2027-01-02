@@ -1,7 +1,7 @@
 ---
 description: "Generate comprehensive investor-ready business case document with market, solution, financials, and strategy"
 allowed-tools:
-  ["Read", "Write", "Edit", "Glob", "Grep", "Bash", "WebSearch", "WebFetch"]
+  ["Read", "Write", "Edit", "Glob", "Grep", "WebSearch", "WebFetch"]
 ---
 
 # Business Case Generator

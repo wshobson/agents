@@ -13,7 +13,7 @@
     {
       "name": "accessibility-compliance",
       "source": "./plugins/accessibility-compliance",
-      "version": "1.2.4",
+      "version": "1.2.6",
       "description": "WCAG accessibility auditing, compliance validation, UI testing for screen readers, keyboard navigation, and inclusive design",
       "author": {
         "name": "Seth Hobson",
@@ -24,7 +24,7 @@
     {
       "name": "agent-orchestration",
       "source": "./plugins/agent-orchestration",
-      "version": "1.2.3",
+      "version": "1.2.4",
       "description": "Multi-agent system optimization, agent improvement workflows, and context management",
       "author": {
         "name": "Seth Hobson",
@@ -35,7 +35,7 @@
     {
       "name": "agent-teams",
       "source": "./plugins/agent-teams",
-      "version": "1.0.4",
+      "version": "1.0.5",
       "description": "Orchestrate multi-agent teams for parallel code review, hypothesis-driven debugging, and coordinated feature development using Claude Code's Agent Teams",
       "author": {
         "name": "Seth Hobson",
@@ -114,7 +114,7 @@
     {
       "name": "backend-development",
       "source": "./plugins/backend-development",
-      "version": "1.3.3",
+      "version": "1.3.8",
       "description": "Backend API design, GraphQL architecture, workflow orchestration with Temporal, and test-driven backend development",
       "author": {
         "name": "Seth Hobson",
@@ -136,7 +136,7 @@
     {
       "name": "block-no-verify",
       "source": "./plugins/block-no-verify",
-      "version": "1.0.2",
+      "version": "1.0.3",
       "description": "PreToolUse hook that prevents AI agents from using --no-verify, --no-gpg-sign, and other bypass flags that skip git hooks",
       "author": {
         "name": "cskwork",
@@ -147,7 +147,7 @@
     {
       "name": "blockchain-web3",
       "source": "./plugins/blockchain-web3",
-      "version": "1.2.4",
+      "version": "1.2.5",
       "description": "Smart contract development with Solidity, DeFi protocol implementation, NFT platforms, and Web3 application architecture",
       "author": {
         "name": "Seth Hobson",
@@ -156,20 +156,9 @@
       "license": "MIT"
     },
     {
-      "name": "brand-landingpage",
-      "source": "./plugins/brand-landingpage",
-      "version": "1.0.1",
-      "description": "Guides developers from brand discovery through iterative design to deployment-ready HTML via Stitch.",
-      "author": {
-        "name": "Travis D. Elliott",
-        "email": ""
-      },
-      "license": "MIT"
-    },
-    {
       "name": "business-analytics",
       "source": "./plugins/business-analytics",
-      "version": "1.2.3",
+      "version": "1.2.4",
       "description": "Business metrics analysis, KPI tracking, financial reporting, and data-driven decision making",
       "author": {
         "name": "Seth Hobson",
@@ -191,7 +180,7 @@
     {
       "name": "cicd-automation",
       "source": "./plugins/cicd-automation",
-      "version": "1.2.4",
+      "version": "1.2.6",
       "description": "CI/CD pipeline configuration, GitHub Actions/GitLab CI workflow setup, and automated deployment pipeline orchestration",
       "author": {
         "name": "Seth Hobson",
@@ -202,7 +191,7 @@
     {
       "name": "cloud-infrastructure",
       "source": "./plugins/cloud-infrastructure",
-      "version": "1.3.3",
+      "version": "1.3.4",
       "description": "Cloud architecture design for AWS/Azure/GCP/OCI, Kubernetes cluster configuration, Terraform infrastructure-as-code, hybrid cloud networking, and multi-cloud cost optimization",
       "author": {
         "name": "Seth Hobson",
@@ -224,7 +213,7 @@
     {
       "name": "code-refactoring",
       "source": "./plugins/code-refactoring",
-      "version": "1.2.2",
+      "version": "1.2.6",
       "description": "Code cleanup, refactoring automation, and technical debt management with context restoration",
       "author": {
         "name": "Seth Hobson",
@@ -235,7 +224,7 @@
     {
       "name": "codebase-cleanup",
       "source": "./plugins/codebase-cleanup",
-      "version": "1.2.2",
+      "version": "1.2.6",
       "description": "Technical debt reduction, dependency updates, and code refactoring automation",
       "author": {
         "name": "Seth Hobson",
@@ -301,7 +290,7 @@
     {
       "name": "data-engineering",
       "source": "./plugins/data-engineering",
-      "version": "1.3.3",
+      "version": "1.3.4",
       "description": "ETL pipeline construction, data warehouse design, batch processing workflows, and data-driven feature development",
       "author": {
         "name": "Seth Hobson",
@@ -422,7 +411,7 @@
     {
       "name": "distributed-debugging",
       "source": "./plugins/distributed-debugging",
-      "version": "1.2.2",
+      "version": "1.2.3",
       "description": "Distributed system tracing and debugging across microservices",
       "author": {
         "name": "Seth Hobson",
@@ -601,7 +590,7 @@
     {
       "name": "incident-response",
       "source": "./plugins/incident-response",
-      "version": "1.4.1",
+      "version": "1.4.2",
       "description": "Production incident management, triage workflows, and automated incident resolution",
       "author": {
         "name": "Seth Hobson",
@@ -612,7 +601,7 @@
     {
       "name": "javascript-typescript",
       "source": "./plugins/javascript-typescript",
-      "version": "1.2.4",
+      "version": "1.2.7",
       "description": "JavaScript and TypeScript development with ES6+, Node.js, React, and modern web frameworks",
       "author": {
         "name": "Seth Hobson",
@@ -645,7 +634,7 @@
     {
       "name": "kubernetes-operations",
       "source": "./plugins/kubernetes-operations",
-      "version": "1.2.4",
+      "version": "1.2.6",
       "description": "Kubernetes manifest generation, networking configuration, security policies, observability setup, GitOps workflows, and auto-scaling",
       "author": {
         "name": "Seth Hobson",
@@ -656,8 +645,8 @@
     {
       "name": "llm-application-dev",
       "source": "./plugins/llm-application-dev",
-      "version": "2.0.8",
-      "description": "LLM application development with LangGraph, RAG systems, vector search, and AI agent architectures for Claude 4.6 and GPT-5.4",
+      "version": "2.0.15",
+      "description": "LLM application development with LangGraph, RAG systems, vector search, and AI agent architectures for Claude and GPT models",
       "author": {
         "name": "Seth Hobson",
         "email": "seth@major7apps.com"
@@ -678,12 +667,24 @@
     {
       "name": "machine-learning-ops",
       "source": "./plugins/machine-learning-ops",
-      "version": "1.2.3",
+      "version": "1.2.4",
       "description": "ML model training pipelines, hyperparameter tuning, model deployment automation, experiment tracking, and MLOps workflows",
       "author": {
         "name": "Seth Hobson",
         "email": "seth@major7apps.com"
       },
+      "license": "MIT"
+    },
+    {
+      "name": "motion-design",
+      "source": "./plugins/motion-design",
+      "version": "0.1.1",
+      "description": "Plan video shots on a locked shot sheet and verify the finished render against it with a contact-sheet check before delivery.",
+      "author": {
+        "name": "Oluwatoba Daniel",
+        "email": ""
+      },
+      "homepage": "https://github.com/wshobson/agents/tree/main/plugins/motion-design",
       "license": "MIT"
     },
     {
@@ -700,7 +701,7 @@
     {
       "name": "observability-monitoring",
       "source": "./plugins/observability-monitoring",
-      "version": "1.2.4",
+      "version": "1.2.8",
       "description": "Metrics collection, logging infrastructure, distributed tracing, SLO implementation, and monitoring dashboards",
       "author": {
         "name": "Seth Hobson",
@@ -724,7 +725,7 @@
     {
       "name": "payment-processing",
       "source": "./plugins/payment-processing",
-      "version": "1.2.4",
+      "version": "1.2.6",
       "description": "Payment gateway integration with Stripe, PayPal, checkout flow implementation, subscription billing, and PCI compliance",
       "author": {
         "name": "Seth Hobson",
@@ -735,7 +736,7 @@
     {
       "name": "performance-testing-review",
       "source": "./plugins/performance-testing-review",
-      "version": "1.2.3",
+      "version": "1.2.4",
       "description": "Performance analysis, test coverage review, and AI-powered code quality assessment",
       "author": {
         "name": "Seth Hobson",
@@ -746,7 +747,7 @@
     {
       "name": "plugin-eval",
       "source": "./plugins/plugin-eval",
-      "version": "0.1.5",
+      "version": "0.1.12",
       "description": "Static lint for Claude Code plugins and skills, with experimental LLM scoring for skills"
     },
     {
@@ -764,7 +765,7 @@
     {
       "name": "protect-mcp",
       "source": "./plugins/protect-mcp",
-      "version": "0.2.0",
+      "version": "0.2.6",
       "description": "Cedar policy enforcement + Ed25519 signed receipts for every Claude Code tool call. First cryptographic governance plugin \u2014 receipts independently verifiable offline.",
       "author": {
         "name": "Tom Farley",
@@ -775,7 +776,7 @@
     {
       "name": "python-development",
       "source": "./plugins/python-development",
-      "version": "1.2.4",
+      "version": "1.2.6",
       "description": "Modern Python development with Python 3.12+, Django, FastAPI, async patterns, and production best practices",
       "author": {
         "name": "Seth Hobson",
@@ -786,7 +787,7 @@
     {
       "name": "quantitative-trading",
       "source": "./plugins/quantitative-trading",
-      "version": "1.2.3",
+      "version": "1.2.4",
       "description": "Quantitative analysis, algorithmic trading strategies, financial modeling, portfolio risk management, and backtesting",
       "author": {
         "name": "Seth Hobson",
@@ -808,7 +809,7 @@
     {
       "name": "review-agent-governance",
       "source": "./plugins/review-agent-governance",
-      "version": "0.2.0",
+      "version": "0.4.1",
       "description": "Require a human approval signal before an AI agent can post PR reviews, comments, merges, or writes to CI config. Cedar-gated, receipt-signed, designed for the Hermes-style failure mode where a review bot posts without oversight.",
       "author": {
         "name": "Tom Farley",
@@ -819,7 +820,7 @@
     {
       "name": "security-compliance",
       "source": "./plugins/security-compliance",
-      "version": "1.2.2",
+      "version": "1.2.3",
       "description": "SOC2, HIPAA, and GDPR compliance validation, secrets scanning, compliance checklists, and regulatory documentation",
       "author": {
         "name": "Seth Hobson",
@@ -830,7 +831,7 @@
     {
       "name": "security-scanning",
       "source": "./plugins/security-scanning",
-      "version": "1.3.3",
+      "version": "1.3.4",
       "description": "SAST analysis, dependency vulnerability scanning, OWASP Top 10 compliance, container security scanning, and automated security hardening",
       "author": {
         "name": "Seth Hobson",
@@ -874,7 +875,7 @@
     {
       "name": "shell-scripting",
       "source": "./plugins/shell-scripting",
-      "version": "1.2.5",
+      "version": "1.2.6",
       "description": "Production-grade Bash scripting with defensive programming, POSIX compliance, and comprehensive testing",
       "author": {
         "name": "Ryan Snodgrass",
@@ -885,7 +886,7 @@
     {
       "name": "ship-mate",
       "source": "./plugins/ship-mate",
-      "version": "1.0.2",
+      "version": "1.0.5",
       "description": "Your AI development teammate. Turns a story file into a shipped, reviewed, and tested feature via orchestrator \u2192 architect \u2192 developer \u2192 PR reviewer \u2192 QA \u2192 Playwright.",
       "author": {
         "name": "Pranay Yadav",
@@ -896,7 +897,7 @@
     {
       "name": "signed-audit-trails",
       "source": "./plugins/signed-audit-trails",
-      "version": "0.2.0",
+      "version": "0.2.2",
       "description": "Teaching skill: signed audit trails for Claude Code tool calls. Cookbook-style walkthrough of Cedar-gated tool calls with Ed25519 receipts, offline verification, and CI/CD integration. Pairs with the protect-mcp plugin.",
       "author": {
         "name": "Tom Farley",
@@ -918,7 +919,7 @@
     {
       "name": "social-publishing",
       "source": "./plugins/social-publishing",
-      "version": "1.0.0",
+      "version": "1.0.2",
       "description": "Schedule and publish social media posts across 13 platforms (X, LinkedIn Profile + Page, Instagram Business + Standalone, Facebook Pages, TikTok, Discord, Telegram, YouTube, Reddit, WordPress, Pinterest) via SocialClaw \u2014 one workspace API key covers everything",
       "author": {
         "name": "ndesv21",
@@ -930,7 +931,7 @@
     {
       "name": "startup-business-analyst",
       "source": "./plugins/startup-business-analyst",
-      "version": "1.0.7",
+      "version": "1.0.9",
       "description": "Comprehensive startup business analysis with market sizing (TAM/SAM/SOM), financial modeling, team planning, and strategic research",
       "author": {
         "name": "Seth Hobson",
@@ -953,7 +954,7 @@
     {
       "name": "systems-programming",
       "source": "./plugins/systems-programming",
-      "version": "1.2.4",
+      "version": "1.2.5",
       "description": "Systems programming with Rust, Go, C, and C++ for performance-critical and low-level development",
       "author": {
         "name": "Seth Hobson",
@@ -975,7 +976,7 @@
     {
       "name": "team-collaboration",
       "source": "./plugins/team-collaboration",
-      "version": "1.2.2",
+      "version": "1.2.3",
       "description": "Team workflows, issue management, standup automation, and developer experience optimization",
       "author": {
         "name": "Seth Hobson",
@@ -986,7 +987,7 @@
     {
       "name": "ui-design",
       "source": "./plugins/ui-design",
-      "version": "1.0.5",
+      "version": "1.0.6",
       "description": "Comprehensive UI/UX design plugin for mobile (iOS, Android, React Native) and web applications with design systems, accessibility, and modern patterns",
       "author": {
         "name": "Seth Hobson",

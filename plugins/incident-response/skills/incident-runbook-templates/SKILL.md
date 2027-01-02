@@ -45,6 +45,8 @@ Production-ready templates for incident response runbooks covering detection, tr
 
 Detailed pattern documentation lives in `references/details.md`. Read that file when the navigation tier above is insufficient.
 
+Worked cases for confirmed and unconfirmed causes, with expected notices, are in `references/acceptance-examples.md`.
+
 ## Best Practices
 
 ### Do's
@@ -53,6 +55,7 @@ Detailed pattern documentation lives in `references/details.md`. Read that file 
 - **Include rollback steps** - Always have an escape hatch
 - **Document assumptions** - What must be true for steps to work
 - **Link to dashboards** - Quick access during stress
+- **Only state a confirmed root cause** - In status updates and resolution notices, name a cause only when it was reproduced or a single change isolated it. Otherwise write "Root Cause: not yet confirmed" and list the open theories and say what will confirm each. Keep recovery actions in their own list, separate from the cause. Don't name a cause or credit an action because a rollback or failover coincided with recovery.
 
 ### Don'ts
 - **Don't assume knowledge** - Write for 3 AM brain

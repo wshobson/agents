@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from plugin_eval.layers.static import StaticAnalyzer, anti_pattern_penalty
 from plugin_eval.models import (
@@ -17,6 +18,9 @@ from plugin_eval.models import (
     PluginEvalResult,
 )
 from plugin_eval.parser import ParsedSkill, parse_skill
+
+if TYPE_CHECKING:  # calibration imports snapshot, which imports this module
+    from plugin_eval.calibration import CalibrationGate
 
 # Top-level dimension weights (must sum to 1.0)
 DIMENSION_WEIGHTS: dict[str, float] = {
@@ -60,8 +64,11 @@ STATIC_TO_DIMENSION: dict[str, str] = {
 class EvalEngine:
     """Coordinates evaluation layers and produces composite PluginEvalResult."""
 
-    def __init__(self, config: EvalConfig) -> None:
+    def __init__(self, config: EvalConfig, calibration: CalibrationGate | None = None) -> None:
+        if calibration is not None:
+            calibration.check_judge(config.judges)
         self.config = config
+        self._calibration = calibration
         self._static = StaticAnalyzer()
 
     # ------------------------------------------------------------------
@@ -83,6 +90,7 @@ class EvalEngine:
 
             judge_config = JudgeConfig(
                 judges=self.config.judges,
+                strict=self._calibration is not None,
                 concurrency=self.config.concurrency,
             )
             judge = JudgeAnalyzer(judge_config)
@@ -115,6 +123,10 @@ class EvalEngine:
             else:
                 judge_result = asyncio.run(judge.analyze_skill(skill))
                 layers.append(judge_result)
+
+            if self._calibration is not None:
+                # Gate before the composite is built. The judge follows the static layer.
+                layers[1] = self._calibration.apply(judge_result)
 
         composite = self._build_composite(layers)
 

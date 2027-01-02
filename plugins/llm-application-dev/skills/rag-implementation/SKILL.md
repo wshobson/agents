@@ -67,6 +67,15 @@ Master Retrieval-Augmented Generation (RAG) to build LLM applications that provi
 - **Maximal Marginal Relevance (MMR)**: Diversity + relevance
 - **LLM-based**: Use LLM to score relevance
 
+### 5. Document Ingestion
+
+**Purpose**: Convert web documentation into Markdown `Document` objects before chunking
+
+**Options:**
+
+- **Static pages**: Fetch with `httpx` and convert cleaned HTML to Markdown with `markdownify`
+- **JavaScript-rendered pages**: Render with Playwright before converting to Markdown
+
 ## Quick Start with LangGraph
 
 ```python
@@ -85,7 +94,7 @@ class RAGState(TypedDict):
     answer: str
 
 # Initialize components
-llm = ChatAnthropic(model="claude-sonnet-5")
+llm = ChatAnthropic(model="claude-sonnet-5-6")
 embeddings = VoyageAIEmbeddings(model="voyage-3-large")
 vectorstore = PineconeVectorStore(index_name="docs", embedding=embeddings)
 retriever = vectorstore.as_retriever(search_kwargs={"k": 4})
@@ -115,7 +124,7 @@ async def generate(state: RAGState) -> RAGState:
         question=state["question"]
     )
     response = await llm.ainvoke(messages)
-    return {"answer": response.content}
+    return {"answer": response.text}
 
 # Build RAG graph
 builder = StateGraph(RAGState)

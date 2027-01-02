@@ -64,6 +64,7 @@ jobs:
             ../../tools/install_pi.py \
             ../../tools/check_agent_name_collisions.py \
             ../../tools/check_version_bumps.py \
+            ../../tools/check_plugin_safety.py \
             ../../tools/tests/ \
             src/plugin_eval/
 

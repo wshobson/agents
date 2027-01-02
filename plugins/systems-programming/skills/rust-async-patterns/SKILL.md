@@ -47,6 +47,11 @@ async-trait = "0.1"
 anyhow = "1.0"
 tracing = "0.1"
 tracing-subscriber = "0.3"
+thiserror = "2.0"
+tokio-util = "0.7"
+async-stream = "0.3"
+reqwest = "0.13"
+sqlx = { version = "0.9", features = ["runtime-tokio", "postgres"] }
 ```
 
 ```rust

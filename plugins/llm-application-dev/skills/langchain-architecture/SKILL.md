@@ -115,8 +115,8 @@ from langchain_core.tools import tool
 import ast
 import operator
 
-# Initialize LLM (Claude Sonnet 5 recommended)
-llm = ChatAnthropic(model="claude-sonnet-5")
+# Initialize LLM (Claude Sonnet 5.6 recommended)
+llm = ChatAnthropic(model="claude-sonnet-5-6")
 
 # Define tools with Pydantic schemas
 @tool
@@ -222,7 +222,7 @@ async def test_memory_persistence():
         config
     )
 
-    assert "12345" in result["messages"][-1].content
+    assert "12345" in result["messages"][-1].text
 ```
 
 ## Performance Optimization

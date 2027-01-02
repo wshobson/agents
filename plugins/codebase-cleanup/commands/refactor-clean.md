@@ -389,6 +389,7 @@ class MySQLOrderRepository(OrderRepository):
                 "INSERT INTO orders (customer_id, total) VALUES (%s, %s)",
                 (order.customer_id, order.total)
             )
+            conn.commit()
             return cursor.lastrowid
 
 # application/validators.py
@@ -577,40 +578,20 @@ Is it causing production bugs?
 
 **AI-Assisted Code Review Integration**
 
-```yaml
-# .github/workflows/ai-review.yml
-name: AI Code Review
-on: [pull_request]
+Only PR-Agent runs as a GitHub Action. Check the tool's current setup page before you add it.
 
-jobs:
-  ai-review:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      # GitHub Copilot Autofix
-      - uses: github/copilot-autofix@v1
-        with:
-          languages: "python,typescript,go"
-
-      # CodeRabbit AI Review
-      - uses: coderabbitai/action@v1
-        with:
-          review_type: "comprehensive"
-          focus: "security,performance,maintainability"
-
-      # Codium AI PR-Agent
-      - uses: codiumai/pr-agent@v1
-        with:
-          commands: "/review --pr_reviewer.num_code_suggestions=5"
-```
+- **GitHub Copilot Autofix** suggests fixes for CodeQL alerts. It needs CodeQL code scanning, and a repository admin turns it on or off under Settings > Advanced Security.
+- **CodeRabbit** is a GitHub App. Install it for the repository, and put its options in a `.coderabbit.yaml` file in the root.
+- **PR-Agent** runs as a GitHub Action. Follow its [GitHub setup guide](https://docs.pr-agent.ai/installation/github/), and pin the image to a digest with `uses: docker://pragent/pr-agent@sha256:<digest>`.
 
 **Static Analysis Toolchain**
 
-```python
+```toml
 # pyproject.toml
 [tool.ruff]
 line-length = 100
+
+[tool.ruff.lint]
 select = [
     "E",   # pycodestyle errors
     "W",   # pycodestyle warnings
@@ -631,42 +612,43 @@ strict = true
 warn_unreachable = true
 warn_unused_ignores = true
 
-[tool.coverage]
+[tool.coverage.report]
 fail_under = 80
 ```
 
 ```javascript
-// .eslintrc.json
-{
-  "extends": [
-    "eslint:recommended",
-    "plugin:@typescript-eslint/recommended-type-checked",
-    "plugin:sonarjs/recommended",
-    "plugin:security/recommended"
+// eslint.config.mjs
+import eslint from "@eslint/js";
+import { defineConfig } from "eslint/config";
+import noLoops from "eslint-plugin-no-loops";
+import security from "eslint-plugin-security";
+import sonarjs from "eslint-plugin-sonarjs";
+import tseslint from "typescript-eslint";
+
+export default defineConfig({
+  files: ["**/*.ts", "**/*.tsx"],
+  extends: [
+    eslint.configs.recommended,
+    tseslint.configs.recommendedTypeChecked,
+    sonarjs.configs.recommended,
+    security.configs.recommended,
   ],
-  "plugins": ["sonarjs", "security", "no-loops"],
-  "rules": {
-    "complexity": ["error", 10],
+  plugins: { "no-loops": noLoops },
+  languageOptions: { parserOptions: { projectService: true } },
+  rules: {
+    complexity: ["error", 10],
     "max-lines-per-function": ["error", 20],
     "max-params": ["error", 3],
     "no-loops/no-loops": "warn",
-    "sonarjs/cognitive-complexity": ["error", 15]
-  }
-}
+    "sonarjs/cognitive-complexity": ["error", 15],
+  },
+});
 ```
 
 **Automated Refactoring Suggestions**
 
 ```python
-# Use Sourcery for automatic refactoring suggestions
-# sourcery.yaml
-rules:
-  - id: convert-to-list-comprehension
-  - id: merge-duplicate-blocks
-  - id: use-named-expression
-  - id: inline-immediately-returned-variable
-
-# Example: Sourcery will suggest
+# Sourcery suggests rewrites like this one
 # BEFORE
 result = []
 for item in items:
@@ -679,7 +661,7 @@ result = [item.name for item in items if item.is_active]
 
 **Code Quality Dashboard Configuration**
 
-```yaml
+```properties
 # sonar-project.properties
 sonar.projectKey=my-project
 sonar.sources=src
@@ -691,38 +673,57 @@ sonar.python.coverage.reportPaths=coverage.xml
 sonar.qualitygate.wait=true
 sonar.qualitygate.timeout=300
 
-# Thresholds
-sonar.coverage.threshold=80
-sonar.duplications.threshold=3
-sonar.maintainability.rating=A
-sonar.reliability.rating=A
-sonar.security.rating=A
+# Set the thresholds in the project's quality gate on the server, not in this file.
+# The default gate asks for 80% coverage and at most 3% duplication on new code.
 ```
 
 **Security-Focused Refactoring**
 
-```python
+```yaml
 # Use Semgrep for security-aware refactoring
 # .semgrep.yml
 rules:
   - id: sql-injection-risk
-    pattern: execute($QUERY)
-    message: Potential SQL injection
+    languages: [python]
     severity: ERROR
-    fix: Use parameterized queries
+    message: Possible SQL injection. Use a parameterized query.
+    patterns:
+      - pattern: $CURSOR.execute($QUERY, ...)
+      - pattern-not: $CURSOR.execute("...", ...)
 
   - id: hardcoded-secrets
-    pattern: password = "..."
-    message: Hardcoded password detected
+    languages: [python]
     severity: ERROR
-    fix: Use environment variables or secret manager
+    message: Hardcoded password. Use an environment variable or a secret manager.
+    pattern: password = "..."
+```
 
+```yaml
 # CodeQL security analysis
 # .github/workflows/codeql.yml
-- uses: github/codeql-action/analyze@v3
-  with:
-    category: "/language:python"
-    queries: security-extended,security-and-quality
+# Turn off CodeQL default setup first, or GitHub rejects the results.
+name: CodeQL
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read # only needed in private repositories
+      security-events: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: python
+          queries: security-and-quality
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: "/language:python"
 ```
 
 ### 7. Refactored Implementation
@@ -864,16 +865,18 @@ Include specific optimizations:
 **Algorithm Improvements**
 
 ```python
-# Before: O(n²)
-for item in items:
-    for other in items:
-        if item.id == other.id:
-            # process
+# Before: O(n * m), checks every customer for each order
+for order in orders:
+    for customer in customers:
+        if customer.id == order.customer_id:
+            process(order, customer)
 
-# After: O(n)
-item_map = {item.id: item for item in items}
-for item_id, item in item_map.items():
-    # process
+# After: O(n + m), looks up each customer by ID
+customers_by_id = {customer.id: customer for customer in customers}
+for order in orders:
+    customer = customers_by_id.get(order.customer_id)
+    if customer is not None:
+        process(order, customer)
 ```
 
 **Caching Strategy**

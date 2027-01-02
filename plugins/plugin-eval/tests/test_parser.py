@@ -32,6 +32,15 @@ class TestParseSkill:
         with pytest.raises(FileNotFoundError):
             parse_skill(empty)
 
+    def test_binary_reference_file_adds_no_lines(self, sample_skill_dir: Path):
+        text_only = parse_skill(sample_skill_dir)
+        (sample_skill_dir / "references" / "diagram.png").write_bytes(b"\x89PNG\r\n\x1a\n\xff")
+
+        skill = parse_skill(sample_skill_dir)
+
+        assert sorted(skill.reference_files) == ["diagram.png", "guide.md"]
+        assert skill.total_content_lines == text_only.total_content_lines
+
     def test_parse_cross_references_preserves_nested_paths(self, tmp_path: Path):
         skill_dir = tmp_path / "parent"
         skill_dir.mkdir()

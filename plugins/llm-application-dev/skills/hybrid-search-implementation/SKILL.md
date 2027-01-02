@@ -44,6 +44,7 @@ Full template library and detailed worked examples live in `references/details.m
 
 - **Tune weights empirically** - Test on your data
 - **Use RRF for simplicity** - Works well without tuning
+- **Fuse at a consistent ID level** - Use chunk IDs to rank chunks, or document IDs to rank whole documents.
 - **Add reranking** - Significant quality improvement
 - **Log both scores** - Helps with debugging
 - **A/B test** - Measure real user impact

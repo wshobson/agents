@@ -2,10 +2,10 @@
 //
 // Forbids an AI agent from taking consequential review actions without an
 // explicit human approval signal. A human opens a short approval window by
-// creating a ./.review-approved flag file (or using the /approve-review
-// slash command shipped with this plugin). When the flag is present, the
-// PreToolUse hook short-circuits to permit; when it is absent, this policy
-// evaluates.
+// typing the /approve-review slash command shipped with this plugin, whose
+// hook writes a flag outside the project (#873). When the flag is present,
+// the PreToolUse hook skips these rules; when it is absent, this
+// policy evaluates.
 //
 // Every tool call that runs, approved or not, gets an Ed25519 receipt from
 // the PostToolUse hook. A denied call never runs, so it gets no receipt.
@@ -14,7 +14,9 @@
 //   action == Action::"MCP::Tool::call",
 //   resource == Tool::"<tool name>",
 // with the tool input at context.input (context.input.command for Bash,
-// context.input.file_path for Write and Edit). See #705.
+// context.input.file_path for Write and Edit). See #705. For an MCP tool, the
+// PreToolUse hook adds context.mcp_tool, the tool name without
+// `mcp__<server>__`, and context.mcp_paths, the file paths in the call.
 //
 // Matching is best-effort. Cedar sees only the raw command string, so the
 // rules use substring patterns with gaps: "*gh *pr merge*" also catches
@@ -223,6 +225,73 @@ forbid (
      context.input.file_path like "*.gitlab-ci.yml*" ||
      context.input.file_path like "*.circleci/*config.yml*" ||
      context.input.file_path like "*buildkite/*pipeline.yml*")
+};
+
+// 8. Rule 1 for MCP tools, whatever the server is called. The names come from
+//    the GitHub MCP server (v2.4.2, with its optional tools) and the older
+//    @modelcontextprotocol/server-github. Reads pass, and so does opening a PR
+//    or an issue. Another server's tool with a matching name, such as
+//    `update_issue` in an issue tracker, is gated too.
+forbid (
+    principal,
+    action == Action::"MCP::Tool::call",
+    resource
+) when {
+    context has mcp_tool &&
+    !(context.mcp_tool like "get_*" ||
+      context.mcp_tool like "list_*" ||
+      context.mcp_tool like "search_*" ||
+      context.mcp_tool like "*_read") &&
+    !(["create_pull_request", "create_pull_request_with_copilot",
+       "update_pull_request_branch"].contains(context.mcp_tool)) &&
+    !(context.mcp_tool == "issue_write" &&
+      context has input && context.input has method &&
+      context.input.method == "create") &&
+    (context.mcp_tool like "*pull_request*" ||
+     context.mcp_tool like "*pending_review*" ||
+     context.mcp_tool like "*review_thread*" ||
+     context.mcp_tool like "*copilot_review*" ||
+     context.mcp_tool like "*discussion_comment*" ||
+     context.mcp_tool like "*issue_comment*" ||
+     context.mcp_tool like "*issue_reaction*" ||
+     context.mcp_tool like "*sub_issue*" ||
+     context.mcp_tool like "update_issue*" ||
+     context.mcp_tool like "set_issue*" ||
+     context.mcp_tool like "assign_copilot_to_issue*" ||
+     context.mcp_tool like "issue_*write")
+};
+
+// 9. Rules 4 and 7 for MCP tools that commit through the GitHub API: a commit
+//    to a protected branch, or to a CI / CD path on any branch.
+forbid (
+    principal,
+    action == Action::"MCP::Tool::call",
+    resource
+) when {
+    context has mcp_tool &&
+    ["create_or_update_file", "push_files", "delete_file"].contains(context.mcp_tool) &&
+    ((context has input && context.input has branch &&
+      ["main", "master", "release", "production",
+       "refs/heads/main", "refs/heads/master",
+       "refs/heads/release", "refs/heads/production"].contains(context.input.branch)) ||
+     (context has mcp_paths &&
+      (context.mcp_paths like "*.github/*workflows/*" ||
+       context.mcp_paths like "*.github/*CODEOWNERS*" ||
+       context.mcp_paths like "*.gitlab-ci.yml*" ||
+       context.mcp_paths like "*.circleci/*config.yml*" ||
+       context.mcp_paths like "*buildkite/*pipeline.yml*")))
+};
+
+// 10. MCP tools that dismiss a security alert or change a branch ruleset. The
+//     gh CLI can do these only through `gh api`, which rule 2 gates.
+forbid (
+    principal,
+    action == Action::"MCP::Tool::call",
+    resource
+) when {
+    context has mcp_tool &&
+    (context.mcp_tool like "update_*_alert" ||
+     context.mcp_tool like "*_repository_ruleset")
 };
 
 // WebFetch is not gated. Claude Code's WebFetch tool only issues GET

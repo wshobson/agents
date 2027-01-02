@@ -324,8 +324,11 @@ class PgVectorStore:
         if filter_metadata:
             conditions = []
             for key, value in filter_metadata.items():
-                params.append(value)
-                conditions.append(f"metadata->>'{key}' = ${len(params)}")
+                # Pass the key as a parameter too, so it can't change the query
+                params.extend([key, value])
+                conditions.append(
+                    f"metadata->>${len(params) - 1}::text = ${len(params)}"
+                )
             query += " WHERE " + " AND ".join(conditions)
 
         query += f" ORDER BY embedding <=> $1::vector LIMIT ${len(params) + 1}"

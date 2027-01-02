@@ -5,7 +5,7 @@ description: >
   posts across 13 platforms (X, LinkedIn, Instagram, Facebook Pages, TikTok, Discord,
   Telegram, YouTube, Reddit, WordPress, Pinterest) via the SocialClaw API. Invoke for
   multi-platform campaigns, content scheduling, media upload, and post analytics. Requires
-  a SocialClaw workspace API key (SOCIALCLAW_API_KEY).
+  a SocialClaw workspace API key (SC_API_KEY).
 model: haiku
 tools: Read, Write, Bash, WebFetch
 ---
@@ -51,11 +51,11 @@ When invoked:
 ## Setup Requirements
 
 ```bash
-# Install SocialClaw skill
-npx skills add ndesv21/socialclaw
+# Install SocialClaw skill, pinned to the commit we reviewed
+npx skills@1.11.0 add ndesv21/socialclaw@2071b1046251633205e894e974202ca54a79278a --skill socialclaw
 
 # Set workspace API key
-export SOCIALCLAW_API_KEY=your_key_here
+export SC_API_KEY=your_key_here
 ```
 
 Get an API key at https://getsocialclaw.com
