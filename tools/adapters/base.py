@@ -477,6 +477,12 @@ class PluginSource:
     agents: list[AgentSource] = field(default_factory=list)
     skills: list[SkillSource] = field(default_factory=list)
     commands: list[CommandSource] = field(default_factory=list)
+    catalog_has_skills: bool = False
+
+    @property
+    def has_source_skills(self) -> bool:
+        """Whether the source has skills, including for a catalog-only load."""
+        return bool(self.skills) or self.catalog_has_skills
 
     @property
     def description(self) -> str:
@@ -491,8 +497,12 @@ class PluginSource:
         return self.plugin_json.get("author") or {}
 
 
-def load_plugin(plugin_name: str) -> PluginSource | None:
+def load_plugin(plugin_name: str, *, catalog_only: bool = False) -> PluginSource | None:
     """Load a plugin's source tree from `plugins/<name>/`.
+
+    A catalog-only load reads the manifest and detects skill presence without
+    opening agent, skill, or command files. It is used only for unselected
+    siblings in a targeted marketplace generation.
 
     Plugin names with `__` are rejected: the adapter framework uses
     `<plugin>__<leaf>` as a namespace separator across Codex/OpenCode.
@@ -515,6 +525,13 @@ def load_plugin(plugin_name: str) -> PluginSource | None:
 
     plugin_json = read_plugin_json(plugin_dir)
     plugin = PluginSource(name=plugin_name, dir=plugin_dir, plugin_json=plugin_json)
+
+    if catalog_only:
+        skills_dir = plugin_dir / "skills"
+        plugin.catalog_has_skills = skills_dir.is_dir() and any(
+            sd.is_dir() and (sd / "SKILL.md").is_file() for sd in skills_dir.iterdir()
+        )
+        return plugin
 
     agents_dir = plugin_dir / "agents"
     if agents_dir.is_dir():

@@ -285,7 +285,10 @@ def main() -> int:
         )
         return 1
 
-    targets = [args.plugin] if args.plugin else list_plugins()
+    # In the worktree, the committed marketplaces must list every eligible plugin
+    # even when we only regenerate one plugin's files. Keep standalone exports scoped.
+    full_catalog = output_root == WORKTREE and args.harness in ("codex", "cursor")
+    targets = [args.plugin] if args.plugin and not full_catalog else list_plugins()
     adapter = get_adapter(args.harness, output_root)
 
     plugins: list[PluginSource] = []
@@ -293,12 +296,16 @@ def main() -> int:
     errors: list[str] = []
 
     for name in targets:
-        plugin = load_plugin(name)
+        plugin = load_plugin(
+            name, catalog_only=bool(args.plugin and full_catalog and name != args.plugin)
+        )
         if plugin is None:
             print(f"  ! skipped (not a plugin dir): {name}", file=sys.stderr)
             total.skipped.append(name)
             continue
         plugins.append(plugin)
+        if args.plugin and name != args.plugin:
+            continue
         try:
             result = adapter.emit_plugin(plugin)
         except Exception as e:  # noqa: BLE001 — we want to aggregate, not crash
