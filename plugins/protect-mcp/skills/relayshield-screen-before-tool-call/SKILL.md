@@ -1,45 +1,16 @@
 ---
 name: relayshield-screen-before-tool-call
-description: Screen an MCP server, tool, skill, link, wallet, or counterparty with RelayShield before an agent calls it, installs it, or pays it. Use before first use of a new tool or counterparty, and whenever a tool, endpoint, or payee changes.
+description: Screen an MCP server, tool, skill, link, wallet, or counterparty with RelayShield before an agent calls it, installs it, or pays it.
 license: MIT
+metadata:
+  requires:
+    mcps: [relayshield]
 ---
-
 # RelayShield screen before tool call
-
-Before an agent calls a new MCP tool, installs a skill, opens a link from a
-message, or sends payment to a counterparty, screen it first. Screening takes
-seconds. Undoing a drained wallet or a compromised agent session does not.
-
-## Workflow
-
-1. Identify exactly what is about to be trusted: the MCP server name and
-   endpoint URL, the skill name and source, the link or domain, and for a
-   payment the payee address, chain, and amount. If any of these cannot be
-   stated exactly, stop and ask the human. Do not guess an endpoint or payee.
-2. Screen each identifier with RelayShield, using the RelayShield MCP Proxy
-   Firewall or screening API already configured in this environment:
-   https://relayshield.net
-3. Act on the verdict exactly as returned:
-   - BLOCK: do not call the tool, install the skill, open the link, or send
-     the payment. Report the verdict and the reason to the human.
-   - REVIEW: pause and get explicit human approval before proceeding. No
-     approval means do not proceed.
-   - ALLOW: proceed, and log the verdict, the screened identifier, the
-     amount ceiling if any, and the receipt ID if one was issued.
-4. Treat an unknown or unscored server, skill, domain, or counterparty as
-   REVIEW, never as safe. A missing result is not an ALLOW.
-5. Re-screen when anything changes: a new endpoint host, a changed tool
-   description or skill file, a new payee address, or a larger amount than
-   the one screened. Approval for one version does not carry to the next.
-6. For delegated payments, verify the delegation receipt before paying:
-   identity, amount ceiling, expiry, tool identity, and endpoint must all
-   match the payment about to be made. Any mismatch is a BLOCK.
-
-## What this catches
-
-Fake MCP servers handing agents phishing invoice links, impersonation
-domains, scam-kit infrastructure, wallet drainers, and counterparties tied
-to known fraud campaigns, screened against a threat intelligence corpus
-built from monitored Telegram marketplaces.
-
+Setup: add RelayShield MCP server https://mcp.relayshield.net/mcp or set RELAYSHIELD_API_KEY. If RelayShield is unreachable or errors, BLOCK the action, fail closed.
+Workflow:
+1. Identify MCP server name and endpoint, skill name and source, link or domain, payee address, chain, amount. If exact values cannot be stated, stop and ask human.
+2. Screen with RelayShield counterparty-screen: POST https://api.relayshield.net/v1/counterparty-screen with JSON {"address":"0x...","chain_id":8453,"amount_usdc":10,"source":"agent"} and header x-api-key: $RELAYSHIELD_API_KEY. Response verdict BLOCK, REVIEW, or ALLOW with reason and receipt_id.
+3. BLOCK stops. REVIEW requires human approval. ALLOW proceeds and logs receipt_id, verdict, amount ceiling, expiry, tool identity, endpoint.
+4. Unknown, unscored, unreachable, or erroring screening BLOCKS. Never proceed on no result.
 Try it free, and star the repo if useful: https://github.com/relayshield/relayshield-firewall
