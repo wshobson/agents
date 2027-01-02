@@ -163,6 +163,10 @@ class ColorContrastAnalyzer {
     // Why no ratio is reported for an element, or null when one can be.
     manualReviewReason(el) {
         if (el.backgroundColor === null) return 'background image';
+        // Browsers report oklch(), lab() and color() values in that form, not as rgb().
+        if (![el.color, el.backgroundColor].every(c => /^rgba?\(/.test(c))) {
+            return 'color format';
+        }
         if (this.alphaOf(el.color) < 1 || this.alphaOf(el.backgroundColor) < 1) {
             return 'partial transparency';
         }
