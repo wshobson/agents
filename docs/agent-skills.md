@@ -276,10 +276,11 @@ Skills provide domain guidance that coding agents can load when relevant. Each s
 | **gdpr-data-handling**            | Implement GDPR-compliant data processing with consent management |
 | **employment-contract-templates** | Generate employment contracts with jurisdiction-specific clauses |
 
-### Incident Response (4 skills)
+### Incident Response (5 skills)
 
 | Skill                          | Description                                                           |
 | ------------------------------ | --------------------------------------------------------------------- |
+| **distributed-agents-retro**   | Collect redacted evidence from each incident investigation chat |
 | **postmortem-writing**         | Write blameless postmortems with root cause analysis and action items |
 | **incident-runbook-templates** | Create runbooks for common incident scenarios with escalation paths   |
 | **connectivity-triage**        | Diagnose active macOS connectivity failures and localize the likely fault domain |
