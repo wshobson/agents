@@ -7,6 +7,7 @@
           {
             "type": "command",
             "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/evaluate.sh",
+            "commandWindows": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/windows.cjs\" evaluate.sh",
             "onFailure": "block"
           }
         ]
@@ -18,7 +19,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/sign.sh"
+            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/sign.sh",
+            "commandWindows": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/windows.cjs\" sign.sh"
           }
         ]
       }

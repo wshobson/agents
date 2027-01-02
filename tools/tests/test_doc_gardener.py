@@ -144,7 +144,9 @@ class TestStaleArtifacts:
         check_stale_artifacts(report)
 
         stale = sorted(
-            str(f.path.relative_to(tmp_path)) for f in report.findings if f.kind == "STALE_ARTIFACT"
+            f.path.relative_to(tmp_path).as_posix()
+            for f in report.findings
+            if f.kind == "STALE_ARTIFACT"
         )
         assert stale == [
             ".pi/agents/demo__greeter.md",

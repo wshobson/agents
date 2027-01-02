@@ -118,11 +118,11 @@ SOM (Year 5) = $169M × 5.0% = $8.5M ARR
 **SOM by Segment (Year 5):**
 
 ```
-Small E-commerce:   $96M × 5% = $4.8M ARR (565 customers)
+Small E-commerce:   $96M × 5% = $4.8M ARR (1,333 customers)
 Mid-Market:         $54M × 5% = $2.7M ARR (281 customers)
 Enterprise:         $19M × 5% = $1.0M ARR (42 customers)
                                 --------
-Total:                          $8.5M ARR (888 customers)
+Total:                          $8.5M ARR (1,656 customers)
 ```
 
 ### Bottom-Up Summary
@@ -131,8 +131,8 @@ Total:                          $8.5M ARR (888 customers)
 | ---------------- | ------------- | -------------------------------------- |
 | **TAM**          | $539M         | All e-commerce $1M+ revenue            |
 | **SAM**          | $169M         | AI-ready, addressable switching market |
-| **SOM (Year 3)** | $4.2M         | 2.5% market share, 495 customers       |
-| **SOM (Year 5)** | $8.5M         | 5% market share, 888 customers         |
+| **SOM (Year 3)** | $4.2M         | 2.5% market share, 828 customers       |
+| **SOM (Year 5)** | $8.5M         | 5% market share, 1,656 customers       |
 
 ## Methodology 2: Top-Down Analysis (Validation)
 
@@ -204,7 +204,7 @@ Total:                          $8.5M ARR (888 customers)
 
 - 2024 Revenue: ~$700M
 - Focus: E-commerce email/SMS marketing
-- Market Share: ~46% of our SAM
+- Revenue equals ~45% of our $1.54B global TAM (upper bound on share, as it includes SMS)
 - Validates large e-commerce email market exists
 
 **Mailchimp (Intuit-owned):**
@@ -212,24 +212,25 @@ Total:                          $8.5M ARR (888 customers)
 - 2024 Revenue: ~$800M (estimated)
 - Broader focus, includes SMBs
 - Significant e-commerce customer base
+- No share given: total revenue is not e-commerce revenue
 
 **Validation:** Market leaders have $700M-$800M revenue, supporting $1.5B+ global TAM
 
 ### Sanity Checks
 
 **Customer Count Check:**
-✅ 888 customers at Year 5 (5% market share) = reasonable
-✅ Implies ~14,000 total addressable customers
-✅ Aligns with estimated 105,000 e-commerce cos $1M+ in NA
+✅ 1,656 customers at Year 5 (5% market share) = reasonable
+✅ Implies ~33,000 total addressable customers (1,656 / 5%)
+✅ Aligns with 105,500 e-commerce cos $1M+ in NA × 45% × 70% = ~33,200
 
 **Average Revenue Check:**
-✅ $8.5M ARR / 888 customers = $9,571 ACV
+✅ $8.5M ARR / 1,656 customers = $5,133 ACV
 ✅ Within expected range of $3.6K-$24K by segment
 ✅ Weighted average makes sense given segment mix
 
 **Market Share Check:**
 ✅ 5% market share in Year 5 is achievable for well-funded startup
-✅ Lower than Klaviyo (46%), appropriate for new entrant
+✅ $8.5M is ~1% of Klaviyo's ~$700M revenue, appropriate for new entrant
 ✅ Room for growth beyond Year 5
 
 ## Growth Projections
@@ -269,9 +270,9 @@ Total:                          $8.5M ARR (888 customers)
 
 **Current Leaders:**
 
-- Klaviyo: ~46% share
-- Mailchimp: ~35% share
-- Others: ~19% share (fragmented)
+- Klaviyo: up to ~45% of global TAM (~$700M / $1.54B)
+- Mailchimp: ~$800M total revenue, e-commerce part not known
+- Others: fragmented
 
 **Market Dynamics:**
 
@@ -322,14 +323,14 @@ Validated by Klaviyo ($700M revenue)
 ### Slide 2: Bottom-Up Validation
 
 ```
-Target: 105,000 E-Commerce Companies ($1M+ revenue)
+Target: 105,500 E-Commerce Companies ($1M+ revenue)
 
 Segment Breakdown:
 • Small ($1M-$5M): 85,000 companies × $3,600 ACV
 • Mid-Market ($5M-$50M): 18,000 × $9,600
 • Enterprise ($50M+): 2,500 × $24,000
 
-Year 5: 888 customers, $8.5M ARR (5% market share)
+Year 5: 1,656 customers, $8.5M ARR (5% market share)
 ```
 
 ### Slide 3: Market Validation
@@ -339,7 +340,7 @@ Top-Down: $171M SAM (Gartner + market filters)
 Bottom-Up: $169M SAM (<2% variance)
 
 Public Company Validation:
-• Klaviyo: $700M revenue (46% market share)
+• Klaviyo: $700M revenue (up to ~45% of global TAM)
 • Mailchimp: $800M revenue (Intuit-owned)
 
 Demonstrates large, proven market

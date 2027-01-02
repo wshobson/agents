@@ -247,7 +247,7 @@
     {
       "name": "machine-learning-ops",
       "description": "ML model training pipelines, hyperparameter tuning, model deployment automation, experiment tracking, and MLOps workflows",
-      "version": "1.2.4",
+      "version": "1.2.5",
       "author": {
         "name": "Seth Hobson",
         "email": "seth@major7apps.com"
@@ -689,7 +689,7 @@
     {
       "name": "startup-business-analyst",
       "description": "Comprehensive startup business analysis with market sizing (TAM/SAM/SOM), financial modeling, team planning, and strategic research for early-stage companies",
-      "version": "1.0.9",
+      "version": "1.0.10",
       "author": {
         "name": "Seth Hobson",
         "email": "seth@major7apps.com"
@@ -794,7 +794,7 @@
       "name": "quantitative-trading",
       "source": "./plugins/quantitative-trading",
       "description": "Quantitative analysis, algorithmic trading strategies, financial modeling, portfolio risk management, and backtesting",
-      "version": "1.2.4",
+      "version": "1.2.5",
       "author": {
         "name": "Seth Hobson",
         "email": "seth@major7apps.com"
@@ -820,7 +820,7 @@
       "name": "game-development",
       "source": "./plugins/game-development",
       "description": "Unity game development with C# scripting, Minecraft server plugin development with Bukkit/Spigot APIs",
-      "version": "1.2.5",
+      "version": "1.2.6",
       "author": {
         "name": "Seth Hobson",
         "email": "seth@major7apps.com"
@@ -833,7 +833,7 @@
       "name": "accessibility-compliance",
       "source": "./plugins/accessibility-compliance",
       "description": "WCAG accessibility auditing, compliance validation, UI testing for screen readers, keyboard navigation, and inclusive design",
-      "version": "1.2.6",
+      "version": "1.2.7",
       "author": {
         "name": "Seth Hobson",
         "email": "seth@major7apps.com"
@@ -1027,7 +1027,7 @@
     {
       "name": "ui-design",
       "description": "Comprehensive UI/UX design plugin for mobile (iOS, Android, React Native) and web applications with design systems, accessibility, and modern patterns",
-      "version": "1.0.6",
+      "version": "1.0.7",
       "author": {
         "name": "Seth Hobson",
         "email": "seth@major7apps.com"
@@ -1067,7 +1067,7 @@
       "name": "plugin-eval",
       "source": "./plugins/plugin-eval",
       "description": "Static lint for Claude Code plugins and skills, with experimental LLM scoring for skills",
-      "version": "0.1.13",
+      "version": "0.1.14",
       "author": {
         "name": "Seth Hobson"
       },
@@ -1078,7 +1078,7 @@
       "name": "block-no-verify",
       "source": "./plugins/block-no-verify",
       "description": "PreToolUse hook that prevents AI agents from using --no-verify, --no-gpg-sign, and other bypass flags that skip git hooks",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "author": {
         "name": "cskwork"
       },
@@ -1135,7 +1135,7 @@
       "name": "protect-mcp",
       "source": "./plugins/protect-mcp",
       "description": "Cedar policy enforcement + Ed25519 signed receipts for every Claude Code tool call. First cryptographic governance plugin \u2014 decisions are policy-gated before they run and every decision produces a tamper-evident receipt verifiable offline.",
-      "version": "0.2.6",
+      "version": "0.2.7",
       "author": {
         "name": "Tom Farley",
         "email": "tommy@scopeblind.com",
@@ -1182,7 +1182,7 @@
       "name": "review-agent-governance",
       "source": "./plugins/review-agent-governance",
       "description": "Require a human approval signal before an AI agent can post PR reviews, comments, merges, or writes to CI configuration. Joins protect-mcp and signed-audit-trails in the governance category; composes with protect-mcp for runtime enforcement.",
-      "version": "0.4.1",
+      "version": "0.4.2",
       "author": {
         "name": "Tom Farley",
         "email": "tommy@scopeblind.com",
@@ -1255,7 +1255,7 @@
       "name": "pptx-deck-creation",
       "source": "./plugins/pptx-deck-creation",
       "description": "Create production-ready, editable PowerPoint decks through a spec-first, coordinate-explicit workflow with read-only reference analysis and quality gates.",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "author": {
         "name": "kimtth"
       },

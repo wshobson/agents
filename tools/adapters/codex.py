@@ -579,7 +579,7 @@ class CodexAdapter(HarnessAdapter):
         root = self._read_marketplace_root()
         entries = []
         for p in plugins:
-            if not p.skills:
+            if not p.has_source_skills:
                 continue
             pj = p.plugin_json or {}
             entries.append(

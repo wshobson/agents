@@ -27,6 +27,66 @@ from tools.adapters.copilot import CopilotAdapter, _build_tools_list
 from tools.adapters.cursor import CursorAdapter
 from tools.adapters.opencode import OpenCodeAdapter, _opencode_skill_id
 
+
+@pytest.mark.parametrize(
+    ("harness", "registry", "manifest"),
+    [
+        ("codex", ".agents/plugins/marketplace.json", "plugins/{name}/.codex-plugin/plugin.json"),
+        ("cursor", ".cursor-plugin/marketplace.json", ".cursor-plugin/plugins/{name}.json"),
+    ],
+)
+@pytest.mark.parametrize("malformed_sibling", [False, True])
+def test_single_plugin_generation_keeps_the_worktree_marketplace(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    harness: str,
+    registry: str,
+    manifest: str,
+    malformed_sibling: bool,
+):
+    from tools import generate
+    from tools.adapters import base
+
+    plugins = tmp_path / "plugins"
+    for name in ("demo", "other"):
+        skill = plugins / name / "skills" / "hello"
+        skill.mkdir(parents=True)
+        (skill / "SKILL.md").write_text("---\nname: hello\ndescription: Say hello\n---\nHello\n")
+    other_manifest = plugins / "other" / ".claude-plugin" / "plugin.json"
+    other_manifest.parent.mkdir()
+    other_manifest.write_text('{"description": "Other plugin", "version": "1.2.3"}')
+    (plugins / "no-skills").mkdir()
+    if malformed_sibling:
+        # The marketplace needs only the sibling's metadata and skill presence.
+        # An unfinished edit to its content must not block a targeted generation.
+        (plugins / "other" / "skills" / "hello" / "SKILL.md").write_bytes(b"\xff")
+        for kind in ("agents", "commands"):
+            folder = plugins / "other" / kind
+            folder.mkdir()
+            (folder / "broken.md").write_bytes(b"\xff")
+
+    monkeypatch.setattr(base, "PLUGINS_DIR", plugins)
+    monkeypatch.setattr(generate, "PLUGINS_DIR", plugins)
+    monkeypatch.setattr(generate, "WORKTREE", tmp_path)
+    argv = ["generate.py", "--harness", harness, "--plugin", "demo"]
+    monkeypatch.setattr(sys, "argv", argv)
+    assert generate.main() == 0
+    entries = json.loads((tmp_path / registry).read_text())["plugins"]
+    expected = ["demo", "other"] if harness == "codex" else ["demo", "no-skills", "other"]
+    assert [p["name"] for p in entries] == expected
+    assert entries[-1]["description"] == "Other plugin"
+    if harness == "cursor":
+        assert entries[-1]["version"] == "1.2.3"
+    assert (tmp_path / manifest.format(name="demo")).is_file()
+    assert not (tmp_path / manifest.format(name="other")).exists()
+
+    scratch = tmp_path / "export"
+    monkeypatch.setattr(sys, "argv", [*argv, "--output-root", str(scratch)])
+    assert generate.main() == 0
+    entries = json.loads((scratch / registry).read_text())["plugins"]
+    assert [p["name"] for p in entries] == ["demo"]
+
+
 # ── Codex ────────────────────────────────────────────────────────────────────
 
 
@@ -2341,8 +2401,38 @@ class TestPiAdapter:
         assert fm["description"] == "Send a greeting"
         assert fm["argument-hint"] == "<name>"
         # Pi substitutes $ARGUMENTS itself; the body keeps it verbatim and adds no wrapper.
-        assert "$ARGUMENTS" in body
+        assert body.count("$ARGUMENTS") == 1
         assert body.lstrip().startswith("# Say Hi")
+
+    def test_hinted_prompt_passes_arguments_without_an_explicit_placeholder(
+        self, synthetic_plugin: PluginSource, output_root: Path
+    ):
+        from tools.adapters.pi import PiAdapter
+
+        synthetic_plugin.commands[0].body = "Greet the named user."
+        PiAdapter(output_root=output_root).emit_plugin(synthetic_plugin)
+
+        prompt = output_root / ".pi" / "prompts" / "demo__say-hi.md"
+        fm, body = parse_frontmatter(prompt.read_text())
+        assert fm["argument-hint"] == "<name>"
+        assert body.strip().startswith("Greet the named user.")
+        assert "<arguments>\n$ARGUMENTS\n</arguments>" in body
+
+    @pytest.mark.parametrize(
+        "placeholder", ["$1", "$@", "${@:2:3}", "${1:-world}", "${ARGUMENTS:-all}"]
+    )
+    def test_hinted_prompt_keeps_explicit_pi_arguments(
+        self, synthetic_plugin: PluginSource, output_root: Path, placeholder: str
+    ):
+        from tools.adapters.pi import PiAdapter
+
+        command = synthetic_plugin.commands[0]
+        command.body = f"Greet {placeholder}."
+        PiAdapter(output_root=output_root).emit_plugin(synthetic_plugin)
+
+        prompt = output_root / ".pi" / "prompts" / "demo__say-hi.md"
+        _, body = parse_frontmatter(prompt.read_text())
+        assert body.strip() == command.body
 
     def test_prompt_description_falls_back_to_title_cased_name(
         self, tmp_path: Path, output_root: Path
@@ -2361,11 +2451,12 @@ class TestPiAdapter:
 
         PiAdapter(output_root=output_root).emit_plugin(plugin)
 
-        fm, _ = parse_frontmatter(
+        fm, body = parse_frontmatter(
             (output_root / ".pi" / "prompts" / "demo__tech-debt.md").read_text()
         )
         assert fm["description"] == "Tech Debt"
         assert "argument-hint" not in fm
+        assert "$ARGUMENTS" not in body
 
     def test_emits_agent_in_subagent_extension_format(
         self, synthetic_plugin: PluginSource, output_root: Path
@@ -2463,7 +2554,7 @@ class TestPiAdapter:
         from tools.adapters.pi import PiAdapter
 
         result = PiAdapter(output_root=output_root).emit_plugin(synthetic_plugin)
-        rel = sorted(str(p.relative_to(output_root)) for p in result.written)
+        rel = sorted(p.relative_to(output_root).as_posix() for p in result.written)
         assert rel == [
             ".pi/agents/demo__greeter.md",
             ".pi/prompts/demo__say-hi.md",

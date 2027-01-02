@@ -440,6 +440,14 @@ def test_parse_stream_json_flags_harness_errors() -> None:
     assert parse_stream_json(_result_line(subtype="error_during_execution"), "v").error == (
         "error_during_execution"
     )
+    bare_error = parse_stream_json(_result_line(is_error=True), "v", returncode=0)
+    assert bare_error.error == "is_error"
+    assert merge_turns([bare_error]).error == "is_error"
+    empty_subtype_error = parse_stream_json(
+        _result_line(is_error=True, subtype=""), "v", returncode=0
+    )
+    assert empty_subtype_error.error == "is_error"
+    assert merge_turns([empty_subtype_error]).error == "is_error"
 
 
 def test_harness_error_is_not_judged(tmp_path: Path) -> None:
@@ -839,6 +847,33 @@ def _usage(cost: float, tokens_in: int = 100, tokens_out: int = 10) -> dict:
             }
         }
     }
+
+
+def test_partial_process_cost_falls_back_to_the_final_total() -> None:
+    first = _result_line(total_cost_usd=0.05, **_usage(0.05))
+    last = _result_line(total_cost_usd=0.25, **_usage(0.20))
+    no_delta = _result_line(total_cost_usd=0.25)
+    assert parse_stream_json(first + "\n" + no_delta, "v").cost_usd == 0.25
+    assert parse_stream_json(_result_line(total_cost_usd=0.05) + "\n" + last, "v").cost_usd == 0.25
+
+    # Without a final total, neither an earlier total nor a partial sum can fund a follow-up.
+    incomplete = parse_stream_json(first + "\n" + _result_line(), "v")
+    assert unknown_cost(incomplete)
+
+
+def test_complete_process_cost_still_wins_over_a_resumed_session_total() -> None:
+    lines = [_result_line(total_cost_usd=1.0, **_usage(0.05)), _result_line(**_usage(0.20))]
+    assert parse_stream_json("\n".join(lines), "v").cost_usd == pytest.approx(0.25)
+
+
+def test_each_usage_field_needs_a_complete_set_of_deltas() -> None:
+    first = _result_line(**_usage(0.03))
+    usage = _usage(0.04)
+    del usage["model_usage_since_last_result"]["claude-haiku-5-5"]["inputTokens"]
+    last = _result_line(usage={"input_tokens": 450, "output_tokens": 70}, **usage)
+    result = parse_stream_json(first + "\n" + last, "v")
+    assert (result.tokens_in, result.tokens_out) == (450, 20)
+    assert result.cost_usd == pytest.approx(0.07)
 
 
 def test_resumed_turns_count_their_own_spend(monkeypatch: pytest.MonkeyPatch) -> None:

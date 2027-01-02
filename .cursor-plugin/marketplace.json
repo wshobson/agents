@@ -13,7 +13,7 @@
     {
       "name": "accessibility-compliance",
       "source": "./plugins/accessibility-compliance",
-      "version": "1.2.6",
+      "version": "1.2.7",
       "description": "WCAG accessibility auditing, compliance validation, UI testing for screen readers, keyboard navigation, and inclusive design",
       "author": {
         "name": "Seth Hobson",
@@ -136,7 +136,7 @@
     {
       "name": "block-no-verify",
       "source": "./plugins/block-no-verify",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "description": "PreToolUse hook that prevents AI agents from using --no-verify, --no-gpg-sign, and other bypass flags that skip git hooks",
       "author": {
         "name": "cskwork",
@@ -544,7 +544,7 @@
     {
       "name": "game-development",
       "source": "./plugins/game-development",
-      "version": "1.2.5",
+      "version": "1.2.6",
       "description": "Unity game development with C# scripting, Minecraft server plugin development with Bukkit/Spigot APIs",
       "author": {
         "name": "Seth Hobson",
@@ -667,7 +667,7 @@
     {
       "name": "machine-learning-ops",
       "source": "./plugins/machine-learning-ops",
-      "version": "1.2.4",
+      "version": "1.2.5",
       "description": "ML model training pipelines, hyperparameter tuning, model deployment automation, experiment tracking, and MLOps workflows",
       "author": {
         "name": "Seth Hobson",
@@ -747,13 +747,13 @@
     {
       "name": "plugin-eval",
       "source": "./plugins/plugin-eval",
-      "version": "0.1.13",
+      "version": "0.1.14",
       "description": "Static lint for Claude Code plugins and skills, with experimental LLM scoring for skills"
     },
     {
       "name": "pptx-deck-creation",
       "source": "./plugins/pptx-deck-creation",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "description": "Create production-ready, editable PowerPoint decks through a spec-first, coordinate-explicit workflow with read-only reference analysis and quality gates.",
       "author": {
         "name": "kimtth",
@@ -765,7 +765,7 @@
     {
       "name": "protect-mcp",
       "source": "./plugins/protect-mcp",
-      "version": "0.2.6",
+      "version": "0.2.7",
       "description": "Cedar policy enforcement + Ed25519 signed receipts for every Claude Code tool call. First cryptographic governance plugin \u2014 receipts independently verifiable offline.",
       "author": {
         "name": "Tom Farley",
@@ -787,7 +787,7 @@
     {
       "name": "quantitative-trading",
       "source": "./plugins/quantitative-trading",
-      "version": "1.2.4",
+      "version": "1.2.5",
       "description": "Quantitative analysis, algorithmic trading strategies, financial modeling, portfolio risk management, and backtesting",
       "author": {
         "name": "Seth Hobson",
@@ -809,7 +809,7 @@
     {
       "name": "review-agent-governance",
       "source": "./plugins/review-agent-governance",
-      "version": "0.4.1",
+      "version": "0.4.2",
       "description": "Require a human approval signal before an AI agent can post PR reviews, comments, merges, or writes to CI config. Cedar-gated, receipt-signed, designed for the Hermes-style failure mode where a review bot posts without oversight.",
       "author": {
         "name": "Tom Farley",
@@ -931,7 +931,7 @@
     {
       "name": "startup-business-analyst",
       "source": "./plugins/startup-business-analyst",
-      "version": "1.0.9",
+      "version": "1.0.10",
       "description": "Comprehensive startup business analysis with market sizing (TAM/SAM/SOM), financial modeling, team planning, and strategic research",
       "author": {
         "name": "Seth Hobson",
@@ -987,7 +987,7 @@
     {
       "name": "ui-design",
       "source": "./plugins/ui-design",
-      "version": "1.0.6",
+      "version": "1.0.7",
       "description": "Comprehensive UI/UX design plugin for mobile (iOS, Android, React Native) and web applications with design systems, accessibility, and modern patterns",
       "author": {
         "name": "Seth Hobson",

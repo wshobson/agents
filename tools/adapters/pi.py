@@ -25,6 +25,7 @@ the direct `anthropic` provider resolves the MODEL_ALIASES targets.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 from tools.adapters.base import (
@@ -41,6 +42,11 @@ from tools.adapters.capabilities import TOOL_NAME_MAPS, resolve_model
 # Tools a locked agent (source `tools: []`) may use. Pi's subagent extension treats an
 # empty list as "inherit everything", which would widen the lock, so we pin read-only.
 _READ_ONLY_TOOLS = ["read", "grep", "find", "ls"]
+
+# Pi's substituteArgs accepts positional, all-argument, default and slice forms.
+_PI_ARGUMENT = re.compile(
+    r"\$(?:ARGUMENTS|@|[0-9]+|\{(?:[0-9]+|ARGUMENTS|@):-[^}]*\}|\{@:[0-9]+(?::[0-9]+)?\})"
+)
 
 
 def pi_prompt_id(plugin_name: str, command_name: str) -> str:
@@ -120,8 +126,11 @@ class PiAdapter(HarnessAdapter):
         }
         if cmd.argument_hint:
             fm["argument-hint"] = cmd.argument_hint
-        body = self.strip_claude_tool_refs(cmd.body, tool_case="lower")
-        content = _pi_frontmatter(fm) + "\n\n" + body.rstrip() + "\n"
+        body = self.strip_claude_tool_refs(cmd.body, tool_case="lower").rstrip()
+        # argument-hint only drives completion. Pi substitutes arguments in the body.
+        if cmd.argument_hint and not _PI_ARGUMENT.search(body):
+            body += "\n\n<arguments>\n$ARGUMENTS\n</arguments>"
+        content = _pi_frontmatter(fm) + "\n\n" + body + "\n"
         result.written.append(self.write(rel, content))
 
     def _emit_agent(self, plugin: PluginSource, agent: AgentSource, result: EmitResult) -> None:
