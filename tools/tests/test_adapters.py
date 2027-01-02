@@ -2341,8 +2341,38 @@ class TestPiAdapter:
         assert fm["description"] == "Send a greeting"
         assert fm["argument-hint"] == "<name>"
         # Pi substitutes $ARGUMENTS itself; the body keeps it verbatim and adds no wrapper.
-        assert "$ARGUMENTS" in body
+        assert body.count("$ARGUMENTS") == 1
         assert body.lstrip().startswith("# Say Hi")
+
+    def test_hinted_prompt_passes_arguments_without_an_explicit_placeholder(
+        self, synthetic_plugin: PluginSource, output_root: Path
+    ):
+        from tools.adapters.pi import PiAdapter
+
+        synthetic_plugin.commands[0].body = "Greet the named user."
+        PiAdapter(output_root=output_root).emit_plugin(synthetic_plugin)
+
+        prompt = output_root / ".pi" / "prompts" / "demo__say-hi.md"
+        fm, body = parse_frontmatter(prompt.read_text())
+        assert fm["argument-hint"] == "<name>"
+        assert body.strip().startswith("Greet the named user.")
+        assert "<arguments>\n$ARGUMENTS\n</arguments>" in body
+
+    @pytest.mark.parametrize(
+        "placeholder", ["$1", "$@", "${@:2:3}", "${1:-world}", "${ARGUMENTS:-all}"]
+    )
+    def test_hinted_prompt_keeps_explicit_pi_arguments(
+        self, synthetic_plugin: PluginSource, output_root: Path, placeholder: str
+    ):
+        from tools.adapters.pi import PiAdapter
+
+        command = synthetic_plugin.commands[0]
+        command.body = f"Greet {placeholder}."
+        PiAdapter(output_root=output_root).emit_plugin(synthetic_plugin)
+
+        prompt = output_root / ".pi" / "prompts" / "demo__say-hi.md"
+        _, body = parse_frontmatter(prompt.read_text())
+        assert body.strip() == command.body
 
     def test_prompt_description_falls_back_to_title_cased_name(
         self, tmp_path: Path, output_root: Path
@@ -2361,11 +2391,12 @@ class TestPiAdapter:
 
         PiAdapter(output_root=output_root).emit_plugin(plugin)
 
-        fm, _ = parse_frontmatter(
+        fm, body = parse_frontmatter(
             (output_root / ".pi" / "prompts" / "demo__tech-debt.md").read_text()
         )
         assert fm["description"] == "Tech Debt"
         assert "argument-hint" not in fm
+        assert "$ARGUMENTS" not in body
 
     def test_emits_agent_in_subagent_extension_format(
         self, synthetic_plugin: PluginSource, output_root: Path
