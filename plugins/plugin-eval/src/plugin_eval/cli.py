@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import io
 import os
 import secrets
 import shutil
+import sys
 from pathlib import Path
 
 import typer
@@ -29,6 +31,15 @@ app = typer.Typer(
 )
 console = Console()
 stderr_console = Console(stderr=True)
+
+
+@app.callback()
+def _utf8_output() -> None:
+    # Windows defaults redirected output to cp1252, which can't encode the report.
+    for stream in (sys.stdout, sys.stderr):
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(encoding="utf-8", errors=stream.errors)
+
 
 EXPERIMENTAL_NOTE = (
     "note: the judge and Monte Carlo layers are experimental and not validated "
