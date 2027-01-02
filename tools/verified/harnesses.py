@@ -270,9 +270,9 @@ def parse_stream_json(stdout: str, version: str, returncode: int = 0) -> Harness
     final_message = ""
     tokens_in = tokens_out = None
     cost = None
-    process_spend: float | None = None
-    process_in: int | None = None
-    process_out: int | None = None
+    process_spend: float | None = 0.0
+    process_in: int | None = 0
+    process_out: int | None = 0
     model_id = None
     result_event: dict | None = None
     for line in stdout.splitlines():
@@ -290,6 +290,8 @@ def parse_stream_json(stdout: str, version: str, returncode: int = 0) -> Harness
             continue
         result_event = event
         final_message = str(event.get("result") or "")
+        # A previous result's running total cannot cover the final interval.
+        cost = tokens_in = tokens_out = None
         usage = event.get("usage") or {}
         if isinstance(usage, dict):
             parts = [
@@ -303,17 +305,20 @@ def parse_stream_json(stdout: str, version: str, returncode: int = 0) -> Harness
         if isinstance(event.get("total_cost_usd"), (int, float)):
             cost = float(event["total_cost_usd"])
         per_process = event.get("model_usage_since_last_result")
+        # An incomplete sum could leave budget for a follow-up that was already spent.
+        # Fall back to the last total only for the fields that missed a delta.
         since_last = process_cost(per_process)
-        if since_last is not None:
-            process_spend = (process_spend or 0.0) + since_last
         last_in, last_out = process_tokens(per_process)
-        if last_in is not None:
-            process_in = (process_in or 0) + last_in
-        if last_out is not None:
-            process_out = (process_out or 0) + last_out
+        if process_spend is not None:
+            process_spend = None if since_last is None else process_spend + since_last
+        if process_in is not None:
+            process_in = None if last_in is None else process_in + last_in
+        if process_out is not None:
+            process_out = None if last_out is None else process_out + last_out
     error = None
     subtype = str((result_event or {}).get("subtype") or "")
     if result_event is None:
+        process_spend = process_in = process_out = None
         error = f"no result event (exit {returncode})"
     elif subtype != BUDGET_STOP and (
         result_event.get("is_error") is True or subtype.startswith("error") or returncode != 0
