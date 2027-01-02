@@ -180,7 +180,7 @@ Structure and relationships must be programmatically determinable.
 
 /* Link must be distinguishable from surrounding text */
 .link {
-  color: #0066cc; /* 4.5:1 on white */
+  color: #0066cc; /* 5.57:1 on white */
   text-decoration: underline; /* Additional visual cue */
 }
 ```
@@ -190,7 +190,7 @@ Structure and relationships must be programmatically determinable.
 ```css
 /* UI components need 3:1 contrast */
 .button {
-  border: 2px solid #767676; /* 3:1 against white */
+  border: 2px solid #767676; /* 4.54:1 against white */
   background: white;
 }
 
