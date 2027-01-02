@@ -301,7 +301,8 @@ class MonteCarloAnalyzer:
         else:
             mean_quality = 0.0
             std_dev = 0.0
-            cv = 0.0
+            # No output to compare is not perfect consistency.
+            cv = 1.0
             bs_lower, bs_upper = 0.0, 0.0
 
         output_consistency: dict = {
