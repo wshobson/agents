@@ -160,6 +160,26 @@ class TestMonteCarloAnalyzer:
         assert stats["failure_rate"]["p_fail"] == pytest.approx(0.5)
 
 
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("errored,expected", [(True, 0.0), (False, 0.3)])
+    @patch("plugin_eval.layers.judge.query_llm")
+    @patch("plugin_eval.layers.monte_carlo.run_simulation")
+    async def test_runs_without_output_earn_no_consistency(
+        self, mock_sim, mock_query_llm, errored: bool, expected: float, sample_skill_dir: Path
+    ):
+        """Only a run that did not fail earns points: 0.20 for that and 0.10 for its tokens."""
+        mock_query_llm.return_value = {"unmeasured": True}
+        mock_sim.return_value = SimResult(
+            activated=False, quality_score=0.0, tokens=0, duration_ms=0, errored=errored
+        )
+        analyzer = MonteCarloAnalyzer(MonteCarloConfig(n_runs=5, concurrency=2))
+
+        result = await analyzer.analyze_skill(sample_skill_dir)
+
+        assert result.sub_scores["output_consistency"]["cv"] == 1.0
+        assert result.score == pytest.approx(expected)
+
+
 class TestMonteCarloModelUsage:
     """Per-sim token usage aggregates by the model the SDK actually reported."""
 
