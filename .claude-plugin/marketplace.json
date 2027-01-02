@@ -1078,7 +1078,7 @@
       "name": "block-no-verify",
       "source": "./plugins/block-no-verify",
       "description": "PreToolUse hook that prevents AI agents from using --no-verify, --no-gpg-sign, and other bypass flags that skip git hooks",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "author": {
         "name": "cskwork"
       },
