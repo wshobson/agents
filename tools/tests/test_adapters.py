@@ -2463,7 +2463,7 @@ class TestPiAdapter:
         from tools.adapters.pi import PiAdapter
 
         result = PiAdapter(output_root=output_root).emit_plugin(synthetic_plugin)
-        rel = sorted(str(p.relative_to(output_root)) for p in result.written)
+        rel = sorted(p.relative_to(output_root).as_posix() for p in result.written)
         assert rel == [
             ".pi/agents/demo__greeter.md",
             ".pi/prompts/demo__say-hi.md",

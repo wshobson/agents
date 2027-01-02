@@ -88,7 +88,10 @@ To cover all your projects, set `SETTINGS=~/.claude/settings.json` instead.
 ```bash
 SETTINGS=.claude/settings.json
 mkdir -p "$(dirname "$SETTINGS")"
-python3 - "$SETTINGS" << 'EOF'
+# Use python3 if it runs; on Windows it can be a Store alias that does not, so fall back to python.
+PY=python3
+"$PY" -c "pass" 2>/dev/null || PY=python
+"$PY" - "$SETTINGS" << 'EOF'
 import json, os, sys
 
 HOOK = json.loads(r'''

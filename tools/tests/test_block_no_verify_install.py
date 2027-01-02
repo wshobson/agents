@@ -3,6 +3,7 @@
 import json
 import re
 import subprocess
+import tempfile
 from pathlib import Path
 
 SKILL = (
@@ -14,7 +15,12 @@ SKILL = (
 def _install(project: Path) -> subprocess.CompletedProcess[str]:
     match = re.search(r"^## Installation\n.*?```bash\n(.*?)```", SKILL.read_text(), re.M | re.S)
     assert match is not None
-    return subprocess.run(["bash", "-c", match[1]], cwd=project, capture_output=True, text=True)
+    # Run the script from a file, not `bash -c <text>`: on Windows, the command line that
+    # subprocess builds rewrites the backslashes in the script's quoted text.
+    with tempfile.TemporaryDirectory() as scripts:
+        script = Path(scripts) / "install.sh"
+        script.write_text(match[1], encoding="utf-8", newline="\n")
+        return subprocess.run(["bash", str(script)], cwd=project, capture_output=True, text=True)
 
 
 def _documented_hook() -> dict:
